@@ -59,10 +59,15 @@ export const PAGE_PATHS = {
   "barista-queue": "/:tenantSlug/barista/queue",
 
   // Cashier
+  "cashier-home": "/:tenantSlug/cashier",
+  "cashier-overview": "/:tenantSlug/cashier/overview",
   "cashier-pos": "/:tenantSlug/cashier/pos",
   kiosk: "/:tenantSlug/kiosk",
   "cashier-payments": "/:tenantSlug/cashier/payments",
   "cashier-tables": "/:tenantSlug/cashier/tables",
+  "cashier-table-detail": "/:tenantSlug/cashier/tables/:tableCode",
+  "cashier-session-bill": "/:tenantSlug/cashier/tables/:tableCode/bill",
+  "cashier-split-draft": "/:tenantSlug/cashier/tables/:tableCode/split",
   "cashier-serve": "/:tenantSlug/cashier/serve",
   "cashier-shift": "/:tenantSlug/cashier/shift",
   /** Staff order lookup (Lam follow-up). */
@@ -98,6 +103,8 @@ export const PAGE_PATHS = {
   "brand-profile": "/:tenantSlug/brand/profile",
   "admin-branches": "/:tenantSlug/brand/branches",
   "admin-users": "/:tenantSlug/brand/accounts",
+  "brand-categories": "/:tenantSlug/brand/categories",
+  "brand-toppings": "/:tenantSlug/brand/toppings",
   "brand-pickup": "/:tenantSlug/brand/pickup-settings",
   "brand-promotions": "/:tenantSlug/brand/promotions",
   "brand-apriori": "/:tenantSlug/brand/apriori",

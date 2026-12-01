@@ -2,7 +2,7 @@ import { useState } from "react"
 import { useMutation, useQuery } from "@tanstack/react-query"
 import type { Page } from "../../App"
 import { PageFrame } from "../../components/PageFrame"
-import { Button, Card, DataTable, EmptyState, Field, KpiCard, QueryBoundary, type Column } from "../../components/ui"
+import { Button, Card, DataTable, EmptyState, Field, KpiCard, QueryBoundary, Select, type Column } from "../../components/ui"
 import { useAuth } from "../../context/AuthContext"
 import { useToast } from "../../context/ToastContext"
 import { branchesApi } from "../../lib/api/identity"
@@ -99,6 +99,7 @@ export default function ManagerReports({ navigate }: { navigate: (p: Page) => vo
       page="manager-reports"
       navigate={navigate}
       uc={brand ? "UC-23" : "UC-36"}
+      eyebrow="Theo dõi"
       title="Báo cáo"
       subtitle={brand ? "Doanh thu toàn chuỗi và từng chi nhánh." : "Doanh thu, hình thức thanh toán và giờ cao điểm của chi nhánh."}
       action={<Button variant="secondary" loading={exportFile.isPending} onClick={() => exportFile.mutate()}>Xuất CSV</Button>}
@@ -108,12 +109,13 @@ export default function ManagerReports({ navigate }: { navigate: (p: Page) => vo
         <div className="w-40"><Field label="Đến ngày" type="date" value={to} min={from} onChange={(e) => setTo(e.target.value)} /></div>
         {PRESETS.map((p) => <Button key={p.days} variant="secondary" className="min-h-11" onClick={() => { const end = today(); setTo(end); setFrom(addDays(end, -(p.days - 1))) }}>{p.label}</Button>)}
         {brand && (
-          <label className="block text-sm font-medium text-text-primary">Chi nhánh
-            <select value={branchId} onChange={(e) => setBranchId(e.target.value)} className="mt-1 block min-h-11 rounded-[10px] border border-border bg-surface px-3 text-sm">
-              <option value="">Toàn chuỗi</option>
-              {(branches.data ?? []).map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}
-            </select>
-          </label>
+          <Select
+            label="Chi nhánh"
+            value={branchId}
+            onChange={setBranchId}
+            placeholder="Toàn chuỗi"
+            options={(branches.data ?? []).map((b) => ({ value: b.id, label: b.name }))}
+          />
         )}
       </div>
 

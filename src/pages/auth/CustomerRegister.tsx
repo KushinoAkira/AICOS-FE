@@ -3,6 +3,7 @@ import { useNavigate } from "react-router"
 import type { Page } from "../../App"
 import { CustomerAuthLayout, customerAuthInputClass, customerAuthPrimaryBtn } from "../../components/CustomerAuthLayout"
 import { GoogleButton } from "../../components/GoogleButton"
+import { Checkbox } from "../../components/ui"
 import { homePageOf, useAuth } from "../../context/AuthContext"
 import { useToast } from "../../context/ToastContext"
 import { ApiError } from "../../lib/api/http"
@@ -133,14 +134,8 @@ export default function CustomerRegister({ navigate }: Props) {
           <PasswordInput value={confirmPassword} onChange={setConfirmPassword} show={showPass} onToggle={() => setShowPass(!showPass)} />
         </Field>
 
-        <label className="flex cursor-pointer select-none items-start gap-3">
-          <input
-            type="checkbox"
-            checked={agreed}
-            onChange={(e) => setAgreed(e.target.checked)}
-            className="mt-0.5 h-[15px] w-[15px] shrink-0"
-            style={{ accentColor: "#D98B54" }}
-          />
+        <label className="flex cursor-pointer items-start gap-3">
+          <Checkbox className="mt-0.5" checked={agreed} onChange={setAgreed} />
           <span className="text-sm leading-relaxed text-text-secondary">
             Tôi đồng ý với{" "}
             <a href="/terms" target="_blank" rel="noreferrer" className="font-medium text-clay underline underline-offset-2">

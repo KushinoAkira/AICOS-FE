@@ -1,8 +1,8 @@
 ﻿import { useState } from "react"
 import { useQuery } from "@tanstack/react-query"
-import { Bar, BarChart, Legend, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts"
+import { Bar, BarChart, CartesianGrid, Legend, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts"
 import type { Page } from "../../App"
-import { Card, EmptyState, Field, KpiCard, QueryBoundary } from "../../components/ui"
+import { Card, Checkbox, EmptyState, Field, KpiCard, QueryBoundary } from "../../components/ui"
 import { formatVND, formatVNDShort } from "../../lib/format"
 import { platformApi, type RevenueReport } from "../../lib/api/platform"
 import { PlatformPage } from "./PlatformPage"
@@ -35,7 +35,7 @@ export default function PlatformRevenue({ navigate }: { navigate: (p: Page) => v
     <PlatformPage page="platform-revenue" navigate={navigate} uc="UC-10" title="Doanh thu nền tảng" subtitle="Chỉ gồm phí đăng ký SaaS. Doanh thu bán hàng của từng thương hiệu không hiển thị ở đây.">
       <div className="mb-6 flex flex-wrap items-end gap-6">
         {monthInputs(from, setFrom, to, setTo, "Kỳ xem:")}
-        <label className="flex items-center gap-2 pb-3 text-sm text-text-primary"><input type="checkbox" checked={compare} onChange={(e) => setCompare(e.target.checked)} /> So sánh với kỳ khác</label>
+        <label className="flex items-center gap-2 pb-3 text-sm text-text-primary"><Checkbox checked={compare} onChange={setCompare} /> So sánh với kỳ khác</label>
         {compare && monthInputs(cFrom, setCFrom, cTo, setCTo, "Kỳ so sánh:")}
       </div>
       {!valid(from, to) && <p className="mb-4 text-sm text-state-danger">Tháng bắt đầu phải trước tháng kết thúc.</p>}
@@ -71,14 +71,26 @@ function Report({ a, aLabel, b, bLabel, comparing }: { a: RevenueReport; aLabel:
       <Card className="mb-6">
         <h2 className="mb-3 font-serif text-lg text-text-primary">Doanh thu theo tháng{comparing && b ? ` · ${aLabel} so với ${bLabel}` : ""}</h2>
         {comparing && b && <p className="mb-2 text-xs text-text-secondary">Cột thứ n của hai kỳ được đặt cạnh nhau (tháng 1 của kỳ này cạnh tháng 1 của kỳ so sánh).</p>}
-        <ResponsiveContainer width="100%" height={280}>
-          <BarChart data={byIndex} barSize={comparing && b ? 22 : 36} margin={{ left: -5 }}>
-            <XAxis dataKey="name" axisLine={false} tickLine={false} />
-            <YAxis axisLine={false} tickLine={false} tickFormatter={formatVNDShort} />
-            <Tooltip formatter={(v) => formatVND(Number(v))} cursor={{ fill: "rgba(230,220,203,0.3)" }} />
+        <ResponsiveContainer width="100%" height={300}>
+          <BarChart data={byIndex} barCategoryGap="16%" margin={{ top: 12, right: 8, left: 4, bottom: 4 }}>
+            <CartesianGrid vertical={false} stroke="var(--color-border)" strokeDasharray="3 6" />
+            <XAxis dataKey="name" axisLine={false} tickLine={false} tick={{ fontSize: 12, fontWeight: 500, fill: "var(--color-espresso)" }} dy={6} />
+            <YAxis axisLine={false} tickLine={false} width={48} tick={{ fontSize: 11, fill: "var(--color-text-secondary)" }} tickFormatter={formatVNDShort} />
+            <Tooltip
+              cursor={{ fill: "rgb(201 123 74 / 0.08)" }}
+              formatter={(v) => formatVND(Number(v))}
+              contentStyle={{
+                borderRadius: 12,
+                border: "1px solid var(--color-border)",
+                background: "var(--color-surface)",
+                boxShadow: "0 12px 28px -16px rgb(61 40 23 / 0.55)",
+              }}
+              labelStyle={{ color: "var(--color-text-secondary)", fontSize: 12 }}
+              itemStyle={{ color: "var(--color-ink)", fontWeight: 600 }}
+            />
             {comparing && b && <Legend />}
-            <Bar dataKey={aLabel} fill="var(--color-terracotta)" radius={[6, 6, 0, 0]} />
-            {comparing && b && <Bar dataKey={bLabel} fill="var(--color-espresso)" radius={[6, 6, 0, 0]} />}
+            <Bar dataKey={aLabel} fill="var(--color-terracotta)" radius={[8, 8, 2, 2]} maxBarSize={comparing && b ? 28 : 44} />
+            {comparing && b && <Bar dataKey={bLabel} fill="var(--color-clay)" fillOpacity={0.85} radius={[8, 8, 2, 2]} maxBarSize={28} />}
           </BarChart>
         </ResponsiveContainer>
       </Card>

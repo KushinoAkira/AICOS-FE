@@ -10,7 +10,7 @@ import { GuestPay } from "../../components/GuestPay"
 import { OrderComposer } from "../../components/OrderComposer"
 import { PayGateway, PaymentRedirecting, useStartPayment } from "../../components/PayGateway"
 import { usePickupSlot } from "../../components/PickupSlot"
-import { ErrorState, LoadingState } from "../../components/ui"
+import { Checkbox, ErrorState, LoadingState } from "../../components/ui"
 import { useAuth } from "../../context/AuthContext"
 import { useToast } from "../../context/ToastContext"
 import { ordersApi, type LineInput, type Order, type PayOutcome } from "../../lib/api/orders"
@@ -140,7 +140,7 @@ export default function GuestMenu({ navigate }: { navigate: (p: Page, params?: R
             cartExtra={role === "customer" ? (
               <div className="rounded-[14px] bg-sand p-3">
                 <label className="flex cursor-pointer items-start gap-3 text-sm font-medium text-text-primary">
-                  <input type="checkbox" checked={takeaway} onChange={(e) => { setTakeaway(e.target.checked); setError(null) }} className="mt-0.5 h-4 w-4 accent-terracotta" />
+                  <Checkbox className="mt-0.5" checked={takeaway} onChange={(next) => { setTakeaway(next); setError(null) }} />
                   <span>Đặt mang đi<span className="block text-xs font-normal text-text-secondary">{takeaway ? "Chọn giờ nhận bên dưới, thanh toán online khi đặt." : `Không tick: món dùng tại bàn ${menu.data.tableCode}.`}</span></span>
                 </label>
                 {takeaway && <div className="mt-3">{pickup.picker(`Giờ nhận hàng · ${menu.data.branchName}`, true)}</div>}

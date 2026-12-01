@@ -3,7 +3,7 @@ import { TimeField24 } from "../../components/TimeField24"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import type { Page } from "../../App"
 import { PageFrame } from "../../components/PageFrame"
-import { Banner, Button, EmptyState, Field, Modal, QueryBoundary } from "../../components/ui"
+import { Banner, Button, EmptyState, Field, Modal, QueryBoundary, Select } from "../../components/ui"
 import { useToast } from "../../context/ToastContext"
 import { ApiError } from "../../lib/api/http"
 import { usersApi } from "../../lib/api/identity"
@@ -94,7 +94,7 @@ export default function BranchSchedule({ navigate }: { navigate: (p: Page) => vo
   }
 
   return (
-    <PageFrame page="branch-schedule" navigate={navigate} uc="UC-45" title="Lịch làm việc" subtitle="Tạo ca mẫu với giờ thực tế của quán, rồi xếp nhân viên theo tuần."
+    <PageFrame page="branch-schedule" navigate={navigate} uc="UC-45" eyebrow="Nhân sự" title="Lịch làm việc" subtitle="Tạo ca mẫu với giờ thực tế của quán, rồi xếp nhân viên theo tuần."
       action={<div className="flex flex-wrap items-center gap-2"><Button variant="secondary" aria-label="Tuần trước" onClick={() => setWeek(addDays(week, -7))}>‹</Button><span className="text-sm text-text-secondary">{dayLabel(week)} - {dayLabel(addDays(week, 6))}</span><Button variant="secondary" aria-label="Tuần sau" onClick={() => setWeek(addDays(week, 7))}>›</Button><Button onClick={() => openTemplate("new")}>Tạo ca mẫu</Button></div>}>
       <QueryBoundary query={templates}>
         {(all) => (
@@ -160,12 +160,13 @@ export default function BranchSchedule({ navigate }: { navigate: (p: Page) => vo
       <Modal open={!!cell} title={cell ? `${dayLabel(cell.date)} · ${cell.template.name} (${timeOf(cell.template)})` : ""} onClose={() => setCell(null)} footer={<><Button variant="secondary" onClick={() => setCell(null)}>Hủy</Button><Button loading={assign.isPending} disabled={!userId} disabledReason="Chọn nhân viên" onClick={() => assign.mutate()}>Xếp ca</Button></>}>
         <div className="space-y-3">
           {error && <Banner>{error}</Banner>}
-          <label className="block text-sm font-medium text-text-primary">Nhân viên
-            <select value={userId} onChange={(e) => setUserId(e.target.value)} className="mt-1.5 w-full rounded-[10px] border border-border bg-surface px-3 py-3 text-sm">
-              <option value="">Chọn nhân viên</option>
-              {staff.map((u) => <option key={u.id} value={u.id}>{u.fullName}</option>)}
-            </select>
-          </label>
+          <Select
+            label="Nhân viên"
+            value={userId}
+            onChange={setUserId}
+            placeholder="Chọn nhân viên"
+            options={staff.map((u) => ({ value: u.id, label: u.fullName }))}
+          />
         </div>
       </Modal>
 

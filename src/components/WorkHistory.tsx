@@ -23,13 +23,13 @@ const STATUSES: [HistoryStatus, string][] = [["all", "Mọi trạng thái"], ["d
  * "Lịch sử đơn": every order of the branch in a chosen window (the last shift worked, today, yesterday or any day and hours), with
  * what was ordered, dine-in or takeaway, the table, the time, the money and how it ended. Filters, a search and a spreadsheet export.
  */
-export function WorkHistory({ shifts }: { shifts: Shift[] }) {
+export function WorkHistory({ shifts, initialType = "all" }: { shifts: Shift[]; initialType?: HistoryType }) {
   const lastShift = shifts.filter((s) => s.checkInAtUtc).sort((a, b) => (b.checkInAtUtc ?? "").localeCompare(a.checkInAtUtc ?? ""))[0]
   const [preset, setPreset] = useState<Preset>(lastShift ? "shift" : "today")
   const [day, setDay] = useState(todayKey())
   const [from, setFrom] = useState("00:00")
   const [to, setTo] = useState("23:59")
-  const [type, setType] = useState<HistoryType>("all")
+  const [type, setType] = useState<HistoryType>(initialType)
   const [status, setStatus] = useState<HistoryStatus>("all")
   const [search, setSearch] = useState("")
   const [open, setOpen] = useState<string | null>(null)

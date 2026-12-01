@@ -3,7 +3,7 @@ import { DateTimeField24 } from "../../components/TimeField24"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import type { Page } from "../../App"
 import { PageFrame } from "../../components/PageFrame"
-import { Banner, Button, ConfirmDialog, DataTable, Field, Modal, QueryBoundary, StatusPill, type Column } from "../../components/ui"
+import { Banner, Button, Checkbox, ConfirmDialog, DataTable, Field, Modal, QueryBoundary, Select, StatusPill, type Column } from "../../components/ui"
 import { useToast } from "../../context/ToastContext"
 import { addDays, attendanceApi, payrollErrorMessage, today, type AttendanceRow } from "../../lib/api/manage"
 import { formatDate, formatTime } from "../../lib/format"
@@ -135,11 +135,11 @@ export default function ManagerAttendance({ navigate }: { navigate: (p: Page) =>
     },
   ]
   return (
-    <PageFrame page="branch-attendance" navigate={navigate} uc="UC-29" title="Chấm công" subtitle="Giờ công chỉ vào bảng lương sau khi bạn duyệt." action={<Button loading={approveAll.isPending} onClick={() => approveAll.mutate()}>Duyệt tất cả ca hợp lệ</Button>}>
+    <PageFrame page="branch-attendance" navigate={navigate} uc="UC-29" eyebrow="Nhân sự" title="Chấm công" subtitle="Giờ công chỉ vào bảng lương sau khi bạn duyệt." action={<Button loading={approveAll.isPending} onClick={() => approveAll.mutate()}>Duyệt tất cả ca hợp lệ</Button>}>
       <div className="mb-6 flex flex-wrap items-end gap-3">
         <div className="w-40"><Field label="Từ ngày" type="date" value={from} max={to} onChange={(e) => setFrom(e.target.value)} /></div>
         <div className="w-40"><Field label="Đến ngày" type="date" value={to} min={from} onChange={(e) => setTo(e.target.value)} /></div>
-        <label className="mb-3 flex items-center gap-2 text-sm text-text-primary"><input type="checkbox" checked={onlyPending} onChange={(e) => setOnlyPending(e.target.checked)} /> Chỉ ca chờ duyệt</label>
+        <label className="mb-3 flex items-center gap-2 text-sm text-text-primary"><Checkbox checked={onlyPending} onChange={setOnlyPending} /> Chỉ ca chờ duyệt</label>
       </div>
       <p className="mb-3 text-xs text-text-secondary">Ca cần duyệt nằm trên cùng, ca đã duyệt hoặc không cần duyệt xếp xuống dưới. Tình trạng tự đổi theo việc nhân viên bấm Vào ca / Kết thúc ca; chỉ bấm "Chỉnh" khi cần ghi khác (đi trễ, về sớm, vắng có phép…) kèm ghi chú.</p>
       <QueryBoundary query={report}>{(r) => <DataTable rows={[...r.rows].sort((a, b) => orderOf(a) - orderOf(b))} rowKey={(x) => x.shift.id} columns={columns} emptyTitle={onlyPending ? "Không có ca nào chờ duyệt" : "Không có ca trong khoảng này"} />}</QueryBoundary>
@@ -147,11 +147,12 @@ export default function ManagerAttendance({ navigate }: { navigate: (p: Page) =>
         {editing && (
           <div className="space-y-4">
             <p className="text-sm text-text-secondary">{formatDate(editing.shift.workDate)} · {editing.shift.startTime.slice(0, 5)}-{editing.shift.endTime.slice(0, 5)} · Tự động đang là <b className="text-text-primary">{autoStatus(editing)}</b></p>
-            <label className="block text-sm font-medium text-text-primary">Tình trạng
-              <select value={status} onChange={(e) => setStatus(e.target.value)} className="mt-1.5 w-full rounded-[10px] border border-border bg-surface px-3 py-3 text-sm">
-                {Object.entries(MANAGER_STATUS).map(([v, l]) => <option key={v} value={v}>{l}</option>)}
-              </select>
-            </label>
+            <Select
+              label="Tình trạng"
+              value={status}
+              onChange={setStatus}
+              options={Object.entries(MANAGER_STATUS).map(([v, l]) => ({ value: v, label: l }))}
+            />
             {status.endsWith("Absence") && <Banner tone="warn">Vắng thì ca này không được tính công (giống Ghi vắng). Chỉ chọn được khi nhân viên chưa vào ca.</Banner>}
             <label className="block text-sm font-medium text-text-primary">Ghi chú
               <textarea value={note} maxLength={500} rows={3} onChange={(e) => setNote(e.target.value)} placeholder="Ví dụ: xin về sớm 30 phút vì có việc gia đình" className="mt-1.5 w-full rounded-[10px] border border-border p-3 text-sm font-normal" />

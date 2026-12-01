@@ -37,7 +37,7 @@ export default function BrandSubscription({ navigate }: { navigate: (p: Page) =>
     },
   })
   return (
-    <PageFrame page="brand-subscription" navigate={navigate} uc="UC-22" title="Gói đăng ký" subtitle="Gói hiện tại, mức sử dụng và ngày gia hạn.">
+    <PageFrame page="brand-subscription" navigate={navigate} uc="UC-22" eyebrow="Thanh toán và gói" title="Gói đăng ký" subtitle="Gói hiện tại, mức sử dụng và ngày gia hạn.">
       <QueryBoundary query={sub}>
         {(s) => (
           <Card className="max-w-2xl">

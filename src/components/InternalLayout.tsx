@@ -2,6 +2,7 @@ import { type ReactNode, useEffect, useRef, useState } from "react"
 import { useAuth } from "../context/AuthContext"
 import { useBrand } from "../context/BrandContext"
 import { useActiveBranch } from "../hooks/useActiveBranch"
+import { DEFAULT_BRAND_COLOR } from "../lib/brand"
 import { PlatformLogo } from "./AuthShell"
 import UserMenu from "./CustomerUserMenu"
 import NotificationBell from "./NotificationBell"
@@ -80,6 +81,8 @@ const navMap: Record<StaffRole, NavGroup[]> = {
     ] },
     { label: "Bán hàng", items: [
       item("manager-menu", "Thực đơn", "menu"),
+      item("brand-categories", "Danh mục", "list"),
+      item("brand-toppings", "Topping", "tag"),
       item("brand-pickup", "Khung giờ lấy hàng", "clock"),
       item("brand-promotions", "Khuyến mãi", "tag"),
       item("brand-apriori", "Mua kèm AI", "list"),
@@ -134,6 +137,8 @@ const navMap: Record<StaffRole, NavGroup[]> = {
   ] }],
   cashier: [
     { items: [
+      item("cashier-home", "Trang chủ", "grid"),
+      item("cashier-overview", "Tổng quan thu ngân", "chart"),
       item("cashier-pos", "Tạo đơn", "cash"),
       item("kiosk", "Kiosk khách tự gọi", "cup"),
       item("cashier-payments", "Thanh toán cần xử lý", "card"),
@@ -155,10 +160,17 @@ const roleLabel: Record<StaffRole, string> = {
   cashier: "Thu ngân",
 }
 
+/** Detail/bill screens keep the parent "Bàn và bill" entry highlighted. */
+function navPageOf(page: string): string {
+  if (page === "cashier-table-detail" || page === "cashier-session-bill" || page === "cashier-split-draft") return "cashier-tables"
+  return page
+}
+
 /** The menu entry (and its group) of the page on screen, to name it in the top bar. */
 export function currentNavEntry(role: StaffRole, page: string): { group?: string; label: string } | null {
+  const key = navPageOf(page)
   for (const g of navMap[role]) {
-    const hit = g.items.find((i) => i.id === page)
+    const hit = g.items.find((i) => i.id === key)
     if (hit) return { group: g.label, label: hit.label }
   }
   return null
@@ -195,13 +207,13 @@ export default function InternalLayout({ activePage, navigate, children, headerR
 
   return (
     <div className="flex h-screen overflow-hidden bg-bg-base">
-      <aside aria-label="Menu" className="hidden w-60 shrink-0 lg:flex">
+      <aside aria-label="Menu" className="hidden w-[15.5rem] shrink-0 lg:flex">
         <Sidebar role={role} activePage={activePage} navigate={go} />
       </aside>
 
       {drawer && (
         <div className="fixed inset-0 z-40 flex lg:hidden" role="dialog" aria-modal="true" aria-label="Menu">
-          <button type="button" aria-label="Đóng menu" className="absolute inset-0 bg-text-primary/40" onClick={() => setDrawer(false)} />
+          <button type="button" aria-label="Đóng menu" className="absolute inset-0 bg-ink/35 backdrop-blur-[2px]" onClick={() => setDrawer(false)} />
           <div className="relative flex w-72 max-w-[85vw] shadow-xl">
             <Sidebar role={role} activePage={activePage} navigate={go} onClose={() => setDrawer(false)} />
           </div>
@@ -209,7 +221,7 @@ export default function InternalLayout({ activePage, navigate, children, headerR
       )}
 
       <div className="flex min-h-0 min-w-0 flex-1 flex-col">
-        <header className="flex shrink-0 items-center justify-between gap-3 border-b border-border bg-bg-base px-4 py-3 sm:px-6 lg:px-8 lg:py-4">
+        <header className="relative z-30 flex shrink-0 items-center justify-between gap-3 border-b border-border/80 bg-bg-base/90 px-4 py-3 backdrop-blur-md sm:px-6 lg:px-8 lg:py-3.5">
           <div className="flex min-w-0 items-center gap-3">
             <button
               type="button" aria-label="Mở menu" aria-expanded={drawer} onClick={() => setDrawer(true)}
@@ -228,8 +240,118 @@ export default function InternalLayout({ activePage, navigate, children, headerR
             <UserMenu variant="staff" navigate={navigate} />
           </div>
         </header>
-        <main className="flex-1 overflow-auto p-4 sm:p-6 lg:p-8">{children}</main>
+        <main className="flex-1 overflow-auto bg-gradient-to-b from-bg-warm/40 via-bg-base to-bg-base p-4 sm:p-6 lg:p-8">{children}</main>
       </div>
+    </div>
+  )
+}
+
+/** Fixed Warm Roast copper — stays readable on dark sidebar even when brand remaps `--color-terracotta`. */
+function BranchPin() {
+  return (
+    <span aria-hidden className="shrink-0" style={{ color: DEFAULT_BRAND_COLOR }}>
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+        <path d="M12 21s7-6.2 7-11a7 7 0 10-14 0c0 4.8 7 11 7 11zM12 12a2 2 0 100-4 2 2 0 000 4z" />
+      </svg>
+    </span>
+  )
+}
+
+/** Custom listbox — native <select> options cannot be Warm Roast themed (browser blue). */
+function StaffBranchSwitcher({
+  branches,
+  branchId,
+  branch,
+  onSelect,
+}: {
+  branches: { id: string; name: string; address: string | null }[]
+  branchId: string | null
+  branch: { name: string; address: string | null } | null
+  onSelect: (id: string) => void
+}) {
+  const [open, setOpen] = useState(false)
+  const root = useRef<HTMLDivElement>(null)
+
+  useEffect(() => {
+    if (!open) return
+    const onDown = (e: MouseEvent) => {
+      if (!root.current?.contains(e.target as Node)) setOpen(false)
+    }
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setOpen(false)
+    }
+    document.addEventListener("mousedown", onDown)
+    document.addEventListener("keydown", onKey)
+    return () => {
+      document.removeEventListener("mousedown", onDown)
+      document.removeEventListener("keydown", onKey)
+    }
+  }, [open])
+
+  return (
+    <div ref={root} className="relative mt-3.5">
+      <button
+        type="button"
+        aria-label="Chi nhánh đang xem"
+        aria-haspopup="listbox"
+        aria-expanded={open}
+        onClick={() => setOpen((v) => !v)}
+        className="flex w-full items-center gap-3 rounded-[18px] border border-white/[0.08] bg-white/[0.09] px-3.5 py-3 text-left transition-colors hover:bg-white/[0.12]"
+      >
+        <BranchPin />
+        <span className="min-w-0 flex-1">
+          <span className="block truncate text-[13.5px] font-semibold leading-tight text-on-dark">
+            {branch?.name ?? "Chọn chi nhánh"}
+          </span>
+          {branch?.address && (
+            <span className="mt-0.5 block truncate text-[12px] leading-snug text-on-dark-soft">{branch.address}</span>
+          )}
+        </span>
+        <svg
+          width="16"
+          height="16"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="2"
+          className={`shrink-0 text-on-dark-soft transition-transform ${open ? "rotate-180" : ""}`}
+          aria-hidden
+        >
+          <path d="M6 9l6 6 6-6" strokeLinecap="round" strokeLinejoin="round" />
+        </svg>
+      </button>
+      {open && (
+        <ul
+          role="listbox"
+          aria-label="Chi nhánh"
+          className="absolute left-0 right-0 z-50 mt-2 max-h-64 overflow-auto rounded-[16px] border border-white/10 bg-ink-lift p-1.5 shadow-[0_18px_40px_-18px_rgb(0_0_0/0.55)]"
+        >
+          {branches.map((b) => {
+            const active = b.id === branchId
+            return (
+              <li key={b.id} role="option" aria-selected={active}>
+                <button
+                  type="button"
+                  onClick={() => {
+                    onSelect(b.id)
+                    setOpen(false)
+                  }}
+                  className={`flex w-full flex-col rounded-[12px] px-3 py-2.5 text-left transition-colors ${
+                    active
+                      ? "bg-white/15 text-on-dark"
+                      : "text-on-dark-muted hover:bg-white/10 hover:text-on-dark"
+                  }`}
+                >
+                  <span className="text-[13px] font-semibold">{b.name}</span>
+                  {b.address && (
+                    <span className="mt-0.5 truncate text-[11px] text-on-dark-soft">{b.address}</span>
+                  )}
+                </button>
+              </li>
+            )
+          })}
+        </ul>
+      )}
     </div>
   )
 }
@@ -237,7 +359,7 @@ export default function InternalLayout({ activePage, navigate, children, headerR
 function Sidebar({ role, activePage, navigate, onClose }: { role: StaffRole; activePage: string; navigate: (p: Page) => void; onClose?: () => void }) {
   const { user, role: userRole, logout } = useAuth()
   const brand = useBrand()
-  const { branches, branchId, canSwitch, select, branch, branchesLoading } = useActiveBranch()
+  const { branches, branchId, canSwitch, select, branch, branchesLoading, staffCanSwitch } = useActiveBranch()
   // New notifications counted on the menu item that handles them, so staff see where to go without reading the whole bell list.
   const badges = useNoticeBadges(userRole, activePage, !!userRole && userRole !== "customer")
   const closeRef = useRef<HTMLButtonElement>(null)
@@ -245,8 +367,8 @@ function Sidebar({ role, activePage, navigate, onClose }: { role: StaffRole; act
   const markColor = shop?.brandColor || "#C97B4A"
   useEffect(() => { closeRef.current?.focus() }, [])
   return (
-    <div className="flex h-full w-full flex-col overflow-y-auto bg-espresso text-bg-base">
-      <div className="flex items-start justify-between px-6 pb-6 pt-7">
+    <div className="flex h-full w-full flex-col overflow-y-auto bg-gradient-to-b from-ink-lift via-espresso to-[#5A3F2C] text-bg-base">
+      <div className="flex items-start justify-between px-5 pb-5 pt-6">
         <div className="min-w-0 flex-1">
           <div className="flex items-center gap-2.5 min-w-0">
             {shop?.logoUrl ? (
@@ -274,31 +396,38 @@ function Sidebar({ role, activePage, navigate, onClose }: { role: StaffRole; act
           </div>
           <p className="mt-1 text-xs text-bg-base/60">{roleLabel[role]}</p>
           {canSwitch && (
-            <label className="mt-4 block">
-              <span className="mb-1 block text-[10px] uppercase tracking-wide text-bg-base/45">Chi nhánh đang xem</span>
-              <select
-                value={branchId ?? ""}
-                onChange={(e) => select(e.target.value)}
-                className="w-full rounded-[10px] border-0 bg-white/12 px-2 py-2 text-sm text-bg-base"
-              >
-                <option value="" disabled>Chọn chi nhánh</option>
-                {branches.map((b) => (
-                  <option key={b.id} value={b.id} className="text-espresso">{b.name}</option>
-                ))}
-              </select>
-            </label>
+            <StaffBranchSwitcher
+              branches={branches}
+              branchId={branchId}
+              branch={branch}
+              onSelect={select}
+            />
           )}
-          {!canSwitch && role !== "superAdmin" && (
-            <div className="mt-3 space-y-0.5">
-              <p className="truncate text-xs font-medium text-bg-base/85" title={branch?.name}>
-                {branch?.name
-                  ?? (branchesLoading ? "Đang tải chi nhánh…" : user?.branchId ? "Không tải được chi nhánh" : "Chưa gán chi nhánh")}
-              </p>
-              {branch?.address && (
-                <p className="line-clamp-2 text-[11px] leading-snug text-bg-base/50" title={branch.address}>
-                  {branch.address}
+          {!canSwitch && staffCanSwitch && (
+            <StaffBranchSwitcher
+              branches={branches}
+              branchId={branchId}
+              branch={branch}
+              onSelect={select}
+            />
+          )}
+          {!canSwitch && !staffCanSwitch && role !== "superAdmin" && (
+            <div
+              className="mt-3.5 flex items-center gap-3 rounded-[18px] border border-white/[0.06] bg-white/[0.09] px-3.5 py-3"
+              title={[branch?.name, branch?.address].filter(Boolean).join(" · ") || undefined}
+            >
+              <BranchPin />
+              <div className="min-w-0 flex-1">
+                <p className="truncate text-[13.5px] font-semibold leading-tight text-on-dark">
+                  {branch?.name
+                    ?? (branchesLoading ? "Đang tải chi nhánh…" : user?.branchId ? "Không tải được chi nhánh" : "Chưa gán chi nhánh")}
                 </p>
-              )}
+                {branch?.address && (
+                  <p className="mt-0.5 line-clamp-2 text-[12px] leading-snug text-on-dark-soft">
+                    {branch.address}
+                  </p>
+                )}
+              </div>
             </div>
           )}
         </div>
@@ -315,7 +444,7 @@ function Sidebar({ role, activePage, navigate, onClose }: { role: StaffRole; act
             {g.label && <p className="mb-1 px-3 text-xs font-medium text-bg-base/50">{g.label}</p>}
             <ul className="space-y-0.5">
               {g.items.map((it) => {
-                const active = activePage === it.id
+                const active = navPageOf(activePage) === it.id
                 return (
                   <li key={it.id}>
                     <button

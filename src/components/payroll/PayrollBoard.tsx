@@ -1,7 +1,7 @@
 import { useState, type ReactNode } from "react"
 import { useMutation } from "@tanstack/react-query"
 import { BankAccountForm } from "../BankAccountForm"
-import { Banner, Button, Field, Modal } from "../ui"
+import { Banner, Button, Checkbox, Field, Modal } from "../ui"
 import { useToast } from "../../context/ToastContext"
 import { payrollErrorMessage, payrollPeriodApi, type BankAccount, type PayoutMethod, type PayrollPeriod, type PayrollPeriodLine } from "../../lib/api/manage"
 import { formatDate, formatDateTime, formatSignedVND, formatVND } from "../../lib/format"
@@ -283,7 +283,10 @@ export function PayrollBoard({
               {(["BankTransfer", "Cash"] as const).map((m) => (
                 <button key={m} type="button" role="radio" aria-checked={paying.method === m}
                   onClick={() => setPaying({ ...paying, method: m, ids: m === "BankTransfer" ? paying.ids.filter((id) => hasAccount(lines.find((x) => x.employeeId === id)!)) : paying.ids })}
-                  className={`min-h-11 rounded-[12px] border px-3 text-sm font-medium ${paying.method === m ? "border-espresso bg-espresso text-bg-base" : "border-border text-text-primary hover:border-clay"}`}>
+                  className={`flex min-h-11 items-center gap-2.5 rounded-[12px] border px-3 text-sm font-medium transition-colors ${paying.method === m ? "border-espresso bg-espresso text-on-espresso" : "border-border bg-surface text-text-primary hover:border-clay"}`}>
+                  <span aria-hidden className={`flex h-4 w-4 shrink-0 items-center justify-center rounded-full border ${paying.method === m ? "border-on-espresso" : "border-border-strong"}`}>
+                    {paying.method === m && <span className="h-2 w-2 rounded-full bg-on-espresso" />}
+                  </span>
                   {METHOD_TEXT[m]}
                 </button>
               ))}
@@ -297,8 +300,8 @@ export function PayrollBoard({
                     <li key={l.employeeId}>
                       <label className={`flex min-h-11 items-center justify-between gap-3 rounded-[10px] px-3 text-sm ${off ? "text-text-secondary" : "hover:bg-bg-warm"}`}>
                         <span className="flex items-center gap-2.5">
-                          <input type="checkbox" className="h-4 w-4 accent-espresso" disabled={off} checked={paying.ids.includes(l.employeeId)}
-                            onChange={(e) => setPaying({ ...paying, ids: e.target.checked ? [...paying.ids, l.employeeId] : paying.ids.filter((x) => x !== l.employeeId) })} />
+                          <Checkbox disabled={off} checked={paying.ids.includes(l.employeeId)}
+                            onChange={(next) => setPaying({ ...paying, ids: next ? [...paying.ids, l.employeeId] : paying.ids.filter((x) => x !== l.employeeId) })} />
                           <span>{l.employeeName}{off && <span className="block text-xs">Chưa có tài khoản, trả tiền mặt</span>}</span>
                         </span>
                         <b className="tabular-nums">{formatVND(l.netPay)}</b>

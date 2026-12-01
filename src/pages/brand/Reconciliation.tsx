@@ -24,7 +24,7 @@ export default function BrandReconciliation({ navigate }: { navigate: (p: Page) 
     { key: "a", header: "Số tiền", render: (d) => (d.amount === null ? "-" : formatVND(d.amount)) },
   ]
   return (
-    <PageFrame page="brand-reconciliation" navigate={navigate} uc="UC-35" title="Đối soát" subtitle="Đối chiếu giao dịch với đơn hàng và phát hiện chênh lệch. Hoàn tiền do quản lý từng chi nhánh duyệt.">
+    <PageFrame page="brand-reconciliation" navigate={navigate} uc="UC-35" eyebrow="Thanh toán và gói" title="Đối soát" subtitle="Đối chiếu giao dịch với đơn hàng và phát hiện chênh lệch. Hoàn tiền do quản lý từng chi nhánh duyệt.">
       <div className="mb-6 flex flex-wrap items-end gap-3">
         <div className="w-40"><Field label="Từ ngày" type="date" value={from} max={to} onChange={(e) => setFrom(e.target.value)} /></div>
         <div className="w-40"><Field label="Đến ngày" type="date" value={to} min={from} onChange={(e) => setTo(e.target.value)} /></div>

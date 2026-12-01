@@ -49,7 +49,7 @@ export default function BranchOrders({ navigate }: { navigate: (p: Page) => void
     { key: "act", header: "", className: "text-right", render: (o) => <span className="flex justify-end gap-2"><Button variant="ghost" className="px-3 py-1.5 text-xs" disabled={!canTransition(o.status, "Cancelled", o.channel) || o.paymentStatus === "Paid"} disabledReason="Đơn không thể hủy ở trạng thái này" onClick={() => setTarget(o)}>Hủy đơn</Button><Button variant="secondary" className="px-3 py-1.5 text-xs" disabled={o.paymentStatus !== "Paid" || maxRefundable(o.paidAmount, o.refundedAmount) === 0} disabledReason="Chỉ hoàn tiền cho đơn đã thanh toán" onClick={() => openRefund(o)}>Hoàn tiền</Button></span> },
   ]
   return (
-    <PageFrame page="branch-orders" navigate={navigate} uc="UC-27" title="Đơn hàng chi nhánh" subtitle="Theo dõi mọi đơn của chi nhánh. Hoàn tiền chỉ áp dụng cho đơn đã thanh toán.">
+    <PageFrame page="branch-orders" navigate={navigate} uc="UC-27" eyebrow="Hằng ngày" title="Đơn hàng chi nhánh" subtitle="Theo dõi mọi đơn của chi nhánh. Hoàn tiền chỉ áp dụng cho đơn đã thanh toán.">
       {waiting > 0 && (
         <div className="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-[12px] bg-pending-bg px-4 py-3 text-sm text-[#8A5A2B]">
           <span><b>{waiting}</b> yêu cầu hoàn tiền đang chờ bạn duyệt.</span>

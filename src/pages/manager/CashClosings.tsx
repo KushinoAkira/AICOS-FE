@@ -2,7 +2,7 @@ import { useState } from "react"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import type { Page } from "../../App"
 import { PageFrame } from "../../components/PageFrame"
-import { Banner, Button, DataTable, Field, Modal, QueryBoundary, StatusPill, type Column } from "../../components/ui"
+import { Banner, Button, Checkbox, DataTable, Field, Modal, QueryBoundary, StatusPill, type Column } from "../../components/ui"
 import { useToast } from "../../context/ToastContext"
 import { cashClosingApi, type CashClosing } from "../../lib/api/manage"
 import { formatDate, formatDateTime, formatSignedVND, formatVND } from "../../lib/format"
@@ -42,7 +42,7 @@ export default function ManagerCashClosings({ navigate }: { navigate: (p: Page) 
   ]
   const isOpen = selected?.status === "PendingReview"
   return (
-    <PageFrame page="branch-cash-closings" navigate={navigate} uc="UC-33" title="Chốt két" subtitle="Đầu mỗi ca, thu ngân đếm két ca trước để lại và xác nhận. Lệch tiền thì bạn được báo để xử lý.">
+    <PageFrame page="branch-cash-closings" navigate={navigate} uc="UC-33" eyebrow="Nhân sự" title="Chốt két" subtitle="Đầu mỗi ca, thu ngân đếm két ca trước để lại và xác nhận. Lệch tiền thì bạn được báo để xử lý.">
       <QueryBoundary query={list}>{(rows) => <DataTable rows={rows} rowKey={(c) => c.id} columns={columns} emptyTitle="Chưa có lần nhận két nào" />}</QueryBoundary>
       <Modal
         open={!!selected}
@@ -71,7 +71,7 @@ export default function ManagerCashClosings({ navigate }: { navigate: (p: Page) 
                     </details>
                   )}
                   {d.unresolvedExceptions > 0 && isOpen && (
-                    <label className="flex items-start gap-2 rounded-[10px] bg-bg-warm p-3 text-text-primary"><input type="checkbox" className="mt-1" checked={acknowledged} onChange={(e) => setAcknowledged(e.target.checked)} /> Ca này có {d.unresolvedExceptions} đơn ngoại lệ chưa xử lý. Tôi đã xem và vẫn xác nhận.</label>
+                    <label className="flex items-start gap-2 rounded-[10px] bg-bg-warm p-3 text-text-primary"><Checkbox className="mt-1" checked={acknowledged} onChange={setAcknowledged} /> Ca này có {d.unresolvedExceptions} đơn ngoại lệ chưa xử lý. Tôi đã xem và vẫn xác nhận.</label>
                   )}
                 </>
               )}

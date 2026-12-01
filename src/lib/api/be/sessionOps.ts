@@ -1,0 +1,529 @@
+import { getActiveBranchId } from "../../branch"
+import { ApiError } from "../http"
+import { http } from "../http"
+import type { DigitalCharge, TableRow } from "../orders"
+import { ordersApi } from "../orders"
+import type {
+  CashierCollections,
+  CashierPendingBill,
+  SeatingLinkView,
+  SessionBillView,
+  SessionCloseEligibility,
+  SessionDiscountView,
+  SessionOpsApi,
+  SplitPlanView,
+  TableSessionSummary,
+  TransferHistoryRow,
+} from "../sessionOps"
+import { bool, itemsOf, num, rec, recs, str, type Raw } from "./util"
+
+const idemKey = () => crypto.randomUUID().replace(/-/g, "").slice(0, 24)
+
+function toSeating(sessionId: string, raw: Raw): SeatingLinkView {
+  return {
+    sessionId: str(raw.sessionId, sessionId),
+    groupId: str(raw.groupId) || null,
+    members: recs(raw.members).map((m) => ({
+      sessionId: str(m.sessionId),
+      tableId: str(m.tableId),
+      tableCode: str(m.tableCode),
+    })),
+    unavailable: false,
+  }
+}
+
+function toDiscount(sessionId: string, raw: Raw): SessionDiscountView {
+  const mode = str(raw.mode)
+  return {
+    sessionId: str(raw.sessionId, sessionId),
+    branchId: str(raw.branchId),
+    tableCode: str(raw.tableCode),
+    fingerprint: str(raw.fingerprint),
+    revision: num(raw.revision),
+    subtotal: num(raw.subtotal),
+    discount: num(raw.discount),
+    total: num(raw.total),
+    canEdit: Boolean(raw.canEdit),
+    reasonCode: str(raw.reasonCode) || null,
+    mode: mode === "percent" || mode === "amount" ? mode : null,
+    value: raw.value == null ? null : num(raw.value),
+    unavailable: false,
+    unavailableMessage: null,
+  }
+}
+
+function toSplit(raw: Raw): SplitPlanView {
+  const lines = recs(raw.lines ?? raw.currentLines).map((l) => ({
+    orderItemId: str(l.orderItemId),
+    orderCode: str(l.orderCode),
+    name: str(l.name ?? l.productName),
+    quantity: num(l.quantity, 1),
+    unitPrice: num(l.unitPrice),
+  }))
+  const groups = recs(raw.groups).map((g) => ({
+    id: str(g.id),
+    name: str(g.name),
+    items: recs(g.items).map((i) => ({ orderItemId: str(i.orderItemId), quantity: num(i.quantity, 1) })),
+    subtotal: num(g.subtotal),
+  }))
+  return {
+    billId: str(raw.billId),
+    sessionId: str(raw.sessionId),
+    version: num(raw.version),
+    fingerprint: str(raw.fingerprint),
+    editable: Boolean(raw.editable),
+    unavailable: false,
+    unavailableMessage: null,
+    lines,
+    groups,
+    allocatedSubtotal: num(raw.allocatedSubtotal),
+    unallocatedSubtotal: num(raw.unallocatedSubtotal),
+    allocationComplete: Boolean(raw.allocationComplete),
+    paymentBlockedReason: str(raw.paymentBlockedReason) || null,
+  }
+}
+
+function branchQuery(branchId?: string): Record<string, string> {
+  const id = branchId || getActiveBranchId() || ""
+  return id ? { branchId: id } : {}
+}
+
+function toSession(r: Raw): TableSessionSummary {
+  const method = str(r.billRequestedMethod)
+  return {
+    id: str(r.id),
+    branchId: str(r.branchId),
+    tableId: str(r.tableId),
+    tableCode: str(r.tableCode),
+    status: str(r.status) === "Closed" ? "Closed" : "Open",
+    openedAtUtc: str(r.openedAtUtc),
+    lastActivityAtUtc: str(r.lastActivityAtUtc),
+    orderCount: num(r.orders ?? r.orderCount),
+    due: num(r.due),
+    billRequestedAtUtc: str(r.billRequestedAtUtc) || null,
+    billRequestedMethod: method === "Cash" || method === "Transfer" ? method : null,
+  }
+}
+
+function isUnavailable(e: unknown): boolean {
+  return e instanceof ApiError && (e.status === 404 || e.status === 501 || e.status === 503)
+}
+
+function fromOrderingBill(sessionId: string, branchId: string, raw: Raw): SessionBillView {
+  const orders = recs(raw.orders)
+  const lines = orders.flatMap((o) =>
+    recs(o.items).map((i) => ({
+      orderCode: str(o.orderCode),
+      name: str(i.productName),
+      qty: num(i.quantity),
+      unitPrice: num(i.unitPrice),
+      total: num(i.lineTotal, num(i.unitPrice) * num(i.quantity)),
+    })),
+  )
+  const total = num(raw.total)
+  const paid = num(raw.paid)
+  const due = num(raw.due, total - paid)
+  return {
+    mode: "order-pay",
+    sessionId,
+    branchId,
+    tableCode: str(raw.tableCode),
+    billId: null,
+    fingerprint: null,
+    status: due <= 0 && paid > 0 ? "PAID" : "UNPAID",
+    subtotal: total,
+    discount: 0,
+    total,
+    paid,
+    due,
+    qrAvailable: true,
+    qrProviderCode: null,
+    canCollect: due > 0,
+    unavailable: false,
+    unavailableMessage: null,
+    payment: null,
+    lines,
+  }
+}
+
+function fromPaymentsBill(raw: Raw): SessionBillView {
+  const quote = rec(raw.quote)
+  const payment = raw.payment ? rec(raw.payment) : null
+  const status = str(raw.status).toUpperCase()
+  const total = num(quote.total ?? raw.total)
+  const discount = num(quote.discount ?? raw.discount)
+  const subtotal = num(quote.subtotal, total + discount)
+  const paid = status === "PAID" || status === "CLOSED" ? total : 0
+  const due = Math.max(0, total - paid)
+  const lines = recs(quote.lines ?? raw.lines ?? quote.items).map((l) => ({
+    orderCode: str(l.orderCode),
+    name: str(l.name ?? l.productName),
+    qty: num(l.quantity ?? l.qty, 1),
+    unitPrice: num(l.unitPrice),
+    total: num(l.total, num(l.unitPrice) * num(l.quantity ?? l.qty, 1)),
+  }))
+  return {
+    mode: "session-bill",
+    sessionId: str(raw.sessionId),
+    branchId: str(raw.branchId),
+    tableCode: str(quote.tableCode ?? raw.tableCode),
+    billId: str(raw.id),
+    fingerprint: str(raw.fingerprint) || null,
+    status,
+    subtotal,
+    discount,
+    total,
+    paid,
+    due,
+    qrAvailable: Boolean(raw.qrAvailable),
+    qrProviderCode: str(raw.qrProviderCode) || null,
+    canCollect: (status === "UNPAID" || status === "DRAFT") && due > 0 && !raw.needsReconciliation,
+    unavailable: false,
+    unavailableMessage: null,
+    payment: payment
+      ? {
+          id: str(payment.id),
+          method: str(payment.method),
+          status: str(payment.status),
+          amount: num(payment.amount),
+          checkoutUrl: str(payment.checkoutUrl) || null,
+          change: payment.change == null ? null : num(payment.change),
+        }
+      : null,
+    lines,
+  }
+}
+
+async function loadBill(sessionId: string, table?: TableRow | null): Promise<SessionBillView> {
+  try {
+    const raw = rec(await http.get<Raw>("/payments/bills", { query: { sessionId } }))
+    if (str(raw.id)) return fromPaymentsBill(raw)
+  } catch (e) {
+    if (!isUnavailable(e)) throw e
+  }
+
+  try {
+    const raw = rec(await http.get<Raw>(`/orders/qr/sessions/${sessionId}/bill`))
+    return fromOrderingBill(sessionId, str(raw.branchId) || table?.branchId || "", raw)
+  } catch (e) {
+    if (!isUnavailable(e) && !(e instanceof ApiError)) throw e
+  }
+
+  // Last resort: derive from the table row the cashier already has.
+  if (table) {
+    const unpaid = table.orders.filter((o) => o.paymentStatus === "Unpaid")
+    const paidOrders = table.orders.filter((o) => o.paymentStatus === "Paid" || o.paymentStatus === "Refunded")
+    const due = unpaid.reduce((s, o) => s + o.total, 0)
+    const paid = paidOrders.reduce((s, o) => s + o.total, 0)
+    return {
+      mode: "order-pay",
+      sessionId,
+      branchId: table.branchId,
+      tableCode: table.code,
+      billId: null,
+      fingerprint: null,
+      status: due <= 0 && paid > 0 ? "PAID" : "UNPAID",
+      subtotal: due + paid,
+      discount: 0,
+      total: due + paid,
+      paid,
+      due,
+      qrAvailable: true,
+      qrProviderCode: null,
+      canCollect: due > 0,
+      unavailable: false,
+      unavailableMessage: null,
+      payment: null,
+      lines: table.orders.flatMap((o) =>
+        o.lines.map((l) => ({
+          orderCode: o.code,
+          name: l.name,
+          qty: l.qty,
+          unitPrice: l.unitPrice,
+          total: l.unitPrice * l.qty,
+        })),
+      ),
+    }
+  }
+
+  return {
+    mode: "order-pay",
+    sessionId,
+    branchId: "",
+    tableCode: "",
+    billId: null,
+    fingerprint: null,
+    status: "UNAVAILABLE",
+    subtotal: 0,
+    discount: 0,
+    total: 0,
+    paid: 0,
+    due: 0,
+    qrAvailable: false,
+    qrProviderCode: null,
+    canCollect: false,
+    unavailable: true,
+    unavailableMessage: "Backend chưa mở thanh toán theo hóa đơn phiên bàn. Dùng thu theo đơn tại bàn.",
+    payment: null,
+    lines: [],
+  }
+}
+
+export const beSessionOpsApi: SessionOpsApi = {
+  async sessions(branchId?: string): Promise<TableSessionSummary[]> {
+    try {
+      const raw = await http.get<Raw[]>("/orders/qr/sessions", { query: branchQuery(branchId) })
+      return recs(itemsOf(raw)).map(toSession)
+    } catch (e) {
+      if (isUnavailable(e)) return []
+      throw e
+    }
+  },
+
+  async sessionByTable(tableCode: string, branchId?: string): Promise<TableSessionSummary | null> {
+    const rows = await beSessionOpsApi.sessions(branchId)
+    return rows.find((s) => s.tableCode === tableCode) ?? null
+  },
+
+  bill: loadBill,
+
+  async payCash(sessionId, b): Promise<SessionBillView> {
+    if (b.billId && b.fingerprint) {
+      try {
+        const raw = rec(
+          await http.post<Raw>(`/payments/bills/${b.billId}/payments/cash`, {
+            sessionId,
+            fingerprint: b.fingerprint,
+            amountTendered: b.received,
+            confirmReceived: true,
+          }),
+        )
+        return fromPaymentsBill(raw)
+      } catch (e) {
+        if (!isUnavailable(e)) throw e
+      }
+    }
+    await ordersApi.payTable(b.tableCode, { method: "cash", received: b.received })
+    const tables = await ordersApi.tables()
+    return loadBill(sessionId, tables.find((t) => t.code === b.tableCode) ?? null)
+  },
+
+  async payQrStart(sessionId, b): Promise<DigitalCharge[]> {
+    if (b.billId && b.fingerprint) {
+      try {
+        const raw = rec(
+          await http.post<Raw>(`/payments/bills/${b.billId}/payments/qr`, {
+            sessionId,
+            fingerprint: b.fingerprint,
+            providerCode: b.provider,
+          }),
+        )
+        const payment = rec(raw.payment)
+        if (str(payment.id)) {
+          return [
+            {
+              id: str(payment.id),
+              orderId: sessionId,
+              orderCode: str(raw.quote ? rec(raw.quote).tableCode : b.tableCode),
+              amount: num(payment.amount ?? rec(raw.quote).total),
+              state: str(payment.status).toUpperCase() === "SUCCEEDED" ? "Paid" : "Pending",
+              checkoutUrl: str(payment.checkoutUrl),
+              reference: str(payment.transactionRef),
+            },
+          ]
+        }
+      } catch (e) {
+        if (!isUnavailable(e)) throw e
+      }
+    }
+    return ordersApi.tablePayStart(b.tableCode, b.provider)
+  },
+
+  async closeEligibility(sessionId): Promise<SessionCloseEligibility> {
+    try {
+      const raw = rec(await http.get<Raw>(`/orders/qr/sessions/${sessionId}/close-eligibility`))
+      return {
+        sessionId: str(raw.sessionId, sessionId),
+        canClose: Boolean(raw.canClose),
+        unservedCount: num(raw.unservedCount ?? raw.unserved),
+        reasons: Array.isArray(raw.reasons) ? raw.reasons.map(String) : [],
+      }
+    } catch (e) {
+      if (isUnavailable(e)) return { sessionId, canClose: true, unservedCount: 0, reasons: [] }
+      throw e
+    }
+  },
+
+  async closeSession(sessionId, tableCode): Promise<void> {
+    try {
+      await http.post(`/orders/qr/sessions/${sessionId}/close`, {})
+      return
+    } catch (e) {
+      if (!isUnavailable(e) && !(e instanceof ApiError && e.status === 409)) throw e
+    }
+    await ordersApi.completeTable(tableCode)
+  },
+
+  async transfer(sessionId, b): Promise<{ tableCode: string; syncStatus: string }> {
+    const raw = rec(
+      await http.post<Raw>(`/orders/qr/sessions/${sessionId}/transfer`, {
+        expectedTableId: b.expectedTableId,
+        targetQrToken: b.targetQrToken,
+      }),
+    )
+    return { tableCode: str(raw.tableCode), syncStatus: str(raw.syncStatus, "COMPLETED") }
+  },
+
+  async collections(branchId, from, to): Promise<CashierCollections> {
+    try {
+      const raw = rec(await http.get<Raw>("/reporting/collections", { query: { branchId, from, to } }))
+      // The receipt inbox answers `cashCollected` / `qrCollected` / `otherCollected` and the confirmed receipts themselves.
+      const rows = recs(raw.rows).map((r) => ({
+        eventId: str(r.eventId),
+        billId: str(r.billId) || null,
+        orderId: str(r.orderId) || null,
+        method: str(r.method),
+        amount: num(r.amount),
+        paidAtUtc: str(r.paidAtUtc),
+        reference: str(r.reference),
+        recovered: bool(r.recovered),
+      }))
+      return {
+        branchId: str(raw.branchId, branchId),
+        from,
+        to,
+        total: num(raw.confirmedCollected),
+        cashTotal: num(raw.cashCollected),
+        qrTotal: num(raw.qrCollected),
+        otherTotal: num(raw.otherCollected),
+        receiptCount: num(raw.transactions),
+        rows,
+        hasMore: bool(raw.hasMore),
+        unavailable: false,
+      }
+    } catch (e) {
+      if (isUnavailable(e)) {
+        return {
+          branchId, from, to, total: 0, cashTotal: 0, qrTotal: 0, otherTotal: 0,
+          receiptCount: 0, rows: [], hasMore: false, unavailable: true,
+        }
+      }
+      throw e
+    }
+  },
+
+  async pendingBills(branchId?: string): Promise<CashierPendingBill[]> {
+    const sessions = await beSessionOpsApi.sessions(branchId)
+    const open = sessions.filter((s) => s.status === "Open" && s.due > 0)
+    return open.map((s) => ({
+      sessionId: s.id,
+      tableCode: s.tableCode,
+      tableId: s.tableId,
+      due: s.due,
+      openedAtUtc: s.openedAtUtc,
+      billRequested: !!s.billRequestedAtUtc,
+      billMethod: s.billRequestedMethod,
+    }))
+  },
+
+  async transferHistory(sessionId: string): Promise<TransferHistoryRow[]> {
+    try {
+      const raw = await http.get<Raw[]>(`/orders/qr/sessions/${sessionId}/transfers`)
+      return recs(itemsOf(raw)).map((r) => ({
+        id: str(r.id),
+        sessionId: str(r.sessionId, sessionId),
+        sourceCode: str(r.sourceCode),
+        tableCode: str(r.tableCode),
+        createdAtUtc: str(r.createdAtUtc),
+        syncStatus: str(r.syncStatus, "COMPLETED"),
+      }))
+    } catch (e) {
+      if (isUnavailable(e)) return []
+      throw e
+    }
+  },
+
+  async seatingLink(sessionId: string): Promise<SeatingLinkView> {
+    try {
+      return toSeating(sessionId, rec(await http.get<Raw>(`/orders/qr/sessions/${sessionId}/seating-link`)))
+    } catch (e) {
+      if (isUnavailable(e)) return { sessionId, groupId: null, members: [], unavailable: true }
+      throw e
+    }
+  },
+
+  async linkSeating(sessionId: string, targetSessionId: string): Promise<SeatingLinkView> {
+    return toSeating(
+      sessionId,
+      rec(await http.post<Raw>(`/orders/qr/sessions/${sessionId}/seating-link`, { targetSessionId })),
+    )
+  },
+
+  async unlinkSeating(sessionId: string): Promise<SeatingLinkView> {
+    return toSeating(sessionId, rec(await http.delete<Raw>(`/orders/qr/sessions/${sessionId}/seating-link`)))
+  },
+
+  async discount(sessionId: string): Promise<SessionDiscountView> {
+    try {
+      return toDiscount(sessionId, rec(await http.get<Raw>(`/orders/qr/sessions/${sessionId}/manual-discount`)))
+    } catch (e) {
+      if (isUnavailable(e)) {
+        return {
+          sessionId, branchId: "", tableCode: "", fingerprint: "", revision: 0,
+          subtotal: 0, discount: 0, total: 0, canEdit: false, reasonCode: null, mode: null, value: null,
+          unavailable: true, unavailableMessage: "Backend chưa bật giảm giá thủ công theo phiên.",
+        }
+      }
+      throw e
+    }
+  },
+
+  async setDiscount(sessionId, b): Promise<SessionDiscountView> {
+    const raw = rec(
+      await http.put<Raw>(
+        `/orders/qr/sessions/${sessionId}/manual-discount`,
+        {
+          expectedFingerprint: b.fingerprint,
+          expectedRevision: b.revision,
+          mode: b.mode,
+          value: b.value,
+          reason: b.reason,
+        },
+        { headers: { "Idempotency-Key": idemKey() } },
+      ),
+    )
+    return toDiscount(sessionId, raw)
+  },
+
+  async splitPlan(billId: string, sessionId: string): Promise<SplitPlanView> {
+    try {
+      return toSplit(rec(await http.get<Raw>(`/payments/bills/${billId}/split-plan`, { query: { sessionId } })))
+    } catch (e) {
+      if (isUnavailable(e)) {
+        return {
+          billId, sessionId, version: 0, fingerprint: "", editable: false, unavailable: true,
+          unavailableMessage: "Backend chưa bật tách bill nháp (SplitBill).",
+          lines: [], groups: [], allocatedSubtotal: 0, unallocatedSubtotal: 0, allocationComplete: false,
+          paymentBlockedReason: "Chỉ nhóm nháp — chưa thu tiền theo nhóm.",
+        }
+      }
+      throw e
+    }
+  },
+
+  async saveSplitPlan(billId, body): Promise<SplitPlanView> {
+    const raw = rec(
+      await http.put<Raw>(
+        `/payments/bills/${billId}/split-plan`,
+        {
+          sessionId: body.sessionId,
+          version: body.version,
+          fingerprint: body.fingerprint,
+          groups: body.groups,
+        },
+        { headers: { "Idempotency-Key": idemKey() } },
+      ),
+    )
+    return toSplit(raw)
+  },
+}

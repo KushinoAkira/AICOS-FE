@@ -3,7 +3,7 @@ import { useSearchParams } from "react-router"
 import { useMutation } from "@tanstack/react-query"
 import type { Page } from "../../App"
 import { PublicPage } from "../../components/PublicChrome"
-import { Banner, Button, Field } from "../../components/ui"
+import { Banner, Button, Field, Select } from "../../components/ui"
 import { ApiError } from "../../lib/api/http"
 import { publicApi, type ContactInput } from "../../lib/api/platform"
 import { CONTACT } from "../../lib/siteInfo"
@@ -67,12 +67,13 @@ export default function Contact({ navigate }: { navigate: (p: Page) => void }) {
                 </div>
                 <div className="grid gap-4 sm:grid-cols-2">
                   <Field label="Số điện thoại (không bắt buộc)" type="tel" inputMode="tel" autoComplete="tel" value={form.phone ?? ""} onChange={(e) => set("phone", e.target.value.replace(/\D/g, "").slice(0, 10))} error={errors.phone} />
-                  <div>
-                    <label htmlFor="contact-topic" className="mb-1.5 block text-sm font-medium">Chủ đề</label>
-                    <select id="contact-topic" value={form.topic} onChange={(e) => set("topic", e.target.value as ContactInput["topic"])} className="w-full rounded-[10px] border border-border bg-surface px-4 py-3 text-sm outline-none focus:border-terracotta">
-                      {TOPICS.map((t) => <option key={t.id} value={t.id}>{t.label}</option>)}
-                    </select>
-                  </div>
+                  <Select
+                    id="contact-topic"
+                    label="Chủ đề"
+                    value={form.topic}
+                    onChange={(v) => set("topic", v as ContactInput["topic"])}
+                    options={TOPICS.map((t) => ({ value: t.id, label: t.label }))}
+                  />
                 </div>
                 <div>
                   <label htmlFor="contact-message" className="mb-1.5 block text-sm font-medium">Nội dung</label>

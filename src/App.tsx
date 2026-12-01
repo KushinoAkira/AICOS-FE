@@ -13,6 +13,7 @@ import {
   type Page,
 } from "./router/pages"
 import { getActiveBrandSlug, setActiveBrandSlug } from "./lib/brand"
+import { isBranchSelectionPending } from "./lib/branchSelection"
 import { tokenStore } from "./lib/api/tokenStore"
 
 export type { Page } from "./router/pages"
@@ -55,6 +56,8 @@ const CustomerProfile = lazy(() => import("./pages/customer/Profile"))
 const ManagerMenuManagement = lazy(() => import("./pages/brand/Menu"))
 const AdminUsers = lazy(() => import("./pages/brand/Accounts"))
 const AdminBranches = lazy(() => import("./pages/brand/Branches"))
+const BrandCategories = lazy(() => import("./pages/brand/Categories"))
+const BrandToppings = lazy(() => import("./pages/brand/Toppings"))
 const BranchPickupPage = lazy(() => import("./pages/brand/BranchPickup"))
 const BrandProfile = lazy(() => import("./pages/brand/BrandProfile"))
 const BrandVouchers = lazy(() => import("./pages/brand/Vouchers"))
@@ -72,7 +75,12 @@ const GuestStatus = lazy(() => import("./pages/guest/GuestStatus"))
 const BranchOrders = lazy(() => import("./pages/brand/BranchOrders"))
 const BranchTables = lazy(() => import("./pages/brand/BranchTables"))
 const TablesPrint = lazy(() => import("./pages/brand/TablesPrint"))
+const CashierHome = lazy(() => import("./pages/cashier/Home"))
+const CashierOverview = lazy(() => import("./pages/cashier/Overview"))
 const CashierTables = lazy(() => import("./pages/cashier/Tables"))
+const CashierTableDetail = lazy(() => import("./pages/cashier/TableDetail"))
+const CashierSessionBill = lazy(() => import("./pages/cashier/SessionBill"))
+const CashierSplitDraft = lazy(() => import("./pages/cashier/SplitDraft"))
 const CashierShifts = lazy(() => import("./pages/cashier/Shifts"))
 const StaffOrderHistory = lazy(() => import("./pages/cashier/OrderHistory"))
 const CashierServe = lazy(() => import("./pages/cashier/Serve"))
@@ -210,10 +218,15 @@ export default function App() {
 
     "barista-queue": <BaristaQueue navigate={navigate} />,
 
+    "cashier-home": <CashierHome navigate={navigate} />,
+    "cashier-overview": <CashierOverview navigate={navigate} />,
     "cashier-pos": <CashierPOS navigate={navigate} />,
     kiosk: <Kiosk navigate={navigate} />,
     "cashier-payments": <CashierPayments navigate={navigate} />,
     "cashier-tables": <CashierTables navigate={navigate} />,
+    "cashier-table-detail": <CashierTableDetail navigate={navigate} />,
+    "cashier-session-bill": <CashierSessionBill navigate={navigate} />,
+    "cashier-split-draft": <CashierSplitDraft navigate={navigate} />,
     "cashier-serve": <CashierServe navigate={navigate} />,
     "cashier-shift": <CashierShifts navigate={navigate} />,
     "staff-orders": <StaffOrderHistory navigate={navigate} />,
@@ -243,6 +256,8 @@ export default function App() {
     "brand-profile": <BrandProfile navigate={navigate} />,
     "admin-branches": <AdminBranches navigate={navigate} />,
     "admin-users": <AdminUsers navigate={navigate} />,
+    "brand-categories": <BrandCategories navigate={navigate} />,
+    "brand-toppings": <BrandToppings navigate={navigate} />,
     "brand-pickup": <BrandPickup navigate={navigate} />,
     "brand-promotions": <BrandVouchers navigate={navigate} />,
     "brand-apriori": <BrandApriori navigate={navigate} />,
@@ -274,7 +289,7 @@ export default function App() {
     // Already-signed-in shop staff go to their home (same idea as admin-login).
     if (page === "staff-entry" || page === "login") {
       const shopStaff = role === "brandAdmin" || role === "branchManager" || role === "barista" || role === "cashier"
-      if (user && shopStaff) return <Navigate to={pathFor(homePageOf(user))} replace />
+      if (user && shopStaff && !isBranchSelectionPending()) return <Navigate to={pathFor(homePageOf(user))} replace />
       return screens[page]
     }
     if (user && GUEST_ONLY_PAGES.includes(page)) {

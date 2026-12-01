@@ -3,7 +3,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { QRCodeSVG } from "qrcode.react"
 import type { Page } from "../../App"
 import { PageFrame } from "../../components/PageFrame"
-import { Banner, Button, EmptyState, Field, Modal, QueryBoundary, StatusPill } from "../../components/ui"
+import { Banner, Button, EmptyState, Field, Modal, QueryBoundary, Select, StatusPill } from "../../components/ui"
 import { useToast } from "../../context/ToastContext"
 import { useActiveBranch } from "../../hooks/useActiveBranch"
 import { floorLabel } from "../../lib/branch"
@@ -166,11 +166,12 @@ export default function BranchTables({ navigate }: { navigate: (p: Page) => void
           {error && <Banner>{error}</Banner>}
           <Field label="Mã bàn" value={code} onChange={(e) => setCode(e.target.value)} hint="Ví dụ A1. Mã QR gắn với bàn này." />
           <Field label="Số chỗ" inputMode="numeric" value={seats} onChange={(e) => setSeats(e.target.value.replace(/\D/g, ""))} />
-          <label className="block text-sm font-medium text-text-primary">Tầng
-            <select value={floor} onChange={(e) => setFloor(e.target.value)} className="mt-1.5 w-full rounded-[10px] border border-border bg-surface px-3 py-3 text-sm">
-              {[1, 2, 3, 4, 5].map((n) => <option key={n} value={n}>{floorLabel(n)}</option>)}
-            </select>
-          </label>
+          <Select
+            label="Tầng"
+            value={floor}
+            onChange={(v) => setFloor(v)}
+            options={[1, 2, 3, 4, 5].map((n) => ({ value: String(n), label: floorLabel(n) }))}
+          />
         </div>
       </Modal>
       <Modal

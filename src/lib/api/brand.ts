@@ -17,8 +17,10 @@ export interface Product {
   description: string
   imageUrl?: string
   basePrice: number
-  /** Legacy price overrides (unused when menus are per-branch). */
+  /** Per-branch price overrides (only for branches that sell this product). */
   branchPrices: Record<string, number>
+  /** Branches where this product is published / sold. Empty = not on any branch menu yet. */
+  publishedBranchIds: string[]
   sizes: OptionChoice[]
   sugarLevels: string[]
   iceLevels: string[]
@@ -29,7 +31,38 @@ export interface Product {
   /** When includes this product's branchId, the item is sold out there. */
   soldOutAt: string[]
 }
-export type ProductInput = Omit<Product, "id" | "published" | "dirty" | "soldOutAt" | "branchId">
+/** Save body: `branchIds` chooses which branches sell the drink; `branchPrices` are optional overrides for those branches. */
+export type ProductInput = Omit<Product, "id" | "published" | "dirty" | "soldOutAt" | "branchId" | "publishedBranchIds"> & {
+  branchIds: string[]
+}
+
+export interface ProductBranchSetting {
+  branchId: string
+  isPublished: boolean
+  priceOverride: number | null
+}
+
+/** Brand-wide category (UC-14); create/edit/delete on the Categories page, not inline on a product. */
+export interface MenuCategory {
+  id: string
+  name: string
+  sortOrder: number
+  status: "Active" | "Hidden"
+  productCount: number
+}
+export type MenuCategoryInput = { name: string; sortOrder: number }
+
+/**
+ * Shared topping catalog for the brand. Backend stores toppings on each product; the FE keeps a library
+ * (local) and merges names already used on the menu so the product form only picks, never types new ones.
+ */
+export interface CatalogTopping {
+  id: string
+  label: string
+  priceDelta: number
+  productCount: number
+}
+export type CatalogToppingInput = { label: string; priceDelta: number }
 
 // ---------- settings ----------
 export interface PickupSettings { slotMinutes: number; capacityPerSlot: number; cutoffMinutes: number; lockMinutes: number }
@@ -81,10 +114,23 @@ const mockBrandApi = {
   profile: () => http.get<BrandProfile>(`${B}/profile`),
   saveProfile: (v: { logoUrl?: string; brandColor?: string; description?: string; name?: string }) => http.put<BrandProfile>(`${B}/profile`, v),
   products: () => http.get<Product[]>(`${B}/menu/products`),
+  productBranches: (id: string) => http.get<ProductBranchSetting[]>(`${B}/menu/products/${id}/branches`),
   removeProduct: (id: string) => http.delete<void>(`${B}/menu/products/${id}`),
   saveProduct: (id: string | null, body: ProductInput) => (id ? http.put<Product>(`${B}/menu/products/${id}`, body) : http.post<Product>(`${B}/menu/products`, body)),
   publish: (branchIds: string[]) => http.post<{ published: number }>(`${B}/menu/publish`, { branchIds }),
   setAvailability: (productId: string, branchId: string, available: boolean) => http.patch<Product>(`${B}/menu/products/${productId}/availability`, { branchId, available }),
+
+  categories: () => http.get<MenuCategory[]>(`${B}/menu/categories`),
+  saveCategory: (id: string | null, body: MenuCategoryInput) =>
+    (id ? http.put<MenuCategory>(`${B}/menu/categories/${id}`, body) : http.post<MenuCategory>(`${B}/menu/categories`, body)),
+  setCategoryStatus: (id: string, status: MenuCategory["status"]) =>
+    http.patch<MenuCategory>(`${B}/menu/categories/${id}/status`, { status }),
+  removeCategory: (id: string) => http.delete<void>(`${B}/menu/categories/${id}`),
+
+  toppings: () => http.get<CatalogTopping[]>(`${B}/menu/toppings`),
+  saveTopping: (id: string | null, body: CatalogToppingInput) =>
+    (id ? http.put<CatalogTopping>(`${B}/menu/toppings/${id}`, body) : http.post<CatalogTopping>(`${B}/menu/toppings`, body)),
+  removeTopping: (id: string) => http.delete<void>(`${B}/menu/toppings/${id}`),
 
   pickupDefault: () => http.get<PickupSettings>(`${B}/settings/pickup`),
   savePickupDefault: (v: PickupSettings) => http.put<PickupSettings>(`${B}/settings/pickup`, v),

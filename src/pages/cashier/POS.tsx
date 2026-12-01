@@ -5,7 +5,7 @@ import { CounterDigitalPay } from "../../components/CounterDigitalPay"
 import { OrderComposer, type MenuItem } from "../../components/OrderComposer"
 import { CashTendered } from "../../components/CashTendered"
 import { PageFrame } from "../../components/PageFrame"
-import { Banner, Button, Modal, QueryBoundary } from "../../components/ui"
+import { Banner, Button, Modal, QueryBoundary, Select } from "../../components/ui"
 import { useAuth } from "../../context/AuthContext"
 import { useToast } from "../../context/ToastContext"
 import { brandApi } from "../../lib/api/brand"
@@ -59,7 +59,7 @@ export default function CashierPOS({ navigate }: { navigate: (p: Page) => void }
   const fromKiosk = !!toPay && !!kiosk.data?.some((k) => k.id === toPay.id)
 
   return (
-    <PageFrame page="cashier-pos" navigate={navigate} uc="UC-41" title="Tạo đơn tại quầy" subtitle="Khách tại quầy trả tiền ngay. Đơn của bàn thanh toán ở mục Bàn và bill.">
+    <PageFrame page="cashier-pos" navigate={navigate} uc="UC-41" eyebrow="Bán hàng" title="Tạo đơn tại quầy" subtitle="Khách tại quầy trả tiền ngay. Đơn của bàn thanh toán ở mục Bàn và bill.">
       <QueryBoundary query={products}>
         {() => (
           <>
@@ -76,13 +76,18 @@ export default function CashierPOS({ navigate }: { navigate: (p: Page) => void }
                 </ul>
               </section>
             )}
-            <label className="mb-5 block max-w-xs text-sm font-medium text-text-primary">Đơn cho
-              <select value={tableId} onChange={(e) => setTableId(e.target.value)} className="mt-1.5 w-full rounded-[10px] border border-border bg-surface px-3 py-3 text-sm">
-                <option value="">Chọn bàn hoặc khách tại quầy</option>
-                <option value={WALK_IN}>Khách tại quầy (trả tiền ngay)</option>
-                {(tables.data ?? []).map((t) => <option key={t.id} value={t.id}>Bàn {t.code}{t.orders.length ? " (đang phục vụ)" : ""}</option>)}
-              </select>
-            </label>
+            <div className="mb-5 max-w-xs">
+              <Select
+                label="Đơn cho"
+                value={tableId}
+                onChange={setTableId}
+                placeholder="Chọn bàn hoặc khách tại quầy"
+                options={[
+                  { value: WALK_IN, label: "Khách tại quầy (trả tiền ngay)" },
+                  ...(tables.data ?? []).map((t) => ({ value: t.id, label: `Bàn ${t.code}${t.orders.length ? " (đang phục vụ)" : ""}` })),
+                ]}
+              />
+            </div>
             <OrderComposer
               clearSignal={placed} products={items} submitLabel={tableId ? "Đặt món" : "Chọn bàn trước"} submitting={place.isPending}
               error={tableId ? error : "Chọn bàn hoặc khách tại quầy trước khi đặt món."}

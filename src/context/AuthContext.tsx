@@ -3,6 +3,7 @@ import { authApi, type LoginOpts, type UserDto } from "../lib/api/identity"
 import { tokenStore } from "../lib/api/tokenStore"
 import { clearAiChatsForUser, clearAllAiChats } from "../lib/aiChatStore"
 import { clearActiveBranchId } from "../lib/branch"
+import { setBranchSelectionPending } from "../lib/branchSelection"
 import { HOME_PAGE } from "../router/rbac"
 import { normalizeRole, type Role } from "../router/roles"
 import { brandChanged, clearRememberedBrand, setActiveBrandSlug } from "../lib/brand"
@@ -34,6 +35,8 @@ interface AuthContextValue {
   updateProfile: (body: { fullName: string; phone: string | null; username: string | null }) => Promise<UserDto>
   /** A customer deletes their personal data: the account is anonymized and the session ends. */
   deleteMyData: (password: string) => Promise<void>
+  /** The branch of this device changed: the session carries the new one. */
+  applySession: (user: UserDto) => void
   /** A customer picks the brand to order from (by code from the list, by id from a table QR). */
   selectBrand: (target: { code?: string; tenantId?: string }) => Promise<UserDto>
   /** Sign in (or sign up) with the credential Google hands to the page. */
@@ -87,6 +90,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return next
   }, [])
 
+  /** The branch of the device changed (sign-in step 2): the token carries it, so the user follows. */
+  const applySession = useCallback((next: UserDto) => {
+    const session = tokenStore.get()
+    if (session) tokenStore.set({ ...session, user: next })
+    setUser(next)
+  }, [])
+
   const deleteMyData = useCallback(async (password: string) => {
     const uid = tokenStore.get()?.user?.id
     await authApi.deleteMyData(password)
@@ -111,13 +121,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     await authApi.logout()
     clearAiChatsForUser(uid)
     clearActiveBranchId()
+    setBranchSelectionPending(false)
     clearRememberedBrand()
     setUser(null)
   }, [])
 
   const value = useMemo<AuthContextValue>(
-    () => ({ user, role: webRoleOf(user), isAuthenticated: user !== null, login, signUp, verifySignUp, selectBrand, updateProfile, deleteMyData, googleLogin, logout }),
-    [user, login, signUp, verifySignUp, selectBrand, updateProfile, deleteMyData, googleLogin, logout],
+    () => ({ user, role: webRoleOf(user), isAuthenticated: user !== null, login, signUp, verifySignUp, selectBrand, updateProfile, deleteMyData, googleLogin, logout, applySession }),
+    [user, login, signUp, verifySignUp, selectBrand, updateProfile, deleteMyData, googleLogin, logout, applySession],
   )
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>
 }

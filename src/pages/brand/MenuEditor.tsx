@@ -1,35 +1,67 @@
 import { useState } from "react"
 import { shrinkImage } from "../../lib/shrinkImage"
 import { ProductImage } from "../../components/OrderComposer"
-import { Banner, Button, Field, Modal } from "../../components/ui"
+import { Banner, Button, Check, Field, Modal, Select } from "../../components/ui"
 import type { BranchDto } from "../../lib/api/identity"
-import type { OptionChoice, Product, ProductInput, Topping } from "../../lib/api/brand"
+import type { CatalogTopping, MenuCategory, OptionChoice, Product, ProductInput, Topping } from "../../lib/api/brand"
 
-const CATEGORIES = ["Cà phê", "Trà trái cây", "Trà sữa", "Đá xay", "Bánh ngọt"]
 const digits = (s: string) => s.replace(/\D/g, "")
 const list = (s: string) => s.split(",").map((x) => x.trim()).filter(Boolean)
+const money = (n: number) => `${Math.max(0, Math.round(n)).toLocaleString("vi-VN")}₫`
 
-/** Create / edit a product: options, dependent toppings and per-branch prices (UC-14). Validation mirrors the API. */
-export function MenuEditor({ product, branches, saving, serverError, onSave, onClose, categories = [] }: {
+type SizeRow = { label: string; extra: string }
+
+/**
+ * Giá niêm yết = giá cỡ mặc định (priceDelta 0). Cỡ khác chỉ lưu phần cộng thêm.
+ * Nếu món cũ để mọi cỡ cao hơn giá gốc, dồn phần chênh nhỏ nhất vào giá niêm yết và giá riêng
+ * để số tiền khách trả không đổi, và cỡ rẻ nhất đúng bằng giá niêm yết.
+ */
+function seedPricing(product: Product | null): { price: string; sizes: SizeRow[]; branchPrices: Record<string, string> } {
+  const raw = product?.sizes?.length ? product.sizes : [{ id: "s", label: "S", priceDelta: 0 }]
+  const minDelta = Math.min(...raw.map((s) => s.priceDelta))
+  const shift = product && Number.isFinite(minDelta) && minDelta > 0 ? minDelta : 0
+  const rows: SizeRow[] = raw.map((s) => ({
+    label: s.label,
+    extra: String(Math.max(0, s.priceDelta - shift) || ""),
+  }))
+  const baseAt = rows.findIndex((s) => !Number(s.extra))
+  const ordered = baseAt > 0 ? [rows[baseAt]!, ...rows.filter((_, i) => i !== baseAt)] : rows
+  if (ordered[0]) ordered[0] = { ...ordered[0], extra: "" }
+  return {
+    price: product ? String((product.basePrice || 0) + shift) : "",
+    sizes: ordered,
+    branchPrices: Object.fromEntries(Object.entries(product?.branchPrices ?? {}).map(([k, v]) => [k, String(v + shift)])),
+  }
+}
+
+/** Create / edit a product: pick existing category & toppings (managed elsewhere), sizes, and per-branch prices (UC-14). */
+export function MenuEditor({ product, branches, saving, serverError, onSave, onClose, categories = [], toppingsCatalog = [], onManageCategories, onManageToppings }: {
   product: Product | null
-  /** The categories the brand already uses, offered next to the usual ones so editing a product keeps its own. */
-  categories?: string[]
+  /** Active categories from Quản lý danh mục — select only, no inline create. */
+  categories?: MenuCategory[]
+  /** Shared topping catalog — select only, no free-text create. */
+  toppingsCatalog?: CatalogTopping[]
   branches: BranchDto[]
   saving: boolean
   serverError: string | null
   onSave: (input: ProductInput) => void
   onClose: () => void
+  onManageCategories?: () => void
+  onManageToppings?: () => void
 }) {
+  const activeCats = categories.filter((c) => c.status === "Active")
+  const catNames = [...new Set([
+    ...(product?.category ? [product.category] : []),
+    ...activeCats.map((c) => c.name),
+  ].filter(Boolean))]
   const [name, setName] = useState(product?.name ?? "")
-  const options = [...new Set([...(product?.category ? [product.category] : []), ...categories.filter(Boolean), ...CATEGORIES])]
-  const [category, setCategory] = useState(product?.category || options[0])
-  /** Typing a category the brand does not have yet: it is created when the drink is saved. */
-  const [newCategory, setNewCategory] = useState<string | null>(null)
+  const [category, setCategory] = useState(product?.category || catNames[0] || "")
   const [description, setDescription] = useState(product?.description ?? "")
   const [imageUrl, setImageUrl] = useState(product?.imageUrl ?? "")
-  const [price, setPrice] = useState(String(product?.basePrice ?? ""))
-  /** Each size is typed as its selling price (base + add-on); the add-on is worked out when saving. */
-  const [sizes, setSizes] = useState<{ label: string; price: string }[]>((product?.sizes ?? [{ id: "s", label: "S", priceDelta: 0 }]).map((s) => ({ label: s.label, price: product ? String(product.basePrice + s.priceDelta) : "" })))
+  const [showImageUrl, setShowImageUrl] = useState(false)
+  const seeded = seedPricing(product)
+  const [price, setPrice] = useState(seeded.price)
+  const [sizes, setSizes] = useState<SizeRow[]>(seeded.sizes)
   const [photoError, setPhotoError] = useState<string | null>(null)
   const [photoBusy, setPhotoBusy] = useState(false)
   async function pickPhoto(file: File | undefined) {
@@ -40,29 +72,75 @@ export function MenuEditor({ product, branches, saving, serverError, onSave, onC
   }
   const [sugar, setSugar] = useState((product?.sugarLevels ?? ["0%", "50%", "100%"]).join(", "))
   const [ice, setIce] = useState((product?.iceLevels ?? ["Ít đá", "Vừa", "Nhiều đá"]).join(", "))
-  const [toppings, setToppings] = useState<{ label: string; price: string }[]>((product?.toppings ?? []).map((t) => ({ label: t.label, price: String(t.priceDelta) })))
-  const [branchPrices, setBranchPrices] = useState<Record<string, string>>(Object.fromEntries(Object.entries(product?.branchPrices ?? {}).map(([k, v]) => [k, String(v)])))
+  const initialSelected = new Set((product?.toppings ?? []).map((t) => t.label.trim().toLowerCase()))
+  const [selectedToppings, setSelectedToppings] = useState<Set<string>>(() => new Set(initialSelected))
+  /** New drink: all active branches checked. Edit: only branches already selling it. */
+  const [selectedBranches, setSelectedBranches] = useState<Set<string>>(() => {
+    if (product?.publishedBranchIds?.length) return new Set(product.publishedBranchIds)
+    if (product) return new Set(Object.keys(product.branchPrices).length ? Object.keys(product.branchPrices) : branches.map((b) => b.id))
+    return new Set(branches.map((b) => b.id))
+  })
+  const [branchPrices, setBranchPrices] = useState<Record<string, string>>(seeded.branchPrices)
   const [error, setError] = useState<string | null>(null)
+
+  function toggleTopping(label: string) {
+    const key = label.trim().toLowerCase()
+    setSelectedToppings((prev) => {
+      const next = new Set(prev)
+      if (next.has(key)) next.delete(key)
+      else next.add(key)
+      return next
+    })
+  }
+
+  function toggleBranch(id: string) {
+    setSelectedBranches((prev) => {
+      const next = new Set(prev)
+      if (next.has(id)) {
+        next.delete(id)
+        setBranchPrices((prices) => {
+          const { [id]: _, ...rest } = prices
+          return rest
+        })
+      } else next.add(id)
+      return next
+    })
+  }
 
   function submit() {
     const base = Number(price)
     if (!name.trim()) return setError("Nhập tên món")
-    if (!(base > 0)) return setError("Giá gốc phải lớn hơn 0")
-    for (const [id, v] of Object.entries(branchPrices)) if (v !== "" && !(Number(v) > 0)) return setError(`Giá chi nhánh ${branches.find((b) => b.id === id)?.name ?? ""} phải lớn hơn 0`)
+    if (!(base > 0)) return setError("Giá niêm yết phải lớn hơn 0")
+    if (!category.trim()) return setError("Chọn danh mục. Nếu chưa có, tạo trong Quản lý danh mục.")
+    if (selectedBranches.size === 0) return setError("Chọn ít nhất một chi nhánh để bán món này.")
+    for (const id of selectedBranches) {
+      const v = branchPrices[id]
+      if (v !== undefined && v !== "" && !(Number(v) > 0)) return setError(`Giá riêng tại ${branches.find((b) => b.id === id)?.name ?? "chi nhánh"} phải lớn hơn 0`)
+    }
     if (sizes.some((s) => !s.label.trim())) return setError("Mỗi kích cỡ cần có tên")
-    const sizePrice = (s: { price: string }) => (s.price === "" ? base : Number(s.price))
-    const cheap = sizes.find((s) => sizePrice(s) < base)
-    if (cheap) return setError(`Giá cỡ ${cheap.label.trim()} phải từ giá gốc ${base.toLocaleString("vi-VN")}₫ trở lên. Giá gốc nên là giá của cỡ nhỏ nhất.`)
-    const sizeChoices: OptionChoice[] = sizes.map((s, i) => ({ id: `sz${i}`, label: s.label.trim(), priceDelta: sizePrice(s) - base }))
-    const toppingList: Topping[] = toppings.filter((t) => t.label.trim()).map((t, i) => ({ id: `tp${i}`, label: t.label.trim(), priceDelta: Number(t.price) || 0 }))
-    const names = toppingList.map((t) => t.label.toLowerCase())
-    if (new Set(names).size !== names.length) return setError("Hai topping trùng tên. Đổi tên một topping.")
-    const chosenCategory = newCategory === null ? category : newCategory.trim()
-    if (chosenCategory.length < 2) return setError("Nhập tên danh mục mới (ít nhất 2 ký tự)")
+    const extras = sizes.map((s, i) => (i === 0 ? 0 : Number(s.extra || "0")))
+    if (extras.some((n) => !Number.isFinite(n) || n < 0)) return setError("Số tiền cộng thêm của mỗi cỡ phải từ 0 trở lên")
+    const sizeChoices: OptionChoice[] = sizes.map((s, i) => ({ id: `sz${i}`, label: s.label.trim(), priceDelta: extras[i]! }))
+    const toppingList: Topping[] = toppingsCatalog
+      .filter((t) => selectedToppings.has(t.label.trim().toLowerCase()))
+      .map((t, i) => ({ id: t.id || `tp${i}`, label: t.label, priceDelta: t.priceDelta }))
+    // Keep toppings that were on the product but missing from catalog (edge case) if still selected by label.
+    for (const t of product?.toppings ?? []) {
+      const key = t.label.trim().toLowerCase()
+      if (selectedToppings.has(key) && !toppingList.some((x) => x.label.trim().toLowerCase() === key)) {
+        toppingList.push(t)
+      }
+    }
+    const branchIds = [...selectedBranches]
     setError(null)
     onSave({
-      name: name.trim(), category: chosenCategory, description, imageUrl: imageUrl.trim() || undefined, basePrice: base,
-      branchPrices: Object.fromEntries(Object.entries(branchPrices).filter(([, v]) => v !== "").map(([k, v]) => [k, Number(v)])),
+      name: name.trim(), category: category.trim(), description, imageUrl: imageUrl.trim() || undefined, basePrice: base,
+      branchIds,
+      branchPrices: Object.fromEntries(
+        branchIds
+          .filter((id) => branchPrices[id] !== undefined && branchPrices[id] !== "")
+          .map((id) => [id, Number(branchPrices[id])]),
+      ),
       sizes: sizeChoices, sugarLevels: list(sugar), iceLevels: list(ice), toppings: toppingList,
     })
   }
@@ -73,20 +151,30 @@ export function MenuEditor({ product, branches, saving, serverError, onSave, onC
         {(error || serverError) && <Banner>{error ?? serverError}</Banner>}
         <Field label="Tên món" value={name} onChange={(e) => setName(e.target.value)} />
         <div className="grid grid-cols-2 gap-3">
-          <label className="block text-sm font-medium text-text-primary">Danh mục
-            {newCategory === null ? (
-              <select value={category} onChange={(e) => (e.target.value === "__new" ? setNewCategory("") : setCategory(e.target.value))} className="mt-1.5 w-full rounded-[10px] border border-border bg-surface px-3 py-3 text-sm">
-                {options.map((c) => <option key={c}>{c}</option>)}
-                <option value="__new">+ Thêm danh mục mới…</option>
-              </select>
+          <div className="block text-sm font-medium text-text-primary">
+            {catNames.length === 0 ? (
+              <>
+                <span className="mb-1.5 block">Danh mục</span>
+                <span className="block rounded-[10px] border border-border bg-bg-base px-3 py-3 text-sm font-normal text-text-secondary">
+                  Chưa có danh mục.{" "}
+                  {onManageCategories
+                    ? <button type="button" onClick={onManageCategories} className="text-clay underline">Tạo danh mục</button>
+                    : "Tạo trong Quản lý danh mục."}
+                </span>
+              </>
             ) : (
-              <span className="mt-1.5 flex gap-1.5">
-                <input autoFocus aria-label="Tên danh mục mới" value={newCategory} maxLength={100} placeholder="Ví dụ: Nước ép" onChange={(e) => setNewCategory(e.target.value)} className="min-w-0 flex-1 rounded-[10px] border border-border bg-surface px-3 py-3 text-sm font-normal" />
-                <button type="button" onClick={() => setNewCategory(null)} aria-label="Chọn danh mục có sẵn" className="rounded-[10px] border border-border px-2.5 text-xs font-normal text-text-secondary">Hủy</button>
-              </span>
+              <Select
+                label="Danh mục"
+                value={category}
+                onChange={setCategory}
+                options={catNames.map((c) => ({ value: c, label: c }))}
+              />
             )}
-          </label>
-          <Field label="Giá gốc (₫)" inputMode="numeric" value={price} onChange={(e) => setPrice(digits(e.target.value))} />
+            {onManageCategories && catNames.length > 0 && (
+              <button type="button" onClick={onManageCategories} className="mt-1 text-xs font-normal text-clay hover:underline">Quản lý danh mục</button>
+            )}
+          </div>
+          <Field label="Giá niêm yết (₫)" inputMode="numeric" value={price} onChange={(e) => setPrice(digits(e.target.value))} />
         </div>
         <div>
           <span className="mb-1.5 block text-sm font-medium text-text-primary">Ảnh món</span>
@@ -101,23 +189,65 @@ export function MenuEditor({ product, branches, saving, serverError, onSave, onC
             </div>
           </div>
           {photoError ? <p className="mt-1 text-xs text-state-danger">{photoError}</p> : <p className="mt-1 text-xs text-text-secondary">JPG, PNG hoặc WebP. Ảnh được thu nhỏ tự động. Khách thấy ảnh này trên thực đơn QR, mang đi và POS.</p>}
-          <details className="mt-2 text-xs text-text-secondary"><summary className="cursor-pointer">Hoặc dán đường dẫn ảnh</summary>
-            <input aria-label="Đường dẫn ảnh" value={imageUrl.startsWith("data:") ? "" : imageUrl} placeholder="https://..." onChange={(e) => setImageUrl(e.target.value)} className="mt-1.5 w-full rounded-[10px] border border-border px-3 py-2 text-sm" />
-          </details>
+          {/* Toggle thay cho <details>: Chrome đóng nội dung <details> bằng content-visibility nên ô nhập
+              vẫn chiếm chỗ trong flow và đè lên nhãn "Mô tả" bên dưới. */}
+          <div className="mt-2 text-xs text-text-secondary">
+            <button type="button" onClick={() => setShowImageUrl((v) => !v)} aria-expanded={showImageUrl} className="cursor-pointer text-left hover:underline">
+              {showImageUrl ? "− Ẩn đường dẫn ảnh" : "+ Hoặc dán đường dẫn ảnh"}
+            </button>
+            {showImageUrl && (
+              <input aria-label="Đường dẫn ảnh" value={imageUrl.startsWith("data:") ? "" : imageUrl} placeholder="https://..." onChange={(e) => setImageUrl(e.target.value)} className="mt-1.5 w-full rounded-[10px] border border-border px-3 py-2 text-sm" />
+            )}
+          </div>
         </div>
         <Field label="Mô tả" value={description} onChange={(e) => setDescription(e.target.value)} />
 
         <fieldset>
-          <legend className="mb-1 text-sm font-medium text-text-primary">Kích cỡ và giá bán</legend>
-          <p className="mb-2 text-xs text-text-secondary">Nhập <b>giá bán</b> của từng cỡ (ví dụ S 40.000, L 45.000). Để trống thì bằng giá gốc.</p>
-          {sizes.map((s, i) => (
-            <div key={i} className="mb-2 flex gap-2">
-              <input aria-label="Tên kích cỡ" value={s.label} onChange={(e) => setSizes(sizes.map((x, j) => (j === i ? { ...x, label: e.target.value } : x)))} className="w-1/2 rounded-[10px] border border-border px-3 py-2 text-sm" />
-              <input aria-label={`Giá bán cỡ ${s.label || i + 1}`} inputMode="numeric" value={s.price} onChange={(e) => setSizes(sizes.map((x, j) => (j === i ? { ...x, price: digits(e.target.value) } : x)))} placeholder={price ? `${Number(price).toLocaleString("vi-VN")}₫` : "Giá bán ₫"} className="w-1/3 rounded-[10px] border border-border px-3 py-2 text-sm" />
-              {sizes.length > 1 && <button type="button" aria-label="Xóa kích cỡ" onClick={() => setSizes(sizes.filter((_, j) => j !== i))} className="px-2 text-state-danger">✕</button>}
-            </div>
-          ))}
-          <button type="button" onClick={() => setSizes([...sizes, { label: "", price: "" }])} className="text-sm text-clay hover:underline">+ Thêm kích cỡ</button>
+          <legend className="mb-1 text-sm font-medium text-text-primary">Kích cỡ</legend>
+          <p className="mb-2 text-xs text-text-secondary">Cỡ đầu tiên bán đúng giá niêm yết. Cỡ lớn hơn chỉ nhập số tiền cộng thêm — giá riêng từng chi nhánh vẫn cộng đúng số này.</p>
+          {sizes.map((s, i) => {
+            const extra = i === 0 ? 0 : Number(s.extra || "0")
+            const listed = Number(price || "0")
+            const total = listed > 0 ? listed + extra : null
+            return (
+              <div key={i} className="mb-2 grid grid-cols-[5.5rem_minmax(0,1fr)_auto] items-center gap-2">
+                <input aria-label="Tên kích cỡ" value={s.label} onChange={(e) => setSizes(sizes.map((x, j) => (j === i ? { ...x, label: e.target.value } : x)))} className="aicos-control min-h-11 w-full px-3 py-2 text-sm" />
+                {i === 0 ? (
+                  <span className="flex min-h-11 items-center rounded-[12px] border border-border bg-bg-warm/70 px-3 text-sm text-text-secondary">
+                    Bằng giá niêm yết{total != null && total > 0 ? ` · ${money(total)}` : ""}
+                  </span>
+                ) : (
+                  <span className="flex min-h-11 items-center gap-2">
+                    <span className="text-sm text-text-secondary">+</span>
+                    <input
+                      aria-label={`Cộng thêm cỡ ${s.label || i + 1}`}
+                      inputMode="numeric"
+                      value={s.extra}
+                      placeholder="0"
+                      onChange={(e) => setSizes(sizes.map((x, j) => (j === i ? { ...x, extra: digits(e.target.value) } : x)))}
+                      className="aicos-control min-h-11 w-28 px-3 py-2 text-sm"
+                    />
+                    <span className="text-xs text-text-secondary">{total != null && total > 0 ? `= ${money(total)}` : "₫"}</span>
+                  </span>
+                )}
+                {sizes.length > 1 && (
+                  <button
+                    type="button"
+                    aria-label="Xóa kích cỡ"
+                    onClick={() => setSizes((rows) => {
+                      const next = rows.filter((_, j) => j !== i)
+                      if (next[0]) next[0] = { ...next[0], extra: "" }
+                      return next
+                    })}
+                    className="px-2 text-state-danger"
+                  >
+                    ✕
+                  </button>
+                )}
+              </div>
+            )
+          })}
+          <button type="button" onClick={() => setSizes([...sizes, { label: "", extra: "" }])} className="text-sm text-clay hover:underline">+ Thêm kích cỡ</button>
         </fieldset>
 
         <Field label="Mức đường (cách nhau bằng dấu phẩy)" value={sugar} onChange={(e) => setSugar(e.target.value)} />
@@ -125,25 +255,82 @@ export function MenuEditor({ product, branches, saving, serverError, onSave, onC
 
         <fieldset>
           <legend className="mb-1 text-sm font-medium text-text-primary">Topping</legend>
-          <p className="mb-2 text-xs text-text-secondary">Khách chọn thêm khi gọi món (chọn được nhiều), giá topping cộng vào giá ly.</p>
-          {toppings.map((t, i) => (
-            <div key={i} className="mb-2 flex items-center gap-2">
-              <input aria-label="Tên topping" value={t.label} onChange={(e) => setToppings(toppings.map((x, j) => (j === i ? { ...x, label: e.target.value } : x)))} className="w-1/3 rounded-[10px] border border-border px-3 py-2 text-sm" />
-              <input aria-label="Giá topping" inputMode="numeric" value={t.price} placeholder="+₫" onChange={(e) => setToppings(toppings.map((x, j) => (j === i ? { ...x, price: digits(e.target.value) } : x)))} className="w-1/3 rounded-[10px] border border-border px-3 py-2 text-sm" />
-              <button type="button" aria-label="Xóa topping" onClick={() => setToppings(toppings.filter((_, j) => j !== i))} className="px-2 text-state-danger">✕</button>
-            </div>
-          ))}
-          <button type="button" onClick={() => setToppings([...toppings, { label: "", price: "" }])} className="text-sm text-clay hover:underline">+ Thêm topping</button>
+          <p className="mb-2 text-xs text-text-secondary">Chọn topping có sẵn. Khách chọn thêm khi gọi món; giá topping cộng vào giá ly.</p>
+          {toppingsCatalog.length === 0 ? (
+            <p className="text-sm text-text-secondary">
+              Chưa có topping.{" "}
+              {onManageToppings
+                ? <button type="button" onClick={onManageToppings} className="text-clay underline">Tạo topping</button>
+                : "Tạo trong Quản lý topping."}
+            </p>
+          ) : (
+            <ul className="space-y-2">
+              {toppingsCatalog.map((t) => {
+                const key = t.label.trim().toLowerCase()
+                const checked = selectedToppings.has(key)
+                return (
+                  <li key={t.id}>
+                    <Check checked={checked} onChange={() => toggleTopping(t.label)} trailing={`+${t.priceDelta.toLocaleString("vi-VN")}₫`}>
+                      {t.label}
+                    </Check>
+                  </li>
+                )
+              })}
+            </ul>
+          )}
+          {onManageToppings && toppingsCatalog.length > 0 && (
+            <button type="button" onClick={onManageToppings} className="mt-2 text-sm text-clay hover:underline">Quản lý topping</button>
+          )}
         </fieldset>
 
         <fieldset>
-          <legend className="mb-2 text-sm font-medium text-text-primary">Giá theo chi nhánh (để trống = dùng giá gốc)</legend>
-          {branches.map((b) => (
-            <div key={b.id} className="mb-2 flex items-center justify-between gap-3">
-              <span className="text-sm text-text-secondary">{b.name}</span>
-              <input aria-label={`Giá tại ${b.name}`} inputMode="numeric" value={branchPrices[b.id] ?? ""} onChange={(e) => setBranchPrices({ ...branchPrices, [b.id]: digits(e.target.value) })} className="w-1/3 rounded-[10px] border border-border px-3 py-2 text-sm" />
-            </div>
-          ))}
+          <legend className="mb-1 text-sm font-medium text-text-primary">Chi nhánh bán món</legend>
+          <p className="mb-2 text-xs text-text-secondary">Giá riêng thay giá niêm yết của cỡ mặc định tại chi nhánh đó. Để trống thì dùng giá niêm yết. Các cỡ khác vẫn cộng thêm như trên.</p>
+          {branches.length === 0 ? (
+            <p className="text-sm text-text-secondary">Chưa có chi nhánh nào.</p>
+          ) : (
+            <>
+              <Check
+                className="mb-2"
+                checked={selectedBranches.size === branches.length && branches.length > 0}
+                onChange={(on) => {
+                  if (on) setSelectedBranches(new Set(branches.map((b) => b.id)))
+                  else { setSelectedBranches(new Set()); setBranchPrices({}) }
+                }}
+              >
+                Tất cả chi nhánh ({branches.length})
+              </Check>
+              <ul className="space-y-2">
+                {branches.map((b) => {
+                  const on = selectedBranches.has(b.id)
+                  return (
+                    <li key={b.id} className="flex flex-wrap items-center gap-2">
+                      <Check className="min-w-[8rem] flex-1" checked={on} onChange={() => toggleBranch(b.id)}>
+                        {b.name}
+                      </Check>
+                      {on && (
+                        <span className="flex flex-col items-end gap-0.5">
+                          <input
+                            aria-label={`Giá niêm yết riêng tại ${b.name}`}
+                            inputMode="numeric"
+                            value={branchPrices[b.id] ?? ""}
+                            placeholder="Giá niêm yết riêng"
+                            onChange={(e) => setBranchPrices({ ...branchPrices, [b.id]: digits(e.target.value) })}
+                            className="aicos-control min-h-11 w-40 px-3 py-2 text-sm"
+                          />
+                          {branchPrices[b.id] && Number(branchPrices[b.id]) > 0 && (
+                            <span className="text-[11px] text-text-secondary">
+                              {sizes.map((s, i) => `${s.label || "Cỡ"} ${money(Number(branchPrices[b.id]) + (i === 0 ? 0 : Number(s.extra || "0")))}`).join(" · ")}
+                            </span>
+                          )}
+                        </span>
+                      )}
+                    </li>
+                  )
+                })}
+              </ul>
+            </>
+          )}
         </fieldset>
       </div>
     </Modal>

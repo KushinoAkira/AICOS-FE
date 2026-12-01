@@ -40,7 +40,7 @@ export function PublicHeader({ navigate }: { navigate: (p: Page) => void }) {
               className="min-h-10 px-3 py-2 text-[14px] font-semibold sm:px-4"
               onClick={() => navigate("register-brand")}
             >
-              {protectOrphans("Đăng ký quán")}
+              {protectOrphans("Nhận tư vấn")}
             </Button>
           </div>
         </nav>
@@ -90,7 +90,7 @@ export function PublicFooter({ navigate }: { navigate: (p: Page) => void }) {
           <li><Link to="/#hoi-dap" className={fl}>{protectOrphans("Câu hỏi thường gặp")}</Link></li>
         </Col>
         <Col title="Bắt đầu">
-          {btn("Đăng ký quán", "register-brand")}
+          {btn("Nhận tư vấn", "register-brand")}
           <li><button type="button" onClick={goStaffLogin} className={`text-left ${fl}`}>{protectOrphans("Đăng nhập quản lý và nhân viên")}</button></li>
           {btn("Cổng đặt món (khách)", "order-start")}
           {btn("Đăng nhập khách hàng", "auth-customer-login")}

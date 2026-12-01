@@ -51,7 +51,11 @@ export function userFromRequest(request: Request): UserDto | null {
   const token = match[1]
   const userId = accessTokens.get(token)
   if (!userId) return null
-  return db.users.find((u) => u.id === userId) ?? null
+  const user = db.users.find((u) => u.id === userId) ?? null
+  if (!user) return null
+  // The branch the person activated for this device wins (sign-in step 2).
+  const active = db.activeBranchByUserId[userId]
+  return active && active !== user.branchId ? { ...user, branchId: active } : user
 }
 
 /** Stable id for per-customer mock data (orders, loyalty). Anonymous → `"anon"`. */

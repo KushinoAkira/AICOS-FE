@@ -2,7 +2,7 @@ import { useState } from "react"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import type { Page } from "../../App"
 import { PageFrame } from "../../components/PageFrame"
-import { Banner, Button, ConfirmDialog, DataTable, Field, Modal, QueryBoundary, StatusPill, type Column } from "../../components/ui"
+import { Banner, Button, Checkbox, ConfirmDialog, DataTable, Field, Modal, QueryBoundary, Select, StatusPill, type Column } from "../../components/ui"
 import { useToast } from "../../context/ToastContext"
 import { brandApi, type Voucher, type VoucherInput } from "../../lib/api/brand"
 import { formatDate, formatVND } from "../../lib/format"
@@ -100,7 +100,7 @@ export default function BrandVouchers({ navigate }: { navigate: (p: Page) => voi
   ]
 
   return (
-    <PageFrame page="brand-promotions" navigate={navigate} uc="UC-17" title="Khuyến mãi" subtitle="Voucher hết hạn, hết lượt hoặc sai điều kiện sẽ bị từ chối khi khách áp dụng." action={<Button onClick={() => { setForm(emptyForm()); setError(null); setOpen(true) }}>Tạo voucher</Button>}>
+    <PageFrame page="brand-promotions" navigate={navigate} uc="UC-17" eyebrow="Bán hàng" title="Khuyến mãi" subtitle="Voucher hết hạn, hết lượt hoặc sai điều kiện sẽ bị từ chối khi khách áp dụng." action={<Button onClick={() => { setForm(emptyForm()); setError(null); setOpen(true) }}>Tạo voucher</Button>}>
       <QueryBoundary query={vouchers}>{(rows) => <DataTable rows={rows} rowKey={(v) => v.id} columns={columns} emptyTitle="Chưa có voucher nào" />}</QueryBoundary>
       <ConfirmDialog open={!!deleting} danger title={`Xóa voucher ${deleting?.code ?? ""}?`} confirmLabel={remove.isPending ? "Đang xóa…" : "Xóa vĩnh viễn"}
         message={deleting?.hunt
@@ -114,12 +114,15 @@ export default function BrandVouchers({ navigate }: { navigate: (p: Page) => voi
             onChange={(e) => setForm({ ...form, code: e.target.value.toUpperCase().replace(/\s+/g, "-").replace(/[^A-Z0-9-]/g, "") })}
             hint="Đặt ngắn, dễ nhớ, nói lên ưu đãi: chữ không dấu, số và dấu gạch ngang. Để trống thì hệ thống tự tạo mã." />
           <div className="grid grid-cols-2 gap-3">
-            <label className="block text-sm font-medium text-text-primary">Loại giảm
-              <select value={form.kind} onChange={(e) => setForm({ ...form, kind: e.target.value })} className="mt-1.5 w-full rounded-[10px] border border-border bg-surface px-3 py-3 text-sm">
-                <option value="percent">Phần trăm</option>
-                <option value="amount">Số tiền</option>
-              </select>
-            </label>
+            <Select
+              label="Loại giảm"
+              value={form.kind}
+              onChange={(v) => setForm({ ...form, kind: v })}
+              options={[
+                { value: "percent", label: "Phần trăm" },
+                { value: "amount", label: "Số tiền" },
+              ]}
+            />
             <Field label={form.kind === "percent" ? "Giảm (%)" : "Giảm (₫)"} inputMode="numeric" value={form.value} onChange={(e) => setForm({ ...form, value: e.target.value.replace(/\D/g, "") })} />
           </div>
           <Field label="Đơn tối thiểu (₫)" inputMode="numeric" value={form.minOrder} onChange={(e) => setForm({ ...form, minOrder: e.target.value.replace(/\D/g, "") })} />
@@ -131,7 +134,11 @@ export default function BrandVouchers({ navigate }: { navigate: (p: Page) => voi
           </div>
           <div className="rounded-[12px] border border-border p-3">
             <label className="flex items-start gap-2 text-sm font-medium text-text-primary">
-              <input type="checkbox" className="mt-0.5" checked={form.hunt === "1"} onChange={(e) => setForm({ ...form, hunt: e.target.checked ? "1" : "" })} />
+              <Checkbox
+                className="mt-0.5"
+                checked={form.hunt === "1"}
+                onChange={(next) => setForm({ ...form, hunt: next ? "1" : "" })}
+              />
               <span>Cho khách săn voucher này<span className="block text-xs font-normal text-text-secondary">Khách mua đủ số đơn thì bấm "Lấy voucher" trong mục Tích điểm, voucher mới vào "Voucher của bạn".</span></span>
             </label>
             {form.hunt === "1" && (

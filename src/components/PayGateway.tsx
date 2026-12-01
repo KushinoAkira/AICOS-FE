@@ -37,7 +37,13 @@ export function useStartPayment(onSimulated: (o: Order) => void) {
   const { showToast } = useToast()
   return useMutation({
     mutationFn: async (o: Order) => ({ order: o, url: await ordersApi.hostedCheckout(o.id) }),
-    onSuccess: ({ order, url }) => { if (url) window.location.assign(url); else onSimulated(order) },
+    onSuccess: ({ order, url }) => {
+      if (url) {
+        // PayOS returns to /thanh-toan/ket-qua (history is gone); remember this page so cancel can come back here.
+        try { sessionStorage.setItem("aicos.payReturnTo", `${window.location.pathname}${window.location.search}`) } catch { /* private mode */ }
+        window.location.assign(url)
+      } else onSimulated(order)
+    },
     onError: (e: Error & { code?: string }) => showToast((e.code && HOSTED_ERRORS[e.code]) || e.message, "error"),
   })
 }

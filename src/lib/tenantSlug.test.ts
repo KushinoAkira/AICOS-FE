@@ -17,7 +17,7 @@ describe("validateTenantSlug", () => {
     expect(validateTenantSlug("trailing-")).toMatchObject({ ok: false, issue: "format" })
     expect(validateTenantSlug("admin")).toMatchObject({ ok: false, issue: "reserved" })
     expect(validateTenantSlug("API")).toMatchObject({ ok: false, issue: "reserved" })
-    for (const s of ["login", "t", "swagger", "health"]) {
+    for (const s of ["login", "t", "swagger", "health", "thanh-toan"]) {
       expect(RESERVED_SLUGS.has(s)).toBe(true)
       expect(validateTenantSlug(s).ok).toBe(false)
     }
@@ -32,6 +32,8 @@ describe("tenantSlugFromPathname", () => {
     expect(tenantSlugFromPathname("/t/abc")).toBeNull()
     expect(tenantSlugFromPathname("/")).toBeNull()
     expect(tenantSlugFromPathname("/platform/tenants")).toBeNull()
+    // Payment return URL must not be treated as a brand slug.
+    expect(tenantSlugFromPathname("/thanh-toan/ket-qua")).toBeNull()
   })
 
   it("reads the brand slug from public /b/:brandSlug menus", () => {

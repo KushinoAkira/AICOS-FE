@@ -39,6 +39,8 @@ export const RESERVED_SLUGS = new Set([
   "cashier",
   "staff-login",
   "q",
+  // Payment return surface (`/thanh-toan/ket-qua`) — must not overwrite the shop slug in session.
+  "thanh-toan",
 ])
 
 /** Spec: ^[a-z0-9]+(-[a-z0-9]+)*$ length 3–40, not reserved. */

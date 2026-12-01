@@ -54,11 +54,16 @@ export const PAGE_ACCESS: Record<Page, Access> = {
 
   "barista-queue": BARISTA,
 
+  "cashier-home": CASHIER,
+  "cashier-overview": CASHIER,
   "cashier-pos": CASHIER,
   /** A counter tablet turned to face the customer. Branch accounts order for their branch; a brand admin picks any branch. */
   kiosk: ["cashier", "branchManager", "brandAdmin"],
   "cashier-payments": CASHIER,
   "cashier-tables": CASHIER,
+  "cashier-table-detail": CASHIER,
+  "cashier-session-bill": CASHIER,
+  "cashier-split-draft": CASHIER,
   "cashier-serve": CASHIER,
   // Shared attendance / replacement screen (UC-47/48/31). Cash closing inside stays cashier-only.
   "cashier-shift": [...CASHIER, ...BARISTA],
@@ -92,6 +97,8 @@ export const PAGE_ACCESS: Record<Page, Access> = {
   "brand-profile": BA,
   "admin-branches": BA,
   "admin-users": BA,
+  "brand-categories": BA,
+  "brand-toppings": BA,
   "brand-pickup": BA,
   "brand-promotions": BA,
   "brand-apriori": BA,
@@ -120,7 +127,7 @@ export const HOME_PAGE: Record<Role, Page> = {
   brandAdmin: "brand-dashboard",
   branchManager: "manager-dashboard",
   barista: "barista-queue",
-  cashier: "cashier-pos",
+  cashier: "cashier-home",
   customer: "customer-shops",
 }
 

@@ -84,12 +84,46 @@ export const branches: BranchDto[] = [
   branch(BRANCH_MAY, "Trà Sữa Mây Q3", "88 Nguyễn Thị Minh Khai, Q3"),
 ]
 
+/** Upcoming shift of a staff member at a branch other than the home one (BR-05 / BR-12). */
+export interface StaffBranchShift {
+  branchId: string
+  /** "yyyy-MM-dd" */
+  date: string
+  shiftName: string
+  /** "HH:mm:ss" */
+  start: string
+  /** "HH:mm:ss" */
+  end: string
+}
+
+const ymd = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`
+const dayIn = (days: number) => {
+  const d = new Date()
+  d.setDate(d.getDate() + days)
+  return ymd(d)
+}
+
+/**
+ * Coming shifts of the demo staff at another branch of the same brand: the pha chế (u4) and the cashier (u5)
+ * work at Thủ Đức too, so the sign-in may pick that branch. The branch manager (u3) stays at the home branch.
+ */
+export const staffBranchShifts: Record<string, StaffBranchShift[]> = {
+  u4: [{ branchId: BRANCH_TD, date: dayIn(1), shiftName: "Ca sáng", start: "06:00:00", end: "12:00:00" }],
+  u5: [{ branchId: BRANCH_TD, date: dayIn(1), shiftName: "Ca chiều", start: "12:00:00", end: "18:00:00" }],
+}
+
 /** Branches owned by each tenant slug (mock isolation). */
 export const branchesOfTenant: Record<string, string[]> = {
   caphenha: [BRANCH_Q1, BRANCH_TD],
   trasuamay: [BRANCH_MAY],
   highlanddemo: [],
 }
+
+/**
+ * The branch a staff member activated for this device (sign-in step 2). Empty = the branch of the account.
+ * Mirrors `UserSession.ActiveBranchId` of the backend.
+ */
+export const activeBranchByUserId: Record<string, string> = {}
 
 export const plans: Plan[] = [
   { id: "p-starter", name: "Starter", monthlyFee: 490_000, billingCycle: "Monthly", maxBranches: 1, maxUsers: 10, graceDays: 7 },

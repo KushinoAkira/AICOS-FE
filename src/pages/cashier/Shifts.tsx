@@ -2,6 +2,7 @@ import { useState } from "react"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import type { Page } from "../../App"
 import { PageFrame } from "../../components/PageFrame"
+import { CashierMoneyShiftPanel } from "../../components/cashier/CashierMoneyShiftPanel"
 import { Banner, Button, EmptyState, Field, Modal, QueryBoundary, StatusPill } from "../../components/ui"
 import { useAuth } from "../../context/AuthContext"
 import { useToast } from "../../context/ToastContext"
@@ -85,6 +86,7 @@ export default function MyShifts({ navigate }: { navigate: (p: Page) => void }) 
         </section>
 
         {role === "cashier" && <CashHandover />}
+        {role === "cashier" && <CashierMoneyShiftPanel />}
         {role === "cashier" && <ShiftSummaryPanel shifts={mine.data ?? []} />}
       </div>
       <Modal open={!!asking} title="Báo bận cho quản lý" onClose={() => setAsking(null)}

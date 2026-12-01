@@ -42,7 +42,7 @@ export default function Landing({ navigate }: { navigate: (p: Page) => void }) {
               </p>
               <div className="mt-11 flex flex-wrap gap-3">
                 <Button className="min-h-12 px-8 text-[15px] font-semibold tracking-[-0.01em]" onClick={() => navigate("register-brand")}>
-                  {protectOrphans("Đăng ký quán của bạn")}
+                  {protectOrphans("Nhận tư vấn mở quán")}
                 </Button>
                 <Button
                   variant="secondary"

@@ -16,7 +16,7 @@ export default function BranchRefunds({ navigate }: { navigate: (p: Page) => voi
   const [from, setFrom] = useState(addDays(today(), -29))
   const orders = useQuery({ queryKey: ["orders"], queryFn: ordersApi.orders, staleTime: 60_000 })
   return (
-    <PageFrame page="branch-refunds" navigate={navigate} uc="UC-27" title="Hoàn tiền" subtitle="Duyệt yêu cầu hoàn tiền của chi nhánh. Khách nhận tiền qua cổng thanh toán, tại quầy hoặc chuyển khoản về tài khoản khách đã cung cấp.">
+    <PageFrame page="branch-refunds" navigate={navigate} uc="UC-27" eyebrow="Hằng ngày" title="Hoàn tiền" subtitle="Duyệt yêu cầu hoàn tiền của chi nhánh. Khách nhận tiền qua cổng thanh toán, tại quầy hoặc chuyển khoản về tài khoản khách đã cung cấp.">
       <div className="mb-6 flex flex-wrap items-end gap-3">
         <div className="w-40"><Field label="Lịch sử từ ngày" type="date" value={from} max={to} onChange={(e) => setFrom(e.target.value)} /></div>
         <div className="w-40"><Field label="Đến ngày" type="date" value={to} min={from} onChange={(e) => setTo(e.target.value)} /></div>

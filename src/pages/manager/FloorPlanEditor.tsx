@@ -593,6 +593,7 @@ export default function FloorPlanEditor({ navigate }: { navigate: (p: Page) => v
                     <label className="flex items-center gap-2 text-sm text-text-secondary">
                       <input
                         type="checkbox"
+                        className="aicos-check"
                         checked={selectedTable.isActive}
                         onChange={async (e) => {
                           try {

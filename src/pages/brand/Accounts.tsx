@@ -2,7 +2,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import type { Page } from "../../App"
 import { PageFrame } from "../../components/PageFrame"
-import { Banner, Button, ConfirmDialog, DataTable, Field, Modal, QueryBoundary, StatusPill, type Column } from "../../components/ui"
+import { Banner, Button, ConfirmDialog, DataTable, Field, Modal, QueryBoundary, Select, StatusPill, type Column } from "../../components/ui"
 import { useToast } from "../../context/ToastContext"
 import { branchesApi, usersApi, type ApiRole, type UserDto } from "../../lib/api/identity"
 import { formatDateTime } from "../../lib/format"
@@ -59,7 +59,7 @@ export default function BrandAccounts({ navigate }: { navigate: (p: Page) => voi
   ]
 
   return (
-    <PageFrame page="admin-users" navigate={navigate} uc="UC-13" title="Tài khoản" subtitle="Tạo tài khoản nhân sự, gán vai trò cố định và chi nhánh. Mở khóa tài khoản bị khóa do đăng nhập sai." action={<Button onClick={() => { setForm({ fullName: "", email: "", password: "", role: "Cashier", branchId: "" }); setError(null); setOpen(true) }}>Tạo tài khoản</Button>}>
+    <PageFrame page="admin-users" navigate={navigate} uc="UC-13" eyebrow="Cửa hàng" title="Tài khoản" subtitle="Tạo tài khoản nhân sự, gán vai trò cố định và chi nhánh. Mở khóa tài khoản bị khóa do đăng nhập sai." action={<Button onClick={() => { setForm({ fullName: "", email: "", password: "", role: "Cashier", branchId: "" }); setError(null); setOpen(true) }}>Tạo tài khoản</Button>}>
       <QueryBoundary query={users}>{() => <DataTable rows={staff} rowKey={(u) => u.id} columns={columns} emptyTitle="Chưa có tài khoản nhân sự" />}</QueryBoundary>
 
       <Modal open={open} title="Tạo tài khoản" onClose={() => setOpen(false)} footer={<><Button variant="secondary" onClick={() => setOpen(false)}>Hủy</Button><Button loading={create.isPending} onClick={submit}>Tạo</Button></>}>
@@ -69,17 +69,19 @@ export default function BrandAccounts({ navigate }: { navigate: (p: Page) => voi
           <Field label="Email" type="email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} />
           <Field label="Mật khẩu tạm" type="password" autoComplete="new-password" value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} hint="Nhân viên phải đổi ở lần đăng nhập đầu." />
           <div className="grid grid-cols-2 gap-3">
-            <label className="block text-sm font-medium text-text-primary">Vai trò
-              <select value={form.role} onChange={(e) => setForm({ ...form, role: e.target.value as ApiRole })} className="mt-1.5 w-full rounded-[10px] border border-border bg-surface px-3 py-3 text-sm">
-                {ASSIGNABLE.map((r) => <option key={r.value} value={r.value}>{r.label}</option>)}
-              </select>
-            </label>
-            <label className="block text-sm font-medium text-text-primary">Chi nhánh
-              <select value={form.branchId} onChange={(e) => setForm({ ...form, branchId: e.target.value })} className="mt-1.5 w-full rounded-[10px] border border-border bg-surface px-3 py-3 text-sm">
-                <option value="">Chọn chi nhánh</option>
-                {(branches.data ?? []).map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}
-              </select>
-            </label>
+            <Select
+              label="Vai trò"
+              value={form.role}
+              onChange={(v) => setForm({ ...form, role: v as ApiRole })}
+              options={ASSIGNABLE.map((r) => ({ value: r.value, label: r.label }))}
+            />
+            <Select
+              label="Chi nhánh"
+              value={form.branchId}
+              onChange={(v) => setForm({ ...form, branchId: v })}
+              placeholder="Chọn chi nhánh"
+              options={(branches.data ?? []).map((b) => ({ value: b.id, label: b.name }))}
+            />
           </div>
         </div>
       </Modal>

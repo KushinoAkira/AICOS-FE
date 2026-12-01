@@ -64,6 +64,25 @@ export interface BranchInput {
   closingTime?: string
 }
 
+/**
+ * A branch the signed-in staff member may work at (BR-05 / BR-12).
+ * The branch of the account is the home one; the other ones count only while a shift is scheduled there.
+ */
+export interface MyBranchDto {
+  id: string
+  name: string
+  address: string | null
+  isHomeBranch: boolean
+  /** "yyyy-MM-dd" of the next shift at this branch (null when there is none left). */
+  nextWorkDate: string | null
+  nextShiftName: string | null
+  /** "HH:mm:ss" */
+  nextStartTime: string | null
+  /** "HH:mm:ss" */
+  nextEndTime: string | null
+  upcomingShifts: number
+}
+
 export interface UserInput {
   fullName: string
   email: string
@@ -149,6 +168,14 @@ const mockAuthApi = {
     http.post<{ message: string }>(`${BASE}/auth/reset-password`, body, { anonymous: true }),
   /** Checks the emailed code before the new password is asked for; the code is not used up. */
   verifyResetCode: (email: string, code: string) => http.post<void>(`${BASE}/auth/reset-password/verify`, { email, code }, { anonymous: true }),
+  /** The branches this account may work at (sign-in step 2): the home branch plus the scheduled ones. */
+  myBranches: () => http.get<MyBranchDto[]>(`${BASE}/auth/my-branches`),
+  /** Activates the branch of this device and answers with a fresh token that carries it. */
+  activateBranch: async (branchId: string): Promise<StoredSession> => {
+    const session = await http.post<StoredSession>(`${BASE}/auth/active-branch`, { branchId })
+    tokenStore.set(session)
+    return session
+  },
 }
 
 const mockBranchesApi = {

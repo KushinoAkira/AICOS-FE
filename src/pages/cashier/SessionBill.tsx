@@ -1,0 +1,250 @@
+import { useMemo, useState } from "react"
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
+import { useParams } from "react-router"
+import type { Page } from "../../App"
+import { CashTendered } from "../../components/CashTendered"
+import { CounterDigitalPay } from "../../components/CounterDigitalPay"
+import { PageFrame } from "../../components/PageFrame"
+import { StaffPanel } from "../../components/staff/StaffChrome"
+import { Banner, Button, EmptyState, QueryBoundary, StatusPill } from "../../components/ui"
+import { useToast } from "../../context/ToastContext"
+import { useActiveBranch } from "../../hooks/useActiveBranch"
+import { ordersApi } from "../../lib/api/orders"
+import { isTableSettled, sessionOpsApi } from "../../lib/api/sessionOps"
+import { formatVND } from "../../lib/format"
+import { pollWhile, useBranchRealtime } from "../../lib/realtime"
+
+/**
+ * Session bill workspace (Mobile SessionBillDetail parity).
+ * Prefers Payments session bill; falls back to order-level cash/QR on the table.
+ */
+export default function CashierSessionBill({ navigate }: { navigate: (p: Page, params?: Record<string, string>) => void }) {
+  const { tableCode: rawCode = "" } = useParams()
+  const tableCode = decodeURIComponent(rawCode)
+  const { branchId } = useActiveBranch()
+  const qc = useQueryClient()
+  const { showToast } = useToast()
+  const live = useBranchRealtime()
+
+  const tables = useQuery({
+    queryKey: ["tables", branchId],
+    queryFn: () => ordersApi.tables(),
+    refetchInterval: pollWhile(live, 5000),
+    enabled: !!branchId,
+  })
+  const table = useMemo(
+    () => (tables.data ?? []).find((t) => t.code === tableCode) ?? null,
+    [tables.data, tableCode],
+  )
+  const session = useQuery({
+    queryKey: ["table-session", tableCode, branchId],
+    queryFn: () => sessionOpsApi.sessionByTable(tableCode, branchId ?? undefined),
+    enabled: !!tableCode,
+  })
+  const sessionId = session.data?.id ?? `local-${tableCode}`
+
+  const bill = useQuery({
+    queryKey: ["session-bill", sessionId, tableCode],
+    queryFn: () => sessionOpsApi.bill(sessionId, table),
+    enabled: !!table && (!!session.data || tables.isSuccess),
+    refetchInterval: pollWhile(live, 8000),
+  })
+
+  const eligibility = useQuery({
+    queryKey: ["session-close", session.data?.id],
+    queryFn: () => sessionOpsApi.closeEligibility(session.data!.id),
+    enabled: !!session.data?.id && (bill.data?.due === 0 || bill.data?.status === "PAID"),
+  })
+
+  const [received, setReceived] = useState("")
+  const [digital, setDigital] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+
+  const refresh = () => {
+    void qc.invalidateQueries({ queryKey: ["tables"] })
+    void qc.invalidateQueries({ queryKey: ["session-bill"] })
+    void qc.invalidateQueries({ queryKey: ["table-session"] })
+    void qc.invalidateQueries({ queryKey: ["session-close"] })
+    void qc.invalidateQueries({ queryKey: ["orders"] })
+  }
+
+  const payCash = useMutation({
+    mutationFn: () =>
+      sessionOpsApi.payCash(sessionId, {
+        tableCode,
+        received: Number(received),
+        fingerprint: bill.data?.fingerprint,
+        billId: bill.data?.billId,
+      }),
+    onSuccess: () => {
+      const dueBefore = bill.data?.due ?? 0
+      const change = Number(received) - dueBefore
+      refresh()
+      setReceived("")
+      setError(null)
+      showToast(change > 0 ? `Đã thu tiền mặt. Thối ${formatVND(change)}.` : "Đã thu tiền mặt.", "success")
+    },
+    onError: (e) => setError(e.message),
+  })
+
+  const close = useMutation({
+    mutationFn: async () => {
+      if (session.data?.id) await sessionOpsApi.closeSession(session.data.id, tableCode)
+      else await ordersApi.completeTable(tableCode)
+    },
+    onSuccess: () => {
+      refresh()
+      showToast("Đã hoàn thành bàn / đóng phiên.", "success")
+      navigate("cashier-tables")
+    },
+    onError: (e) => setError(e.message),
+  })
+
+  const due = bill.data?.due ?? 0
+  const settled = table ? isTableSettled(table) || due <= 0 && (bill.data?.paid ?? 0) > 0 : false
+  const canClose = settled && (eligibility.data?.canClose !== false)
+
+  return (
+    <PageFrame
+      page="cashier-session-bill"
+      navigate={navigate}
+      uc="UC-28"
+      eyebrow="Thu ngân"
+      title={`Bill bàn ${tableCode}`}
+      subtitle={bill.data?.mode === "session-bill" ? "Thanh toán theo hóa đơn phiên" : "Thu theo đơn trên bàn (fallback)"}
+      action={
+        <Button variant="secondary" onClick={() => navigate("cashier-table-detail", { tableCode })}>
+          Chi tiết bàn
+        </Button>
+      }
+    >
+      <QueryBoundary query={tables}>
+        {() => {
+          if (!table) {
+            return (
+              <EmptyState
+                title="Không tìm thấy bàn"
+                action={<Button onClick={() => navigate("cashier-tables")}>Về sơ đồ</Button>}
+              />
+            )
+          }
+          return (
+            <QueryBoundary query={bill}>
+              {(view) => (
+                <div className="mx-auto grid max-w-3xl gap-5">
+                  {view.unavailable && view.unavailableMessage && <Banner>{view.unavailableMessage}</Banner>}
+                  {view.mode === "order-pay" && !view.unavailable && (
+                    <Banner tone="warn">
+                      Đang thu theo từng đơn trên bàn (Session Bill Payments chưa bật hoặc chưa có). Số tiền vẫn khớp đơn chưa trả.
+                    </Banner>
+                  )}
+                  {error && <Banner>{error}</Banner>}
+
+                  <StaffPanel tone="warm">
+                    <div className="flex flex-wrap items-start justify-between gap-3">
+                      <div>
+                        <p className="type-eyebrow text-clay">Bàn {view.tableCode || tableCode}</p>
+                        <p className="mt-1 font-serif text-4xl tabular-nums text-ink">{formatVND(view.due > 0 ? view.due : view.total)}</p>
+                        <p className="mt-1 text-sm text-text-secondary">
+                          Đã thu {formatVND(view.paid)}
+                          {view.discount > 0 ? ` · Giảm ${formatVND(view.discount)}` : ""}
+                        </p>
+                      </div>
+                      <StatusPill tone={view.due <= 0 ? "success" : "danger"}>
+                        {view.status || (view.due <= 0 ? "PAID" : "UNPAID")}
+                      </StatusPill>
+                    </div>
+
+                    <ul className="mt-5 divide-y divide-border/80 text-sm">
+                      {view.lines.length === 0 ? (
+                        <li className="py-3 text-text-secondary">Chưa có dòng trên bill.</li>
+                      ) : (
+                        view.lines.map((l, i) => (
+                          <li key={`${l.orderCode}-${i}`} className="flex justify-between gap-3 py-2.5">
+                            <span>
+                              <b className="text-text-primary">{l.qty}× {l.name}</b>
+                              <span className="text-text-secondary"> · {l.orderCode}</span>
+                            </span>
+                            <span className="tabular-nums text-text-primary">{formatVND(l.total)}</span>
+                          </li>
+                        ))
+                      )}
+                    </ul>
+                  </StaffPanel>
+
+                  {view.due > 0 && view.canCollect && (
+                    <StaffPanel title="Thu tiền mặt" hint="Đếm tờ tiền hoặc chọn nhanh số khách đưa.">
+                      <div className="space-y-4">
+                      <CashTendered key={sessionId} total={view.due} value={received} onChange={setReceived} />
+                      <Button
+                        className="w-full min-h-11"
+                        loading={payCash.isPending}
+                        disabled={Number(received) < view.due}
+                        disabledReason="Số tiền nhận chưa đủ"
+                        onClick={() => payCash.mutate()}
+                      >
+                        Xác nhận đã nhận tiền
+                      </Button>
+                      <div className="flex items-center gap-3 text-xs text-text-secondary">
+                        <span className="h-px flex-1 bg-border" />
+                        hoặc
+                        <span className="h-px flex-1 bg-border" />
+                      </div>
+                      <Button variant="secondary" className="w-full min-h-11" onClick={() => setDigital(true)}>
+                        Khách chuyển khoản QR
+                      </Button>
+                      </div>
+                    </StaffPanel>
+                  )}
+
+                  {(settled || view.due <= 0) && (
+                    <StaffPanel title="Đóng phiên" hint="Kiểm tra món đã giao rồi hoàn thành bàn.">
+                      <div className="space-y-3">
+                      <Banner tone="success">Bàn đã thanh toán. Kiểm tra món đã giao rồi đóng phiên.</Banner>
+                      {eligibility.data && !eligibility.data.canClose && (
+                        <Banner>
+                          Chưa đóng được phiên
+                          {eligibility.data.unservedCount > 0 ? ` · còn ${eligibility.data.unservedCount} đơn chưa giao` : ""}
+                          {eligibility.data.reasons.length ? ` (${eligibility.data.reasons.join(", ")})` : ""}.
+                        </Banner>
+                      )}
+                      <Button
+                        className="w-full min-h-11"
+                        loading={close.isPending}
+                        disabled={!canClose}
+                        disabledReason="Chưa đủ điều kiện đóng phiên"
+                        onClick={() => close.mutate()}
+                      >
+                        Hoàn thành bàn / đóng phiên
+                      </Button>
+                      </div>
+                    </StaffPanel>
+                  )}
+                </div>
+              )}
+            </QueryBoundary>
+          )
+        }}
+      </QueryBoundary>
+
+      <CounterDigitalPay
+        open={digital}
+        amount={due}
+        start={(provider) =>
+          sessionOpsApi.payQrStart(sessionId, {
+            tableCode,
+            provider,
+            fingerprint: bill.data?.fingerprint,
+            billId: bill.data?.billId,
+          })
+        }
+        onClose={() => setDigital(false)}
+        onSettled={() => {
+          setDigital(false)
+          refresh()
+          showToast("Cổng thanh toán đã xác nhận.", "success")
+        }}
+      />
+    </PageFrame>
+  )
+}

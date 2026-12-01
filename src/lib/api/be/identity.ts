@@ -1,6 +1,6 @@
 import { currentBrandSlug } from "../../brand"
 import { http, type PagedResponse } from "../http"
-import type { BranchDto, BranchInput, BranchStatus, SignUpInput, SignUpPending, UserDto, UserInput, UserStatus } from "../identity"
+import type { BranchDto, BranchInput, BranchStatus, MyBranchDto, SignUpInput, SignUpPending, UserDto, UserInput, UserStatus } from "../identity"
 import { tokenStore, type StoredSession } from "../tokenStore"
 import { itemsOf } from "./util"
 
@@ -63,6 +63,13 @@ export const beAuthApi = {
     ),
   /** Step 1 of the reset page: the emailed code is checked first (not used up), then the new password is asked for. */
   verifyResetCode: (email: string, code: string) => http.post<void>(`${BASE}/auth/reset-password/verify`, { email, code }, { anonymous: true }),
+  /** The branches this account may work at (sign-in step 2): the home branch plus the scheduled ones. */
+  myBranches: () => http.get<MyBranchDto[]>(`${BASE}/auth/my-branches`),
+  /** Activates the branch of this device and answers with a fresh token that carries it. */
+  activateBranch: async (branchId: string): Promise<StoredSession> => {
+    const session = await http.post<StoredSession>(`${BASE}/auth/active-branch`, { branchId })
+    return storeSession(session)
+  },
 }
 
 type List<T> = T[] | PagedResponse<T>

@@ -11,7 +11,7 @@ import { brandApi, type BrandProfile as Profile } from "../../lib/api/brand"
 export default function BrandProfile({ navigate }: { navigate: (p: Page) => void }) {
   const profile = useQuery({ queryKey: ["brand", "profile"], queryFn: brandApi.profile })
   return (
-    <PageFrame page="brand-profile" navigate={navigate} uc="UC-EXTRA" title="Thương hiệu" subtitle="Logo và màu hiển thị trên trang đăng nhập, đăng ký của khách hàng và nhân viên quán.">
+    <PageFrame page="brand-profile" navigate={navigate} uc="UC-EXTRA" eyebrow="Cửa hàng" title="Thương hiệu" subtitle="Logo và màu hiển thị trên trang đăng nhập, đăng ký của khách hàng và nhân viên quán.">
       <QueryBoundary query={profile}>{(p) => <ProfileForm key={p.slug} initial={p} />}</QueryBoundary>
     </PageFrame>
   )

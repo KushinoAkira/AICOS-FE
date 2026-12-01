@@ -2,7 +2,7 @@ import { useMemo, useState } from "react"
 import { useQuery } from "@tanstack/react-query"
 import { QRCodeSVG } from "qrcode.react"
 import { useSearchParams } from "react-router"
-import { Banner, Button, EmptyState, QueryBoundary } from "../../components/ui"
+import { Banner, Button, EmptyState, QueryBoundary, Select } from "../../components/ui"
 import { branchesApi } from "../../lib/api/identity"
 import { tableApi } from "../../lib/api/manage"
 import { baseIsLocal, byCode, publicBase, qrLink } from "../../lib/tableBatch"
@@ -42,17 +42,19 @@ export default function TablesPrint() {
             <h1 className="font-serif text-2xl text-text-primary">In mã QR</h1>
             <p className="text-sm text-text-secondary">{branchName} · {total} mã, {sheets.length} trang A4</p>
           </div>
-          <label className="text-sm font-medium text-text-primary">Khu vực
-            <select value={areaId} onChange={(e) => setAreaId(e.target.value)} className="mt-1 block rounded-[10px] border border-border bg-surface px-3 py-2 text-sm">
-              <option value="">Tất cả</option>
-              {(areas.data ?? []).map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}
-            </select>
-          </label>
-          <label className="text-sm font-medium text-text-primary">Số mã mỗi trang
-            <select value={perPage} onChange={(e) => setPerPage(Number(e.target.value) as PerPage)} className="mt-1 block rounded-[10px] border border-border bg-surface px-3 py-2 text-sm">
-              {[4, 6, 9].map((n) => <option key={n} value={n}>{n}</option>)}
-            </select>
-          </label>
+          <Select
+            label="Khu vực"
+            value={areaId}
+            onChange={setAreaId}
+            placeholder="Tất cả"
+            options={(areas.data ?? []).map((a) => ({ value: a.id, label: a.name }))}
+          />
+          <Select
+            label="Số mã mỗi trang"
+            value={String(perPage)}
+            onChange={(v) => setPerPage(Number(v) as PerPage)}
+            options={[4, 6, 9].map((n) => ({ value: String(n), label: String(n) }))}
+          />
           <Button disabled={total === 0} onClick={() => window.print()}>In hoặc lưu PDF</Button>
         </div>
         {baseIsLocal() && <div className="mx-auto mt-3 max-w-5xl"><Banner tone="warn">Mã đang trỏ về {publicBase()}, điện thoại của khách không mở được. Đặt VITE_PUBLIC_APP_URL là địa chỉ thật của ứng dụng rồi in lại.</Banner></div>}

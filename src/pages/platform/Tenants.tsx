@@ -2,7 +2,7 @@ import { useState } from "react"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { z } from "zod"
 import type { Page } from "../../App"
-import { Banner, Button, ConfirmDialog, DataTable, Field, Modal, QueryBoundary, StatusPill, type Column, type Tone } from "../../components/ui"
+import { Banner, Button, ConfirmDialog, DataTable, Field, Modal, QueryBoundary, StatusPill, selectClass, type Column, type Tone } from "../../components/ui"
 import { env } from "../../config/env"
 import { useToast } from "../../context/ToastContext"
 import { formatDate, formatVND } from "../../lib/format"
@@ -74,7 +74,7 @@ export default function PlatformTenants({ navigate }: { navigate: (p: Page) => v
       render: (t) => t.planId
         ? t.planName ?? PLAN_NAME(planList, t.planId)
         : t.status === "Active" || t.status === "AwaitingPayment"
-          ? <select aria-label={`Gán gói cho ${t.name}`} value="" disabled={assign.isPending} onChange={(e) => assign.mutate({ id: t.id, planId: e.target.value })} className="rounded-[8px] border border-border bg-surface px-2 py-1.5 text-sm"><option value="" disabled>Gán gói…</option>{planList.filter((p) => p.isActive !== false).map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select>
+          ? <select aria-label={`Gán gói cho ${t.name}`} value="" disabled={assign.isPending} onChange={(e) => assign.mutate({ id: t.id, planId: e.target.value })} className={`${selectClass} !min-h-9 !w-auto !rounded-[8px] !px-2 !py-1.5`}><option value="" disabled>Gán gói…</option>{planList.filter((p) => p.isActive !== false).map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select>
           : <span className="text-text-secondary">Chưa có</span>,
     },
     { key: "branches", header: "Chi nhánh", sort: (t) => t.branchCount, render: (t) => t.branchCount },
@@ -202,7 +202,7 @@ function TenantWizard({ open, plans, onClose, onCreated }: { open: boolean; plan
           {plans.map((p) => (
             <label key={p.id} className={`flex cursor-pointer items-center justify-between rounded-[12px] border p-4 ${form.planId === p.id ? "border-terracotta bg-sand" : "border-border"}`}>
               <span className="flex items-center gap-3">
-                <input type="radio" name="plan" checked={form.planId === p.id} onChange={() => set("planId", p.id)} />
+                <input type="radio" name="plan" className="aicos-radio" checked={form.planId === p.id} onChange={() => set("planId", p.id)} />
                 <span><span className="font-medium text-text-primary">{p.name}</span><span className="block text-xs text-text-secondary">Tối đa {p.maxBranches} chi nhánh, {p.maxUsers} người dùng</span></span>
               </span>
               <span className="text-sm">{formatVND(p.monthlyFee)}/tháng</span>

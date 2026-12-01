@@ -19,6 +19,21 @@ export interface AiMenuItem {
   category?: string
   description?: string
   tags?: string[]
+  sizes?: { label: string; priceDelta: number }[]
+  sugarLevels?: string[]
+  iceLevels?: string[]
+  toppings?: { label: string; priceDelta: number }[]
+}
+
+/** Optional cart draft when the guest specifies qty / size / sugar / ice / topping. */
+export interface AiOrderDraft {
+  productId: string
+  name: string
+  quantity: number
+  unitPrice: number
+  estimatedLineTotal: number
+  options: { group: string; name: string; priceDelta: number }[]
+  note: string
 }
 
 export interface AiContext {
@@ -64,6 +79,10 @@ function scope(ctx: AiContext = {}) {
       category: m.category,
       description: m.description,
       tags: m.tags,
+      sizes: m.sizes,
+      sugarLevels: m.sugarLevels,
+      iceLevels: m.iceLevels,
+      toppings: m.toppings,
     })),
   }
 }

@@ -68,9 +68,7 @@ export default function PayResult({ navigate }: { navigate: (p: Page) => void })
     if (!retry || !isAuthenticated || role !== "customer") return
     const id = window.setTimeout(goBack, 1200)
     return () => window.clearTimeout(id)
-    // one-shot bounce after cancel
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [retry, isAuthenticated, role])
+  }, [retry, isAuthenticated, role, backTo])
 
   return (
     <PublicPage navigate={navigate} uc="UC-PAY">

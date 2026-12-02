@@ -1,11 +1,12 @@
 import { HttpResponse, delay, http } from "msw"
-import type { BranchDto, UserDto } from "../../lib/api/identity"
+import type { BranchDto, MyBranchDto, UserDto } from "../../lib/api/identity"
 import type { Plan, PaymentProvider, Subscription, Tenant, TenantInput } from "../../lib/api/platform"
-import type { BranchPickup, PickupSettings, Product, ProductInput, Voucher, VoucherInput } from "../../lib/api/brand"
+import type { BranchPickup, CatalogTopping, CatalogToppingInput, MenuCategory, MenuCategoryInput, PickupSettings, Product, ProductBranchSetting, ProductInput, Voucher, VoucherInput } from "../../lib/api/brand"
 import { BRAND_STAFF, FLOOR_STAFF, GENERIC_AUTH_FAIL, PLATFORM_ADMIN, denyUnless, effectiveBranchId, issueSession, revokeAccessToken, tenantSlugOf, userFromRequest } from "./auth"
 import * as db from "./db"
 import * as bdb from "./brandDb"
 import { normalizeTenantSlug } from "../../lib/tenantSlug"
+import { toppingKey, toppingLibrary } from "../../lib/toppingCatalog"
 
 const MAX_ATTEMPTS = 5
 const LOCK_SECONDS = 15 * 60
@@ -229,6 +230,62 @@ export const handlers = [
   }),
   http.post("*/api/v1/identity/auth/google", () =>
     problem(422, "Đăng nhập Google không có trong bản demo.", { code: "auth.google_not_configured" })),
+
+  // ---- branch selection at sign-in (BR-05 / BR-12) ----
+  http.get("*/api/v1/identity/auth/my-branches", ({ request }) => {
+    const denied = denyUnless(request, FLOOR_STAFF)
+    if (denied) return denied
+    const actor = userFromRequest(request)!
+    const slug = tenantSlugOf(actor)
+    const own = slug ? new Set(db.branchesOfTenant[slug] ?? []) : null
+    const shifts = db.staffBranchShifts[actor.id] ?? []
+    const homeId = db.users.find((u) => u.id === actor.id)?.branchId ?? null
+
+    // The home branch always counts; every other branch counts only while a shift is scheduled there.
+    const rows: MyBranchDto[] = []
+    const push = (b: BranchDto, shift?: db.StaffBranchShift) => {
+      if (b.status !== "Active" || (own && !own.has(b.id))) return
+      rows.push({
+        id: b.id,
+        name: b.name,
+        address: b.address,
+        isHomeBranch: b.id === homeId,
+        nextWorkDate: shift?.date ?? null,
+        nextShiftName: shift?.shiftName ?? null,
+        nextStartTime: shift?.start ?? null,
+        nextEndTime: shift?.end ?? null,
+        upcomingShifts: shift ? 1 : 0,
+      })
+    }
+
+    const homeBranch = db.branches.find((b) => b.id === homeId)
+    if (homeBranch) push(homeBranch)
+    for (const s of shifts) {
+      const b = db.branches.find((x) => x.id === s.branchId)
+      if (b && !rows.some((r) => r.id === b.id)) push(b, s)
+    }
+    return ok(rows)
+  }),
+  http.post("*/api/v1/identity/auth/active-branch", async ({ request }) => {
+    const denied = denyUnless(request, FLOOR_STAFF)
+    if (denied) return denied
+    const actor = userFromRequest(request)!
+    const { branchId } = (await request.json()) as { branchId?: string }
+    const home = db.users.find((u) => u.id === actor.id)?.branchId ?? null
+    const target = branchId ?? home
+    if (!target) return problem(422, "Chọn chi nhánh bạn làm việc", { code: "branch.required" })
+    const slug = tenantSlugOf(actor)
+    const own = slug ? new Set(db.branchesOfTenant[slug] ?? []) : null
+    const branch = db.branches.find((b) => b.id === target)
+    // Only the home branch or a branch with a coming shift may be activated.
+    const scheduled = (db.staffBranchShifts[actor.id] ?? []).some((s) => s.branchId === target)
+    if (!branch || !own?.has(branch.id) || branch.status !== "Active" || (target !== home && !scheduled)) {
+      return problem(403, "Bạn không được phân ca ở chi nhánh này", { code: "branch.not_assigned" })
+    }
+    db.activeBranchByUserId[actor.id] = target
+    const session = issueSession(actor)
+    return ok({ ...session, user: { ...actor, branchId: target } })
+  }),
 
   http.get("*/api/v1/identity/branches/active", ({ request }) => {
     const url = new URL(request.url)
@@ -472,6 +529,52 @@ function branchFromRequest(request: Request): string | null {
   return effectiveBranchId(request)
 }
 
+function mockToppings(): CatalogTopping[] {
+  const byKey = new Map<string, CatalogTopping>()
+  for (const p of bdb.products) {
+    for (const t of p.toppings) {
+      const key = toppingKey(t.label)
+      if (!key) continue
+      const cur = byKey.get(key)
+      if (cur) cur.productCount += 1
+      else byKey.set(key, { id: `name:${key}`, label: t.label.trim(), priceDelta: t.priceDelta, productCount: 1 })
+    }
+  }
+  for (const lib of toppingLibrary.list()) {
+    const key = toppingKey(lib.label)
+    const cur = byKey.get(key)
+    if (cur) {
+      cur.id = lib.id
+      cur.label = lib.label
+      cur.priceDelta = lib.priceDelta
+    } else {
+      byKey.set(key, { id: lib.id, label: lib.label, priceDelta: lib.priceDelta, productCount: 0 })
+    }
+  }
+  return [...byKey.values()].sort((a, b) => a.label.localeCompare(b.label, "vi"))
+}
+
+function mockSaveTopping(id: string | null, body: CatalogToppingInput) {
+  const label = body.label?.trim() ?? ""
+  if (label.length < 2) return problem(422, "Tên topping cần ít nhất 2 ký tự")
+  if (!(body.priceDelta >= 0)) return problem(422, "Giá topping không được âm")
+  const all = mockToppings()
+  if (all.some((t) => toppingKey(t.label) === toppingKey(label) && t.id !== id)) {
+    return problem(409, `Topping "${label}" đã có trong danh mục`)
+  }
+  const current = id ? all.find((t) => t.id === id) : null
+  const libId = current && !current.id.startsWith("name:") ? current.id : crypto.randomUUID()
+  if (current) {
+    const from = toppingKey(current.label)
+    for (const p of bdb.products) {
+      p.toppings = p.toppings.map((t) => (toppingKey(t.label) === from ? { ...t, label, priceDelta: body.priceDelta } : t))
+    }
+  }
+  toppingLibrary.save({ id: libId, label, priceDelta: body.priceDelta })
+  const next = mockToppings().find((t) => t.id === libId || toppingKey(t.label) === toppingKey(label))
+  return ok(next ?? { id: libId, label, priceDelta: body.priceDelta, productCount: current?.productCount ?? 0 })
+}
+
 export const brandHandlers = [
   // Menu is per-branch (X-Branch). Brand Admin + Branch Manager can write.
   http.get("*/api/v1/brand/menu/products", async ({ request }) => {
@@ -482,6 +585,19 @@ export const brandHandlers = [
     if (!branchId) return ok([])
     return ok(bdb.products.filter((p) => p.branchId === branchId))
   }),
+  http.get("*/api/v1/brand/menu/products/:id/branches", ({ params, request }) => {
+    const denied = denyUnless(request, BRAND_STAFF)
+    if (denied) return denied
+    const p = bdb.products.find((x) => x.id === params.id)
+    if (!p) return problem(404, "Không tìm thấy món")
+    const ids = p.publishedBranchIds?.length ? p.publishedBranchIds : [p.branchId]
+    const rows: ProductBranchSetting[] = ids.map((branchId) => ({
+      branchId,
+      isPublished: true,
+      priceOverride: p.branchPrices[branchId] ?? null,
+    }))
+    return ok(rows)
+  }),
   http.post("*/api/v1/brand/menu/products", async ({ request }) => {
     const denied = denyUnless(request, BRAND_STAFF)
     if (denied) return denied
@@ -490,7 +606,13 @@ export const brandHandlers = [
     const b = (await request.json()) as ProductInput
     const err = validateProduct(b)
     if (err) return problem(422, err)
-    const created: Product = { ...b, id: `p${bdb.products.length + 1}`, branchId, published: true, dirty: false, soldOutAt: [], branchPrices: b.branchPrices ?? {} }
+    if (!b.branchIds?.length) return problem(422, "Chọn ít nhất một chi nhánh để bán món này.")
+    const created: Product = {
+      name: b.name, category: b.category, description: b.description, imageUrl: b.imageUrl,
+      basePrice: b.basePrice, sizes: b.sizes, sugarLevels: b.sugarLevels, iceLevels: b.iceLevels, toppings: b.toppings,
+      id: `p${bdb.products.length + 1}`, branchId: b.branchIds[0] ?? branchId, published: true, dirty: false, soldOutAt: [],
+      branchPrices: b.branchPrices ?? {}, publishedBranchIds: [...b.branchIds],
+    }
     bdb.products.push(created)
     return ok(created)
   }),
@@ -499,11 +621,17 @@ export const brandHandlers = [
     if (denied) return denied
     const branchId = branchFromRequest(request)
     const p = bdb.products.find((x) => x.id === params.id)
-    if (!p || (branchId && p.branchId !== branchId)) return problem(404, "Không tìm thấy món")
+    if (!p || (branchId && p.branchId !== branchId && !(p.publishedBranchIds ?? []).includes(branchId))) return problem(404, "Không tìm thấy món")
     const b = (await request.json()) as ProductInput
     const err = validateProduct(b)
     if (err) return problem(422, err)
-    Object.assign(p, b, { dirty: false, published: true })
+    if (!b.branchIds?.length) return problem(422, "Chọn ít nhất một chi nhánh để bán món này.")
+    Object.assign(p, {
+      name: b.name, category: b.category, description: b.description, imageUrl: b.imageUrl,
+      basePrice: b.basePrice, sizes: b.sizes, sugarLevels: b.sugarLevels, iceLevels: b.iceLevels, toppings: b.toppings,
+      branchPrices: b.branchPrices ?? {}, publishedBranchIds: [...b.branchIds],
+      branchId: b.branchIds[0] ?? p.branchId, dirty: false, published: true,
+    })
     return ok(p)
   }),
   http.post("*/api/v1/brand/menu/publish", async ({ request }) => {
@@ -527,6 +655,92 @@ export const brandHandlers = [
     const bid = b.branchId || p.branchId
     p.soldOutAt = b.available ? p.soldOutAt.filter((x) => x !== bid) : [...new Set([...p.soldOutAt, bid])]
     return ok(p)
+  }),
+
+  http.get("*/api/v1/brand/menu/categories", ({ request }) => {
+    const denied = denyUnless(request, [...BRAND_STAFF, ...FLOOR_STAFF])
+    if (denied) return denied
+    for (const c of bdb.categories) c.productCount = bdb.products.filter((p) => p.category === c.name).length
+    return ok([...bdb.categories].sort((a, b) => a.sortOrder - b.sortOrder || a.name.localeCompare(b.name, "vi")))
+  }),
+  http.post("*/api/v1/brand/menu/categories", async ({ request }) => {
+    const denied = denyUnless(request, BRAND_STAFF)
+    if (denied) return denied
+    const body = (await request.json()) as MenuCategoryInput
+    const name = body.name?.trim() ?? ""
+    if (name.length < 2) return problem(422, "Tên danh mục cần ít nhất 2 ký tự")
+    if (bdb.categories.some((c) => c.name.toLowerCase() === name.toLowerCase())) return problem(409, `Danh mục "${name}" đã tồn tại`)
+    const created: MenuCategory = { id: `cat${Date.now()}`, name, sortOrder: body.sortOrder ?? bdb.categories.length + 1, status: "Active", productCount: 0 }
+    bdb.categories.push(created)
+    return ok(created)
+  }),
+  http.put("*/api/v1/brand/menu/categories/:id", async ({ params, request }) => {
+    const denied = denyUnless(request, BRAND_STAFF)
+    if (denied) return denied
+    const row = bdb.categories.find((c) => c.id === params.id)
+    if (!row) return problem(404, "Không tìm thấy danh mục")
+    const body = (await request.json()) as MenuCategoryInput
+    const name = body.name?.trim() ?? ""
+    if (name.length < 2) return problem(422, "Tên danh mục cần ít nhất 2 ký tự")
+    if (bdb.categories.some((c) => c.id !== row.id && c.name.toLowerCase() === name.toLowerCase())) return problem(409, `Danh mục "${name}" đã tồn tại`)
+    const old = row.name
+    row.name = name
+    row.sortOrder = body.sortOrder ?? row.sortOrder
+    for (const p of bdb.products) if (p.category === old) p.category = name
+    row.productCount = bdb.products.filter((p) => p.category === name).length
+    return ok(row)
+  }),
+  http.patch("*/api/v1/brand/menu/categories/:id/status", async ({ params, request }) => {
+    const denied = denyUnless(request, BRAND_STAFF)
+    if (denied) return denied
+    const row = bdb.categories.find((c) => c.id === params.id)
+    if (!row) return problem(404, "Không tìm thấy danh mục")
+    const { status } = (await request.json()) as { status: MenuCategory["status"] }
+    row.status = status === "Hidden" ? "Hidden" : "Active"
+    return ok(row)
+  }),
+  http.delete("*/api/v1/brand/menu/categories/:id", ({ params, request }) => {
+    const denied = denyUnless(request, BRAND_STAFF)
+    if (denied) return denied
+    const i = bdb.categories.findIndex((c) => c.id === params.id)
+    if (i < 0) return problem(404, "Không tìm thấy danh mục")
+    const row = bdb.categories[i]!
+    if (bdb.products.some((p) => p.category === row.name)) {
+      return problem(409, "Danh mục vẫn còn món. Chuyển món sang danh mục khác hoặc ẩn danh mục.", { code: "category.has_products" })
+    }
+    bdb.categories.splice(i, 1)
+    return new HttpResponse(null, { status: 204 })
+  }),
+
+  http.get("*/api/v1/brand/menu/toppings", ({ request }) => {
+    const denied = denyUnless(request, [...BRAND_STAFF, ...FLOOR_STAFF])
+    if (denied) return denied
+    return ok(mockToppings())
+  }),
+  http.post("*/api/v1/brand/menu/toppings", async ({ request }) => {
+    const denied = denyUnless(request, BRAND_STAFF)
+    if (denied) return denied
+    const body = (await request.json()) as CatalogToppingInput
+    return mockSaveTopping(null, body)
+  }),
+  http.put("*/api/v1/brand/menu/toppings/:id", async ({ params, request }) => {
+    const denied = denyUnless(request, BRAND_STAFF)
+    if (denied) return denied
+    const body = (await request.json()) as CatalogToppingInput
+    return mockSaveTopping(String(params.id), body)
+  }),
+  http.delete("*/api/v1/brand/menu/toppings/:id", ({ params, request }) => {
+    const denied = denyUnless(request, BRAND_STAFF)
+    if (denied) return denied
+    const row = mockToppings().find((t) => t.id === params.id)
+    if (!row) return new HttpResponse(null, { status: 204 })
+    for (const p of bdb.products) {
+      p.toppings = p.toppings.filter((t) => toppingKey(t.label) !== toppingKey(row.label))
+    }
+    const lib = toppingLibrary.findByLabel(row.label)
+    if (lib) toppingLibrary.remove(lib.id)
+    else if (!row.id.startsWith("name:")) toppingLibrary.remove(row.id)
+    return new HttpResponse(null, { status: 204 })
   }),
 
   ...settingRoute("pickup", "pickup"),

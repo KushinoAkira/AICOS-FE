@@ -6,6 +6,13 @@ describe("matchPage", () => {
     expect(matchPage("/caphenha/login")).toEqual({ page: "login", params: { tenantSlug: "caphenha" } })
     expect(matchPage("/caphenha/brand/dashboard")?.page).toBe("brand-dashboard")
     expect(matchPage("/trasuamay/cashier/pos")?.params.tenantSlug).toBe("trasuamay")
+    expect(matchPage("/caphenha/cashier")?.page).toBe("cashier-home")
+    expect(matchPage("/caphenha/cashier/tables/A1")).toEqual({
+      page: "cashier-table-detail",
+      params: { tenantSlug: "caphenha", tableCode: "A1" },
+    })
+    expect(matchPage("/caphenha/cashier/tables/A1/bill")?.page).toBe("cashier-session-bill")
+    expect(matchPage("/caphenha/cashier/tables/A1/split")?.page).toBe("cashier-split-draft")
   })
 
   it("matches admin, guest, and platform routes without tenant", () => {

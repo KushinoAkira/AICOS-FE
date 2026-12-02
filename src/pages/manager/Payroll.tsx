@@ -4,7 +4,7 @@ import { useNavigate, useSearchParams } from "react-router"
 import type { Page } from "../../App"
 import { PageFrame } from "../../components/PageFrame"
 import { PayrollBoard, rowsOfPeriod, type PayRow } from "../../components/payroll/PayrollBoard"
-import { Banner, Button, Modal, QueryBoundary } from "../../components/ui"
+import { Banner, Button, Modal, QueryBoundary, Select } from "../../components/ui"
 import { useAuth } from "../../context/AuthContext"
 import { useToast } from "../../context/ToastContext"
 import { ApiError } from "../../lib/api/http"
@@ -72,6 +72,7 @@ export default function ManagerPayroll({ navigate }: { navigate: (p: Page) => vo
       page="manager-payroll"
       navigate={navigate}
       uc="UC-32"
+      eyebrow={isOwner ? "Thanh toán và gói" : "Nhân sự"}
       title={isOwner ? "Lương nhân viên" : "Bảng lương"}
       subtitle={isOwner ? "Quản lý chi nhánh chốt và trả lương cho nhân viên. Bạn xem để kiểm tra." : "Tính từ chấm công đã duyệt và quy tắc lương của thương hiệu, rồi chốt và trả lương cho nhân viên."}
       action={
@@ -82,12 +83,14 @@ export default function ManagerPayroll({ navigate }: { navigate: (p: Page) => vo
       }
     >
       {isOwner && (
-        <label className="mb-6 flex max-w-xs flex-col gap-1.5 text-sm font-medium text-text-primary">
-          Chi nhánh
-          <select value={branchId ?? ""} onChange={(e) => setParams({ branch: e.target.value }, { replace: true })} className="min-h-11 rounded-[12px] border border-border bg-surface px-3 text-base">
-            {(branches.data ?? []).map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}
-          </select>
-        </label>
+        <div className="mb-6 max-w-xs">
+          <Select
+            label="Chi nhánh"
+            value={branchId ?? ""}
+            onChange={(v) => setParams({ branch: v }, { replace: true })}
+            options={(branches.data ?? []).map((b) => ({ value: b.id, label: b.name }))}
+          />
+        </div>
       )}
       {noRules ? (
         <Banner tone="warn">Thương hiệu chưa cấu hình quy tắc lương nên chưa tính được lương. {isOwner ? <>Vào <button className="underline" onClick={() => navigate("brand-pay-rules")}>Cấu hình lương</button> để nhập mức lương theo ngày và theo giờ.</> : "Chủ thương hiệu vào mục Cấu hình lương để nhập mức lương theo ngày và theo giờ."}</Banner>

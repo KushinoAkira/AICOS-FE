@@ -121,6 +121,29 @@ export function TextAreaField({ label, error, hint, id, className = "", ...rest 
   )
 }
 
+/** Warm Roast checkbox row — ink box, not the browser's blue control. */
+export function Check({
+  checked,
+  onChange,
+  children,
+  trailing,
+  className = "",
+}: {
+  checked: boolean
+  onChange: (next: boolean) => void
+  children: React.ReactNode
+  trailing?: React.ReactNode
+  className?: string
+}) {
+  return (
+    <label className={`flex min-h-11 cursor-pointer items-center gap-3 rounded-[14px] border px-3 py-2 text-sm transition-colors focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-terracotta ${checked ? "border-espresso/30 bg-sand/80" : "border-border bg-[#FFFCFA] hover:border-clay/45"} ${className}`}>
+      <input type="checkbox" checked={checked} onChange={(e) => onChange(e.target.checked)} className="aicos-check" />
+      <span className="min-w-0 flex-1 text-text-primary">{children}</span>
+      {trailing != null && <span className="shrink-0 tabular-nums text-text-secondary">{trailing}</span>}
+    </label>
+  )
+}
+
 export function Banner({ tone = "danger", children, action }: { tone?: "danger" | "warn" | "success"; children: React.ReactNode; action?: React.ReactNode }) {
   const styles = { danger: "bg-danger-bg text-state-danger", warn: "bg-pending-bg text-[#8A5A2B]", success: "bg-success-bg text-state-success" }[tone]
   return (

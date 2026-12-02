@@ -135,6 +135,8 @@ function localPregnancyPicks(q: string, menu: AiMenuItem[]): Suggestion[] {
 
 /** "Giới thiệu Matcha latte" → pin that menu row if it exists at this branch. */
 function localNamedProduct(q: string, menu: AiMenuItem[]): Suggestion[] {
+  // Price extremes are handled separately — avoid treating "giá cao nhất" as a named-product ask.
+  if (/mắc nhất|đắt nhất|rẻ nhất|giá (cao|đắt|mắc|rẻ|thấp) nhất/i.test(q)) return []
   if (!/giới thiệu|gioi thieu|cho biết|là gì|thông tin|mô tả|về món|giá|bao nhiêu/i.test(q)) return []
   const low = q.toLowerCase()
   const hits = [...menu]
@@ -154,7 +156,41 @@ function localNamedProduct(q: string, menu: AiMenuItem[]): Suggestion[] {
   }))
 }
 
+/** "Món mắc nhất / rẻ nhất" → sort THIS branch menu by price (never trust LLM ranking). */
+function localPriceExtreme(q: string, menu: AiMenuItem[]): { kind: "max" | "min"; picks: Suggestion[] } | null {
+  const wantMax = /mắc nhất|đắt nhất|giá (cao|đắt|mắc) nhất|cao giá nhất|most expensive|(món|đồ uống).{0,16}(mắc|đắt) nhất/i.test(q)
+  const wantMin = /rẻ nhất|giá (rẻ|thấp) nhất|cheapest|(món|đồ uống).{0,16}rẻ nhất/i.test(q)
+  if (!wantMax && !wantMin) return null
+  const priced = menu.filter((m) => Number.isFinite(m.price) && m.price > 0)
+  if (!priced.length) return null
+  const ranked = [...priced].sort((a, b) => (wantMax ? b.price - a.price : a.price - b.price))
+  const edge = ranked[0].price
+  const picks = ranked
+    .filter((m) => m.price === edge)
+    .slice(0, 3)
+    .map((m) => ({
+      productId: m.id,
+      name: m.name,
+      price: m.price,
+      reason: wantMax ? "Giá cao nhất trên menu chi nhánh này" : "Giá thấp nhất trên menu chi nhánh này",
+    }))
+  return { kind: wantMax ? "max" : "min", picks }
+}
+
 function groundReply(q: string, reply: string, suggestions: Suggestion[], menu: AiMenuItem[]): { reply: string; suggestions: Suggestion[] } {
+  const extreme = localPriceExtreme(q, menu)
+  if (extreme?.picks.length) {
+    const top = extreme.picks[0]
+    const desc = menu.find((m) => m.id === top.productId)?.description?.trim().replace(/\.$/, "") ?? ""
+    const label = extreme.kind === "max" ? "giá cao nhất" : "giá thấp nhất"
+    return {
+      reply: desc
+        ? `Theo menu chi nhánh này, món ${label} là ${top.name} (${formatVND(top.price)}): ${desc}.`
+        : `Theo menu chi nhánh này, món ${label} là ${top.name} (${formatVND(top.price)}).`,
+      suggestions: extreme.picks,
+    }
+  }
+
   const named = localNamedProduct(q, menu)
   if (named.length) {
     const ids = new Set(named.map((s) => s.productId))
@@ -254,7 +290,10 @@ export function AiChat({ tenantCode, branchId, branchName, menuItems, history = 
     onSuccess: (r, vars) => {
       const scoped = (r.suggestions ?? []).filter((s) => !allowIds.size || allowIds.has(s.productId))
       const grounded = groundReply(vars.message, r.reply, scoped, menuItems ?? [])
-      setMsgs((m) => [...m, { role: "ai", text: grounded.reply, suggestions: grounded.suggestions }])
+      const draftNote = r.orderDraft
+        ? `\n\nNháp đơn: ${r.orderDraft.quantity} × ${r.orderDraft.name} · ~${formatVND(r.orderDraft.estimatedLineTotal)} (${r.orderDraft.note}).`
+        : ""
+      setMsgs((m) => [...m, { role: "ai", text: grounded.reply + draftNote, suggestions: grounded.suggestions }])
     },
     onError: (e) => {
       if (e instanceof ApiError && e.retryAfterSeconds) setCooldown(e.retryAfterSeconds)

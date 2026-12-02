@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react"
 import { useMutation, useQuery } from "@tanstack/react-query"
-import { Banner, Button, Field, Modal } from "../ui"
+import { Banner, Button, Checkbox, Field, Modal, Select } from "../ui"
 import { ApiError } from "../../lib/api/http"
 import { tableApi, type Area, type TableBatchRow } from "../../lib/api/manage"
 import { downloadCsvTemplate, generateCodes, MAX_BATCH, parseTablesCsv, validCode, type CsvResult } from "../../lib/tableBatch"
@@ -55,7 +55,7 @@ export function CloneFloorPlanDialog({ fromBranchId, tableCount, maxTables, bran
             const has = countOf(b.id)
             return (
               <label key={b.id} className={`flex items-center justify-between gap-3 rounded-[10px] border border-border p-3 text-sm ${has ? "opacity-60" : "cursor-pointer"}`}>
-                <span className="flex items-center gap-2"><input type="checkbox" disabled={has > 0} checked={picked.includes(b.id)} onChange={(e) => setPicked(e.target.checked ? [...picked, b.id] : picked.filter((id) => id !== b.id))} /><span className="text-text-primary">{b.name}</span></span>
+                <span className="flex items-center gap-2"><Checkbox disabled={has > 0} checked={picked.includes(b.id)} onChange={(next) => setPicked(next ? [...picked, b.id] : picked.filter((id) => id !== b.id))} /><span className="text-text-primary">{b.name}</span></span>
                 <span className="text-xs text-text-secondary">{has ? `Đã có ${has} bàn` : "Chưa có bàn"}</span>
               </label>
             )
@@ -103,13 +103,13 @@ export function GenerateTablesDialog({ areas, existing, branchId, remaining, onC
       footer={<><Button variant="secondary" onClick={onClose}>Hủy</Button><Button loading={create.isPending} disabled={!!wrong} disabledReason={wrong ?? undefined} onClick={() => { setProblems([]); create.mutate() }}>Tạo {codes.length} bàn</Button></>}>
       <div className="space-y-4">
         <Problems items={problems} />
-        <div>
-          <label htmlFor="gen-area" className="mb-1.5 block text-sm font-medium text-text-primary">Khu vực</label>
-          <select id="gen-area" value={areaId} onChange={(e) => setAreaId(e.target.value)} className="w-full rounded-[10px] border border-border bg-surface px-3 py-3 text-sm">
-            {areas.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}
-            <option value={NEW_AREA}>+ Khu vực mới</option>
-          </select>
-        </div>
+        <Select
+          id="gen-area"
+          label="Khu vực"
+          value={areaId}
+          onChange={setAreaId}
+          options={[...areas.map((a) => ({ value: a.id, label: a.name })), { value: NEW_AREA, label: "+ Khu vực mới" }]}
+        />
         {areaId === NEW_AREA && <Field label="Tên khu vực mới" value={areaName} onChange={(e) => setAreaName(e.target.value)} placeholder="Tầng 1" />}
         <div className="grid grid-cols-2 gap-3">
           <Field label="Tiền tố" value={prefix} onChange={(e) => setPrefix(e.target.value.toUpperCase())} />

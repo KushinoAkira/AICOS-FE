@@ -6,10 +6,24 @@ import type { Product } from "../lib/api/brand"
 import type { LineInput, Recommendations, RecommendedItem } from "../lib/api/orders"
 import { formatVND } from "../lib/format"
 
+/** http(s) or a same-site path. A `javascript:` or `data:` value is dropped so it cannot be treated as HTML. */
+function displayableImageSrc(value: string): string | undefined {
+  const raw = value.trim()
+  if (raw.startsWith("/") && !raw.startsWith("//") && !raw.includes("\\") && !raw.includes(":")) return raw
+  try {
+    const url = new URL(raw)
+    if (url.protocol === "https:" || url.protocol === "http:") return url.href
+  } catch {
+    return undefined
+  }
+  return undefined
+}
+
 /** A drink without a photo, or whose photo fails to load, shows a cup drawing. `name` stays for the callers that pass it. */
 export function ProductImage({ src, className = "h-16 w-16" }: { src?: string; name: string; className?: string }) {
+  const safeSrc = src ? displayableImageSrc(src) : undefined
   const [failed, setFailed] = useState(false)
-  if (!src || failed) {
+  if (!safeSrc || failed) {
     return (
       <span aria-hidden className={`${className} flex shrink-0 items-center justify-center rounded-[12px] bg-sand text-clay`}>
         <svg viewBox="0 0 48 48" className="h-3/5 w-3/5" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
@@ -20,7 +34,7 @@ export function ProductImage({ src, className = "h-16 w-16" }: { src?: string; n
       </span>
     )
   }
-  return <img src={src} alt="" loading="lazy" onError={() => setFailed(true)} className={`${className} shrink-0 rounded-[12px] object-cover`} />
+  return <img src={safeSrc} alt="" loading="lazy" onError={() => setFailed(true)} className={`${className} shrink-0 rounded-[12px] object-cover`} />
 }
 
 export type MenuItem = Product & { soldOut: boolean; price: number }

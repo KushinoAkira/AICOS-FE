@@ -2,7 +2,7 @@ import { useState } from "react"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import type { Page } from "../../App"
 import { PageFrame } from "../../components/PageFrame"
-import { Banner, Button, EmptyState, Field, Modal, QueryBoundary, StatusPill } from "../../components/ui"
+import { Banner, Button, EmptyState, Field, Modal, QueryBoundary, Select, StatusPill } from "../../components/ui"
 import { useToast } from "../../context/ToastContext"
 import { usersApi } from "../../lib/api/identity"
 import { replacementOver, shiftLabel, staffApi, type Replacement } from "../../lib/api/staff"
@@ -39,7 +39,7 @@ export default function ShiftRequests({ navigate }: { navigate: (p: Page) => voi
   const sorted = (rows: Replacement[]) => [...rows].sort((a, b) => waitingFirst(b) - waitingFirst(a) || b.shift.date.localeCompare(a.shift.date))
 
   return (
-    <PageFrame page="branch-shift-requests" navigate={navigate} uc="UC-47" title="Ca thay" subtitle="Nhân viên báo bận sẽ hiện ở đây. Bạn chọn người trong chi nhánh để thay ca." action={<Button variant="secondary" onClick={() => { setError(null); setOpen(true) }}>Mở ca cần người thay</Button>}>
+    <PageFrame page="branch-shift-requests" navigate={navigate} uc="UC-47" eyebrow="Nhân sự" title="Ca thay" subtitle="Nhân viên báo bận sẽ hiện ở đây. Bạn chọn người trong chi nhánh để thay ca." action={<Button variant="secondary" onClick={() => { setError(null); setOpen(true) }}>Mở ca cần người thay</Button>}>
       <QueryBoundary query={reqs}>
         {(rows) => {
           const waiting = rows.filter((r) => r.status === "open" && !replacementOver(r)).length
@@ -59,12 +59,15 @@ export default function ShiftRequests({ navigate }: { navigate: (p: Page) => voi
                       <p className="mt-1 text-sm text-text-secondary">{r.shift.userName ? <>Người báo bận: <b className="text-text-primary">{r.shift.userName}</b></> : "Ca thêm người"} · Lý do: {r.reason}</p>
                       {r.status === "open" && !over && (
                         <div className="mt-3 flex flex-wrap items-end gap-2">
-                          <label className="block min-w-56 flex-1 text-sm font-medium text-text-primary">Người thay ca
-                            <select value={choice} onChange={(e) => setPicked((p) => ({ ...p, [r.id]: e.target.value }))} className="mt-1.5 w-full rounded-[10px] border border-border bg-surface px-3 py-2.5 text-sm font-normal">
-                              <option value="">Chọn nhân viên</option>
-                              {candidates(r).map((u) => <option key={u.id} value={u.id}>{u.fullName} · {normalizeRole(u) === "cashier" ? "Thu ngân" : "Pha chế"}</option>)}
-                            </select>
-                          </label>
+                          <div className="min-w-56 flex-1">
+                            <Select
+                              label="Người thay ca"
+                              value={choice}
+                              onChange={(v) => setPicked((p) => ({ ...p, [r.id]: v }))}
+                              placeholder="Chọn nhân viên"
+                              options={candidates(r).map((u) => ({ value: u.id, label: `${u.fullName} · ${normalizeRole(u) === "cashier" ? "Thu ngân" : "Pha chế"}` }))}
+                            />
+                          </div>
                           <Button loading={approve.isPending && approve.variables?.id === r.id} disabled={!choice} disabledReason="Chọn người thay ca" onClick={() => approve.mutate({ id: r.id, userId: choice })}>Xếp thay ca</Button>
                         </div>
                       )}
@@ -80,12 +83,13 @@ export default function ShiftRequests({ navigate }: { navigate: (p: Page) => voi
         <div className="space-y-4">
           {error && <Banner>{error}</Banner>}
           <p className="text-sm text-text-secondary">Dùng khi nhân viên báo nghỉ trực tiếp với bạn. Sau khi mở, chọn người thay ở danh sách.</p>
-          <label className="block text-sm font-medium text-text-primary">Ca cần thay
-            <select value={shiftId} onChange={(e) => setShiftId(e.target.value)} className="mt-1.5 w-full rounded-[10px] border border-border bg-surface px-3 py-3 text-sm">
-              <option value="">Chọn ca</option>
-              {(shifts.data ?? []).map((s) => <option key={s.id} value={s.id}>{dayLabel(s.date)} · {shiftLabel(s)} · {s.userName}</option>)}
-            </select>
-          </label>
+          <Select
+            label="Ca cần thay"
+            value={shiftId}
+            onChange={setShiftId}
+            placeholder="Chọn ca"
+            options={(shifts.data ?? []).map((s) => ({ value: s.id, label: `${dayLabel(s.date)} · ${shiftLabel(s)} · ${s.userName}` }))}
+          />
           <Field label="Lý do" value={reason} onChange={(e) => setReason(e.target.value)} />
         </div>
       </Modal>

@@ -32,7 +32,7 @@ export default function CashierPayments({ navigate }: { navigate: (p: Page) => v
     { key: "act", header: "", className: "text-right", render: (o) => <Button variant="secondary" className="px-3 py-1.5 text-xs" loading={lookup.isPending && lookup.variables?.id === o.id} onClick={() => lookup.mutate(o)}>Tra cứu giao dịch</Button> },
   ]
   return (
-    <PageFrame page="cashier-payments" navigate={navigate} uc="UC-43" title="Thanh toán cần xử lý" subtitle="Giao dịch lỗi hoặc chưa nhận được kết quả từ cổng thanh toán.">
+    <PageFrame page="cashier-payments" navigate={navigate} uc="UC-43" eyebrow="Thu ngân" title="Thanh toán cần xử lý" subtitle="Giao dịch lỗi hoặc chưa nhận được kết quả từ cổng thanh toán.">
       {last && <div className="mb-4"><Banner tone="warn">{last}</Banner></div>}
       <QueryBoundary query={payments}>{(rows) => <DataTable rows={rows} rowKey={(o) => o.id} columns={columns} emptyTitle="Không có giao dịch nào cần xử lý" />}</QueryBoundary>
     </PageFrame>

@@ -3,10 +3,12 @@ import { useNavigate } from "react-router"
 import type { Page } from "../../App"
 import { BrandGate } from "../../components/BrandGate"
 import { CustomerAuthLayout, customerAuthInputClass, customerAuthPrimaryBtn } from "../../components/CustomerAuthLayout"
+import { env } from "../../config/env"
 import { homePageOf, useAuth } from "../../context/AuthContext"
 import { useToast } from "../../context/ToastContext"
 import { ApiError } from "../../lib/api/http"
 import { getActiveBrandSlug } from "../../lib/brand"
+import { demoCustomer } from "../../lib/demoAccounts"
 import { normalizeRole } from "../../router/roles"
 import { protectOrphans } from "../../lib/typography"
 
@@ -30,12 +32,12 @@ function CustomerLoginForm({ navigate }: Props) {
   const routerNavigate = useNavigate()
   const { login, logout } = useAuth()
   const { showToast } = useToast()
+  const demo = env.demo ? demoCustomer() : undefined
 
-  async function handleSubmit(e: React.FormEvent) {
-    e.preventDefault()
+  async function signIn(loginName: string, pass: string) {
     setSubmitting(true)
     try {
-      const user = await login(email, password)
+      const user = await login(loginName, pass)
       if (normalizeRole(user) !== "customer") {
         await logout()
         showToast("Tài khoản quản lý / nhân viên vui lòng dùng trang Đăng nhập quán.", "error")
@@ -66,7 +68,13 @@ function CustomerLoginForm({ navigate }: Props) {
         </p>
       }
     >
-      <form onSubmit={handleSubmit} className="space-y-5">
+      <form
+        onSubmit={(e) => {
+          e.preventDefault()
+          void signIn(email, password)
+        }}
+        className="space-y-5"
+      >
         <div>
           <label className="mb-2 block text-sm font-medium text-text-primary">Email</label>
           <input
@@ -111,6 +119,24 @@ function CustomerLoginForm({ navigate }: Props) {
           {submitting ? "Đang đăng nhập…" : "Đăng nhập"}
         </button>
       </form>
+
+      {demo && (
+        <div className="mt-8 border-t border-border pt-5">
+          <p className="mb-3 text-xs font-medium uppercase tracking-wide text-text-secondary">Tài khoản demo</p>
+          <button
+            type="button"
+            disabled={submitting}
+            onClick={() => {
+              setEmail(demo.login)
+              setPassword(demo.password)
+              void signIn(demo.login, demo.password)
+            }}
+            className="w-full rounded-[12px] border border-border bg-surface px-4 py-3 text-sm font-medium text-text-primary hover:border-clay disabled:opacity-60"
+          >
+            {demo.label} · {demo.login}
+          </button>
+        </div>
+      )}
 
       <p className="mt-8 text-center text-xs text-text-secondary">
         <button type="button" className="underline underline-offset-2 hover:text-espresso" onClick={() => navigate("order-start")}>

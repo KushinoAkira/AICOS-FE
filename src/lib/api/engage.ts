@@ -5,7 +5,14 @@ import { beAiService, type AiContext, type AiMenuItem, type AiRecommendation, ty
 import { ordersApi, type Order } from "./orders"
 
 export interface AiSuggestion { productId: string; name: string; price: number; reason: string }
-export interface AiReply { reply: string; suggestions: AiSuggestion[]; route?: Record<string, unknown> }
+export interface AiReply {
+  reply: string
+  suggestions: AiSuggestion[]
+  route?: Record<string, unknown>
+  orderDraft?: import("./be/ai").AiOrderDraft
+  handoff?: boolean
+  action?: string
+}
 export interface Feedback {
   id: string; orderId: string; orderCode: string; rating: number; comment: string; createdAtUtc: string
   branchId?: string

@@ -56,7 +56,7 @@ export default function BrandBranches({ navigate }: { navigate: (p: Page) => voi
   ]
 
   return (
-    <PageFrame page="admin-branches" navigate={navigate} uc="UC-12" title="Chi nhánh" subtitle={sub.data ? `Đã dùng ${used}/${sub.data.maxBranches} chi nhánh theo gói ${sub.data.planName}.` : undefined}
+    <PageFrame page="admin-branches" navigate={navigate} uc="UC-12" eyebrow="Cửa hàng" title="Chi nhánh" subtitle={sub.data ? `Đã dùng ${used}/${sub.data.maxBranches} chi nhánh theo gói ${sub.data.planName}.` : undefined}
       action={<Button onClick={() => open("new")} disabled={atLimit} disabledReason="Đã đạt giới hạn chi nhánh của gói">Thêm chi nhánh</Button>}>
       {atLimit && <div className="mb-5"><Banner tone="warn" action={<button onClick={() => navigate("brand-subscription")} className="font-medium underline">Xem gói</button>}>Đã đạt giới hạn chi nhánh của gói. Nâng gói để thêm chi nhánh mới.</Banner></div>}
       <QueryBoundary query={branches}>{(r) => <DataTable rows={r.items} rowKey={(b) => b.id} columns={columns} emptyTitle="Chưa có chi nhánh nào" />}</QueryBoundary>

@@ -70,6 +70,10 @@ describe("HOME_PAGE", () => {
   it("sends customers to the shop picker after login", () => {
     expect(HOME_PAGE.customer).toBe("customer-shops")
   })
+
+  it("sends cashiers to the counter home hub", () => {
+    expect(HOME_PAGE.cashier).toBe("cashier-home")
+  })
 })
 
 describe("loginPageFor", () => {

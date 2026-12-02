@@ -84,6 +84,130 @@
     linear-gradient(135deg, var(--color-clay) 50%, transparent 50%),
     linear-gradient(180deg, #FFFFFF 0%, #FBF6EF 100%);
 }
+/* The native dropdown popup cannot be themed; these rules keep the list readable in every browser. */
+.aicos-control-select option {
+  background-color: #FFFCFA;
+  color: var(--color-text-primary);
+  font: inherit;
+}
+.aicos-control-select option:checked {
+  background-color: var(--color-sand);
+  color: var(--color-text-primary);
+}
+
+/* Checkbox / radio — Warm Roast ink box, never the browser's blue control. */
+.aicos-check,
+.aicos-radio {
+  appearance: none;
+  -webkit-appearance: none;
+  flex: none;
+  display: inline-grid;
+  place-content: center;
+  margin: 0;
+  border: 1.5px solid var(--color-border-strong);
+  background-color: #FFFCFA;
+  background-image: linear-gradient(180deg, #FFFFFF 0%, #FBF6EF 100%);
+  cursor: pointer;
+  transition: border-color 160ms ease, box-shadow 160ms ease, background-color 160ms ease;
+}
+.aicos-check {
+  width: 1.25rem;
+  height: 1.25rem;
+  border-radius: 8px;
+}
+.aicos-radio {
+  width: 1.25rem;
+  height: 1.25rem;
+  border-radius: 9999px;
+}
+.aicos-check:hover:not(:disabled),
+.aicos-radio:hover:not(:disabled) {
+  border-color: var(--color-clay);
+}
+.aicos-check:focus-visible,
+.aicos-radio:focus-visible {
+  outline: none;
+  border-color: var(--color-terracotta);
+  box-shadow: 0 0 0 3px rgb(201 123 74 / 0.22);
+}
+.aicos-check:disabled,
+.aicos-radio:disabled {
+  cursor: not-allowed;
+  opacity: 0.5;
+  background: var(--color-sand);
+  background-image: none;
+}
+.aicos-check:checked,
+.aicos-radio:checked {
+  border-color: var(--color-espresso);
+  background-color: var(--color-espresso);
+  background-image: none;
+  box-shadow: 0 4px 10px -6px rgb(111 78 55 / 0.9);
+}
+.aicos-check:checked::after {
+  content: "";
+  width: 0.55rem;
+  height: 0.3rem;
+  margin-top: -0.15rem;
+  border-left: 2px solid var(--color-on-espresso);
+  border-bottom: 2px solid var(--color-on-espresso);
+  transform: rotate(-45deg);
+}
+.aicos-radio:checked::after {
+  content: "";
+  width: 0.5rem;
+  height: 0.5rem;
+  border-radius: 9999px;
+  background-color: var(--color-on-espresso);
+}
+
+/* Pill switch */
+.aicos-switch {
+  position: relative;
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  width: 2.75rem;
+  height: 1.5rem;
+  padding: 2px;
+  border-radius: 9999px;
+  border: 1.5px solid var(--color-border-strong);
+  background-color: var(--color-sand);
+  cursor: pointer;
+  transition: background-color 160ms ease, border-color 160ms ease, box-shadow 160ms ease;
+}
+.aicos-switch-knob {
+  display: block;
+  width: 1rem;
+  height: 1rem;
+  border-radius: 9999px;
+  background-color: var(--color-surface);
+  box-shadow: 0 1px 3px rgb(60 40 25 / 0.35);
+  transform: translateX(0);
+  transition: transform 160ms ease;
+}
+.aicos-switch-on {
+  background-color: var(--color-espresso);
+  border-color: var(--color-espresso);
+}
+.aicos-switch-on .aicos-switch-knob {
+  transform: translateX(1.25rem);
+}
+.aicos-switch:focus-visible {
+  outline: none;
+  border-color: var(--color-terracotta);
+  box-shadow: 0 0 0 3px rgb(201 123 74 / 0.22);
+}
+.aicos-switch:disabled {
+  cursor: not-allowed;
+  opacity: 0.5;
+}
+@media (prefers-reduced-motion: reduce) {
+  .aicos-switch,
+  .aicos-switch-knob {
+    transition: none;
+  }
+}
 
 /* Pill / chip selectors (category, size, day, filters) */
 .aicos-chip {
@@ -415,4 +539,16 @@ button:active { transform: scale(0.98); }
 @media (prefers-reduced-motion: reduce) {
   .shop-rise, .shop-drift { animation: none !important; }
   .shop-card, .shop-card:hover { transition: none; transform: none; }
+}
+
+/* Staff workspace atmosphere */
+@keyframes staff-drift {
+  0%, 100% { transform: translate(0, 0); }
+  50% { transform: translate(12px, -10px); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .motion-safe\:animate-\[staff-drift_18s_ease-in-out_infinite\],
+  .motion-safe\:animate-\[staff-drift_22s_ease-in-out_infinite_reverse\] {
+    animation: none !important;
+  }
 }

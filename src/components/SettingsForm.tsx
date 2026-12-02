@@ -1,6 +1,6 @@
 ﻿import { useEffect, useState, type ReactNode } from "react"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
-import { Banner, Button, Card, Field, QueryBoundary } from "./ui"
+import { Banner, Button, Card, Checkbox, Field, QueryBoundary } from "./ui"
 import { useToast } from "../context/ToastContext"
 
 export type SettingField<T> =
@@ -67,7 +67,7 @@ function Editor<T extends object>({ initial, queryKey, save, fields, note, valid
           f.kind === "boolean" ? (
             <label key={f.key} className="flex cursor-pointer items-start justify-between gap-4">
               <span><span className="block text-sm font-medium text-text-primary">{f.label}</span>{f.hint && <span className="text-xs text-text-secondary">{f.hint}</span>}</span>
-              <input type="checkbox" className="mt-1 h-5 w-5 accent-[var(--color-terracotta)]" checked={Boolean(draft[f.key])} onChange={(e) => setDraft((d) => ({ ...d, [f.key]: e.target.checked }))} />
+              <Checkbox className="mt-1" checked={Boolean(draft[f.key])} onChange={(next) => setDraft((d) => ({ ...d, [f.key]: next }))} />
             </label>
           ) : (
             <div key={f.key} className="flex items-end gap-2">

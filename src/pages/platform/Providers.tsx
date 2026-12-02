@@ -1,7 +1,7 @@
 import { useState } from "react"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import type { Page } from "../../App"
-import { Banner, Button, Card, Field, Modal, QueryBoundary, StatusPill } from "../../components/ui"
+import { Banner, Button, Card, Field, Modal, QueryBoundary, StatusPill, Switch } from "../../components/ui"
 import { useToast } from "../../context/ToastContext"
 import { platformApi, type PaymentProvider, type ProviderInput } from "../../lib/api/platform"
 import { PlatformPage } from "./PlatformPage"
@@ -92,9 +92,12 @@ export default function PlatformProviders({ navigate }: { navigate: (p: Page) =>
                       <div className="flex items-center justify-between">
                         <dt className="text-text-secondary">Kích hoạt</dt>
                         <dd>
-                          <button role="switch" aria-checked={p.enabled} aria-label={`Bật ${p.name}`} disabled={toggle.isPending} onClick={() => toggle.mutate(p)} className={`relative h-6 w-11 rounded-full transition-colors ${p.enabled ? "bg-state-success" : "bg-border"}`}>
-                            <span className={`absolute top-0.5 h-5 w-5 rounded-full bg-surface transition-all ${p.enabled ? "left-5" : "left-0.5"}`} />
-                          </button>
+                          <Switch
+                            checked={p.enabled}
+                            onChange={() => toggle.mutate(p)}
+                            label={`Bật ${p.name}`}
+                            disabled={toggle.isPending}
+                          />
                         </dd>
                       </div>
                     </dl>

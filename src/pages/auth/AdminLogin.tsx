@@ -7,6 +7,7 @@ import { homePageOf, useAuth } from "../../context/AuthContext"
 import { useCountdown, mmss } from "../../hooks/useCountdown"
 import { ApiError } from "../../lib/api/http"
 import { clearActiveBrandSlug } from "../../lib/brand"
+import { demoAccounts } from "../../lib/demoAccounts"
 import { normalizeRole } from "../../router/roles"
 import { protectOrphans } from "../../lib/typography"
 
@@ -78,14 +79,24 @@ export default function AdminLogin({ navigate }: Props) {
         </Button>
       </form>
 
-      {env.demo && (
-        <div className="mt-8 border-t border-border pt-5">
-          <p className="mb-3 text-xs font-medium uppercase tracking-wide text-text-secondary">Tài khoản demo</p>
-          <Button type="button" variant="secondary" className="px-3 py-1.5 text-xs" disabled={submitting} onClick={() => void submit("admin@aicos.local", "Admin@12345")}>
-            Quản trị nền tảng
-          </Button>
-        </div>
-      )}
+      {env.demo && (() => {
+        const admin = demoAccounts().find((a) => a.login === "admin@aicos.local")
+        if (!admin) return null
+        return (
+          <div className="mt-8 border-t border-border pt-5">
+            <p className="mb-3 text-xs font-medium uppercase tracking-wide text-text-secondary">Tài khoản demo</p>
+            <Button
+              type="button"
+              variant="secondary"
+              className="px-3 py-1.5 text-xs"
+              disabled={submitting}
+              onClick={() => void submit(admin.login, admin.password)}
+            >
+              {admin.label}
+            </Button>
+          </div>
+        )
+      })()}
     </AuthShell>
   )
 }

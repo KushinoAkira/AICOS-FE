@@ -2,7 +2,7 @@ import { useState } from "react"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import type { Page } from "../../App"
 import { PageFrame } from "../../components/PageFrame"
-import { Banner, Button, ConfirmDialog, DataTable, Field, Modal, QueryBoundary, StatusPill, type Column } from "../../components/ui"
+import { Banner, Button, ConfirmDialog, DataTable, Field, Modal, QueryBoundary, Select, StatusPill, type Column } from "../../components/ui"
 import { useAuth } from "../../context/AuthContext"
 import { useToast } from "../../context/ToastContext"
 import { usersApi, type ApiRole, type UserDto } from "../../lib/api/identity"
@@ -100,7 +100,7 @@ export default function ManagerEmployees({ navigate }: { navigate: (p: Page) => 
   ]
 
   return (
-    <PageFrame page="manager-staff" navigate={navigate} uc="UC-27" title="Nhân sự" subtitle="Tài khoản và hồ sơ pha chế, thu ngân của chi nhánh." action={<Button onClick={() => open("new")}>Thêm nhân sự</Button>}>
+    <PageFrame page="manager-staff" navigate={navigate} uc="UC-27" eyebrow="Nhân sự" title="Nhân sự" subtitle="Tài khoản và hồ sơ pha chế, thu ngân của chi nhánh." action={<Button onClick={() => open("new")}>Thêm nhân sự</Button>}>
       <QueryBoundary query={users}>{() => <DataTable rows={rows} rowKey={(r) => r.user.id} columns={columns} emptyTitle="Chi nhánh chưa có nhân sự" />}</QueryBoundary>
 
       <Modal open={!!editing} title={editing === "new" ? "Thêm nhân sự" : "Sửa nhân sự"} onClose={() => setEditing(null)} footer={<><Button variant="secondary" onClick={() => setEditing(null)}>Hủy</Button><Button loading={save.isPending} onClick={submit}>Lưu</Button></>}>
@@ -113,18 +113,24 @@ export default function ManagerEmployees({ navigate }: { navigate: (p: Page) => 
           </div>
           {editing === "new" && <Field label="Mật khẩu tạm" type="password" autoComplete="new-password" hint="Nhân viên đổi mật khẩu khi đăng nhập lần đầu." value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} />}
           <div className="grid gap-3 sm:grid-cols-2">
-            <label className="block text-sm font-medium text-text-primary">Vai trò
-              <select value={form.role} onChange={(e) => setForm({ ...form, role: e.target.value as ApiRole })} className="mt-1.5 w-full rounded-[10px] border border-border bg-surface px-3 py-3 text-sm">
-                <option value="Barista">Pha chế</option>
-                <option value="Cashier">Thu ngân</option>
-              </select>
-            </label>
-            <label className="block text-sm font-medium text-text-primary">Hợp đồng
-              <select value={form.contractType} onChange={(e) => setForm({ ...form, contractType: e.target.value as ContractType })} className="mt-1.5 w-full rounded-[10px] border border-border bg-surface px-3 py-3 text-sm">
-                <option value="FullTime">Toàn thời gian (tính theo ngày)</option>
-                <option value="PartTime">Bán thời gian (tính theo giờ)</option>
-              </select>
-            </label>
+            <Select
+              label="Vai trò"
+              value={form.role}
+              onChange={(v) => setForm({ ...form, role: v as ApiRole })}
+              options={[
+                { value: "Barista", label: "Pha chế" },
+                { value: "Cashier", label: "Thu ngân" },
+              ]}
+            />
+            <Select
+              label="Hợp đồng"
+              value={form.contractType}
+              onChange={(v) => setForm({ ...form, contractType: v as ContractType })}
+              options={[
+                { value: "FullTime", label: "Toàn thời gian (tính theo ngày)" },
+                { value: "PartTime", label: "Bán thời gian (tính theo giờ)" },
+              ]}
+            />
           </div>
           <div className="grid gap-3 sm:grid-cols-2">
             <Field label="Vị trí" value={form.position} onChange={(e) => setForm({ ...form, position: e.target.value })} />

@@ -2,7 +2,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import type { Page } from "../../App"
 import { PageFrame } from "../../components/PageFrame"
-import { Banner, Button, Card, EmptyState, Field, QueryBoundary, StatusPill } from "../../components/ui"
+import { Banner, Button, Card, Checkbox, EmptyState, Field, QueryBoundary, StatusPill } from "../../components/ui"
 import { useAuth } from "../../context/AuthContext"
 import { useToast } from "../../context/ToastContext"
 import { brandApi, type BranchPickup, type PickupSettings } from "../../lib/api/brand"
@@ -54,7 +54,7 @@ function Editor({ data, branchId }: { data: BranchPickup; branchId: string }) {
       <div className="mb-5 flex items-center justify-between">
         <StatusPill tone={override ? "info" : "neutral"}>{override ? "Đang ghi đè cho chi nhánh" : "Đang kế thừa mặc định thương hiệu"}</StatusPill>
         <label className="flex cursor-pointer items-center gap-2 text-sm">
-          <input type="checkbox" className="h-4 w-4 accent-[var(--color-terracotta)]" checked={override} onChange={(e) => { setOverride(e.target.checked); setError(null) }} />
+          <Checkbox checked={override} onChange={(next) => { setOverride(next); setError(null) }} />
           Ghi đè cho chi nhánh này
         </label>
       </div>

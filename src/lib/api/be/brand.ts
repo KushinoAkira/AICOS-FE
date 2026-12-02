@@ -1,8 +1,10 @@
 import type {
-  BrandProfile, BrandSubscription, CancelPolicy, LoyaltySettings, MerchantSettings, OptionChoice, PayRules,
-  PickupSettings, Product, ProductInput, Topping, Voucher, VoucherInput,
+  BrandProfile, BrandSubscription, CancelPolicy, CatalogTopping, CatalogToppingInput, LoyaltySettings,
+  MenuCategory, MenuCategoryInput, MerchantSettings, OptionChoice, PayRules, PickupSettings, Product,
+  ProductBranchSetting, ProductInput, Topping, Voucher, VoucherInput,
 } from "../brand"
-import { http } from "../http"
+import { ApiError, http } from "../http"
+import { toppingKey, toppingLibrary } from "../../toppingCatalog"
 import { indexOptions } from "./optionIndex"
 import { bool, itemsOf, num, rec, recs, str, unsupported, type Raw } from "./util"
 
@@ -15,8 +17,11 @@ function groupOf(p: Raw, kind: string): Raw[] {
   return recs(p.optionGroups).filter((g) => str(g.kind).toLowerCase() === kind.toLowerCase()).flatMap((g) => recs(g.options))
 }
 
-export function toProduct(p: Raw, categories: Map<string, string>): Product {
+export function toProduct(p: Raw, categories: Map<string, string>, publishedBranchIds: string[] = [], branchPrices: Record<string, number> = {}): Product {
   const choice = (o: Raw): OptionChoice => ({ id: str(o.id) || str(o.name), label: str(o.name), priceDelta: num(o.priceDelta) })
+  const prices = Object.keys(branchPrices).length
+    ? branchPrices
+    : Object.fromEntries(recs(p.branchPrices).map((b) => [str(b.branchId), num(b.price)]))
   return {
     id: str(p.id),
     name: str(p.name),
@@ -25,14 +30,23 @@ export function toProduct(p: Raw, categories: Map<string, string>): Product {
     imageUrl: str(p.imageUrl) || undefined,
     basePrice: num(p.basePrice),
     branchId: str(p.branchId),
-    branchPrices: Object.fromEntries(recs(p.branchPrices).map((b) => [str(b.branchId), num(b.price)])),
+    branchPrices: prices,
+    publishedBranchIds,
     sizes: groupOf(p, OPTION_KINDS.size).map(choice),
     sugarLevels: groupOf(p, OPTION_KINDS.sugar).map((o) => str(o.name)),
     iceLevels: groupOf(p, OPTION_KINDS.ice).map((o) => str(o.name)),
     toppings: groupOf(p, OPTION_KINDS.topping).map((o): Topping => choice(o)),
-    published: bool(p.isActive, true),
+    published: bool(p.isActive, true) || publishedBranchIds.length > 0,
     dirty: false,
     soldOutAt: Array.isArray(p.soldOutBranchIds) ? p.soldOutBranchIds.map((b) => str(b)) : [],
+  }
+}
+
+function toBranchSetting(r: Raw): ProductBranchSetting {
+  return {
+    branchId: str(r.branchId),
+    isPublished: bool(r.isPublished),
+    priceOverride: r.priceOverride == null ? null : num(r.priceOverride),
   }
 }
 
@@ -43,8 +57,69 @@ function group(name: string, kind: string, selection: "Single" | "Multiple", req
 async function categoryId(name: string): Promise<string> {
   const list = recs(itemsOf(await http.get<Raw[]>("/menu/categories")))
   const found = list.find((c) => str(c.name).toLowerCase() === name.trim().toLowerCase())
-  if (found) return str(found.id)
-  return str(rec(await http.post<Raw>("/menu/categories", { name: name.trim(), sortOrder: list.length + 1 })).id)
+  if (!found) {
+    throw new ApiError(422, "Danh mục chưa có. Tạo danh mục trong mục Quản lý danh mục trước khi thêm món.", "category.missing")
+  }
+  return str(found.id)
+}
+
+function toCategory(c: Raw): MenuCategory {
+  return {
+    id: str(c.id),
+    name: str(c.name),
+    sortOrder: num(c.sortOrder),
+    status: str(c.status) === "Hidden" ? "Hidden" : "Active",
+    productCount: num(c.productCount),
+  }
+}
+
+/** Merge the local topping library with toppings already used on products. */
+async function listToppings(): Promise<CatalogTopping[]> {
+  const products = await listProducts()
+  const byKey = new Map<string, CatalogTopping>()
+  for (const p of products) {
+    for (const t of p.toppings) {
+      const key = toppingKey(t.label)
+      if (!key) continue
+      const cur = byKey.get(key)
+      if (cur) cur.productCount += 1
+      else byKey.set(key, { id: `name:${key}`, label: t.label.trim(), priceDelta: t.priceDelta, productCount: 1 })
+    }
+  }
+  for (const lib of toppingLibrary.list()) {
+    const key = toppingKey(lib.label)
+    const cur = byKey.get(key)
+    if (cur) {
+      cur.id = lib.id
+      cur.label = lib.label
+      cur.priceDelta = lib.priceDelta
+    } else {
+      byKey.set(key, { id: lib.id, label: lib.label, priceDelta: lib.priceDelta, productCount: 0 })
+    }
+  }
+  return [...byKey.values()].sort((a, b) => a.label.localeCompare(b.label, "vi"))
+}
+
+async function rewriteToppingOnProducts(fromLabel: string, next: CatalogToppingInput | null): Promise<number> {
+  const from = toppingKey(fromLabel)
+  const products = await listProducts()
+  let touched = 0
+  for (const p of products) {
+    const has = p.toppings.some((t) => toppingKey(t.label) === from)
+    if (!has) continue
+    const toppings = next
+      ? p.toppings.map((t) => (toppingKey(t.label) === from ? { ...t, label: next.label.trim(), priceDelta: next.priceDelta } : t))
+      : p.toppings.filter((t) => toppingKey(t.label) !== from)
+    const input: ProductInput = {
+      name: p.name, category: p.category, description: p.description, imageUrl: p.imageUrl,
+      basePrice: p.basePrice, branchIds: p.publishedBranchIds.length ? p.publishedBranchIds : [p.branchId].filter(Boolean),
+      branchPrices: p.branchPrices, sizes: p.sizes,
+      sugarLevels: p.sugarLevels, iceLevels: p.iceLevels, toppings,
+    }
+    await beMenuApi.saveProduct(p.id, input)
+    touched += 1
+  }
+  return touched
 }
 
 /** Every product of the brand. The API serves at most 100 per page, so a long menu takes several calls. */
@@ -58,11 +133,24 @@ async function allProducts(): Promise<Raw[]> {
   }
 }
 
+async function listProductBranches(productId: string): Promise<ProductBranchSetting[]> {
+  return recs(itemsOf(await http.get<Raw[]>(`/menu/products/${productId}/branches`))).map(toBranchSetting)
+}
+
 async function listProducts(): Promise<Product[]> {
   const [products, cats] = await Promise.all([allProducts(), http.get<Raw[]>("/menu/categories")])
   products.forEach(indexOptions)   // the POS sends option ids from this list
   const names = new Map(recs(itemsOf(cats)).map((c) => [str(c.id), str(c.name)]))
-  return products.map((p) => toProduct(p, names))
+  // Branch publication is per product; load in parallel so the editor can pre-check the right shops.
+  const branchRows = await Promise.all(products.map(async (p) => {
+    try { return await listProductBranches(str(p.id)) } catch { return [] as ProductBranchSetting[] }
+  }))
+  return products.map((p, i) => {
+    const settings = branchRows[i] ?? []
+    const published = settings.filter((s) => s.isPublished)
+    const prices = Object.fromEntries(published.filter((s) => s.priceOverride != null).map((s) => [s.branchId, s.priceOverride!]))
+    return toProduct(p, names, published.map((s) => s.branchId), prices)
+  })
 }
 
 function productBody(catId: string, b: ProductInput) {
@@ -79,20 +167,35 @@ export const beMenuApi = {
   products: listProducts,
   removeProduct: (id: string) => http.delete<void>(`/menu/products/${id}`),
   async saveProduct(id: string | null, body: ProductInput): Promise<Product> {
+    if (!body.branchIds.length) {
+      throw new ApiError(422, "Chọn ít nhất một chi nhánh để bán món này.", "product.no_branch")
+    }
     const payload = productBody(await categoryId(body.category), body)
     const saved = rec(id ? await http.put<Raw>(`/menu/products/${id}`, payload) : await http.post<Raw>("/menu/products", payload))
     const productId = str(saved.id) || (id ?? "")
-    // A branch price lives on the branch publication, so what the branch sells stays as it is. A price left blank goes back to the base price.
-    const settings = recs(itemsOf(await http.get<Raw[]>(`/menu/products/${productId}/branches`)))
-    const changed = new Set([...Object.keys(body.branchPrices), ...settings.filter((s) => s.priceOverride != null).map((s) => str(s.branchId))])
-    await Promise.all([...changed].map((branchId) => {
-      const current = settings.find((s) => str(s.branchId) === branchId)
-      const price = body.branchPrices[branchId] ?? null
-      if (current && (current.priceOverride == null ? null : num(current.priceOverride)) === price) return null
-      return http.put<Raw>(`/menu/products/${productId}/branches/${branchId}`, { isPublished: current ? bool(current.isPublished) : false, priceOverride: price })
+    // Publish only the branches the brand admin ticked; unpublish the ones they cleared.
+    const settings = await listProductBranches(productId)
+    const wanted = new Set(body.branchIds)
+    const touched = new Set([...wanted, ...settings.map((s) => s.branchId)])
+    await Promise.all([...touched].map((branchId) => {
+      const publish = wanted.has(branchId)
+      const price = publish ? (body.branchPrices[branchId] ?? null) : null
+      const current = settings.find((s) => s.branchId === branchId)
+      if (current && current.isPublished === publish && (current.priceOverride ?? null) === price) return null
+      return http.put<Raw>(`/menu/products/${productId}/branches/${branchId}`, { isPublished: publish, priceOverride: price })
     }))
-    return { ...toProduct(saved, new Map([[str(saved.categoryId), body.category]])), id: productId, branchPrices: body.branchPrices }
+    // Keep chosen toppings in the shared library so the next product can pick them without retyping.
+    for (const t of body.toppings) {
+      if (!t.label.trim()) continue
+      const existing = toppingLibrary.findByLabel(t.label)
+      toppingLibrary.save({ id: existing?.id ?? crypto.randomUUID(), label: t.label.trim(), priceDelta: t.priceDelta })
+    }
+    return {
+      ...toProduct(saved, new Map([[str(saved.categoryId), body.category]]), body.branchIds, body.branchPrices),
+      id: productId,
+    }
   },
+  productBranches: listProductBranches,
   async publish(branchIds: string[]): Promise<{ published: number }> {
     const products = await listProducts()
     const res = rec(await http.post<Raw>("/menu/publications", { branchIds, productIds: products.map((p) => p.id), publish: true }))
@@ -102,6 +205,49 @@ export const beMenuApi = {
     await http.patch<Raw>(`/menu/branches/${branchId}/products/${productId}/availability`, { isAvailable: available })
     const found = (await listProducts()).find((p) => p.id === productId)
     return found ?? unsupported("đọc lại món sau khi đổi tình trạng")
+  },
+
+  categories: async (): Promise<MenuCategory[]> =>
+    recs(itemsOf(await http.get<Raw[]>("/menu/categories"))).map(toCategory).sort((a, b) => a.sortOrder - b.sortOrder || a.name.localeCompare(b.name, "vi")),
+  async saveCategory(id: string | null, body: MenuCategoryInput): Promise<MenuCategory> {
+    const payload = { name: body.name.trim(), sortOrder: body.sortOrder }
+    const raw = id ? await http.put<Raw>(`/menu/categories/${id}`, payload) : await http.post<Raw>("/menu/categories", payload)
+    return toCategory(rec(raw))
+  },
+  async setCategoryStatus(id: string, status: MenuCategory["status"]): Promise<MenuCategory> {
+    return toCategory(rec(await http.patch<Raw>(`/menu/categories/${id}/status`, { status })))
+  },
+  removeCategory: (id: string) => http.delete<void>(`/menu/categories/${id}`),
+
+  toppings: listToppings,
+  async saveTopping(id: string | null, body: CatalogToppingInput): Promise<CatalogTopping> {
+    const label = body.label.trim()
+    if (label.length < 2) throw new ApiError(422, "Tên topping cần ít nhất 2 ký tự.", "topping.name")
+    if (!(body.priceDelta >= 0)) throw new ApiError(422, "Giá topping không được âm.", "topping.price")
+    const all = await listToppings()
+    const dup = all.find((t) => toppingKey(t.label) === toppingKey(label) && t.id !== id)
+    if (dup) throw new ApiError(409, `Topping "${label}" đã có trong danh mục.`, "topping.duplicate")
+    const current = id ? all.find((t) => t.id === id) : null
+    const libId = current && !current.id.startsWith("name:") ? current.id : crypto.randomUUID()
+    if (current && toppingKey(current.label) !== toppingKey(label)) {
+      await rewriteToppingOnProducts(current.label, { label, priceDelta: body.priceDelta })
+    } else if (current && current.priceDelta !== body.priceDelta) {
+      await rewriteToppingOnProducts(current.label, { label, priceDelta: body.priceDelta })
+    }
+    toppingLibrary.save({ id: libId, label, priceDelta: body.priceDelta })
+    const next = (await listToppings()).find((t) => t.id === libId || toppingKey(t.label) === toppingKey(label))
+    return next ?? { id: libId, label, priceDelta: body.priceDelta, productCount: current?.productCount ?? 0 }
+  },
+  async removeTopping(id: string): Promise<void> {
+    const all = await listToppings()
+    const row = all.find((t) => t.id === id)
+    if (!row) return
+    if (row.productCount > 0) await rewriteToppingOnProducts(row.label, null)
+    toppingLibrary.remove(row.id.startsWith("name:") ? (toppingLibrary.findByLabel(row.label)?.id ?? row.id) : row.id)
+    if (row.id.startsWith("name:")) {
+      const lib = toppingLibrary.findByLabel(row.label)
+      if (lib) toppingLibrary.remove(lib.id)
+    }
   },
 }
 

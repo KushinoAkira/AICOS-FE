@@ -52,7 +52,7 @@ export interface BrandCard {
   branchCount: number
 }
 
-/** A shop owner registering a brand; a Super Admin approves it before the owner can sign in. */
+/** Legacy self-serve payload (API still exists). Public UI now uses contact/consult leads instead. */
 export interface RegisterBrandInput {
   brandName: string
   code: string
@@ -169,7 +169,7 @@ export interface PlatformAuditEntry {
 const BASE = "/platform"
 const PUB = "/public"
 
-/** Anonymous endpoints used by the landing page and the brand registration form (UC-05 self-service). */
+/** Anonymous endpoints used by the landing page and the brand consult lead form (UC-05). */
 export interface ContactInput {
   name: string
   email: string

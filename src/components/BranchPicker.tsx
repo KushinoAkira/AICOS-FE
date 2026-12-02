@@ -29,24 +29,60 @@ export function BranchPicker({
   }
 
   if (alwaysCards) {
+    const cols =
+      branches.length === 1
+        ? "grid-cols-1 max-w-md"
+        : branches.length === 2
+          ? "grid-cols-1 sm:grid-cols-2 max-w-3xl"
+          : "grid-cols-1 sm:grid-cols-2 lg:grid-cols-3"
     return (
       <fieldset className="mb-6">
-        <legend className="mb-1 text-sm font-medium text-text-primary">{label}</legend>
-        {hint && <p className="mb-2 text-xs text-text-secondary">{hint}</p>}
-        <div role="radiogroup" aria-label={label} className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+        <legend className="mb-1 font-serif text-lg text-text-primary">{label}</legend>
+        {hint && <p className="mb-3 text-sm text-text-secondary">{hint}</p>}
+        <div role="radiogroup" aria-label={label} className={`grid gap-3 ${cols}`}>
           {branches.map((b) => {
             const selected = b.id === value
             const open = isOpenAt(b, now)
             const hours = hoursLabel(b)
             return (
-              <button key={b.id} type="button" role="radio" aria-checked={selected} onClick={() => onChange(b.id)}
-                className={`rounded-[14px] border p-3 text-left transition-all ${selected ? "border-espresso bg-sand/60 ring-1 ring-espresso shadow-[0_8px_18px_-14px_rgb(111_78_55/0.7)]" : "border-border bg-surface hover:-translate-y-px hover:border-clay hover:shadow-[0_8px_18px_-14px_rgb(60_40_25/0.45)]"}`}>
-                <span className="flex items-center justify-between gap-2">
-                  <span className="font-medium text-text-primary">{b.name}</span>
-                  {open !== null && <span className={`shrink-0 text-xs ${open ? "text-state-success" : "text-text-secondary"}`}>{open ? "Đang mở" : "Đã đóng"}</span>}
+              <button
+                key={b.id}
+                type="button"
+                role="radio"
+                aria-checked={selected}
+                onClick={() => onChange(b.id)}
+                className={`relative rounded-[18px] border p-4 text-left transition-[border-color,box-shadow,background-color,transform] duration-200 motion-reduce:transform-none ${
+                  selected
+                    ? "border-ink bg-sand/70 shadow-[0_14px_28px_-18px_rgb(61_40_23/0.55)] ring-1 ring-ink/25"
+                    : "border-border bg-surface hover:-translate-y-px hover:border-clay/60 hover:shadow-[0_10px_22px_-16px_rgb(60_40_25/0.4)]"
+                }`}
+              >
+                <span className="flex items-start justify-between gap-3">
+                  <span className="min-w-0">
+                    <span className="block font-serif text-xl text-text-primary">{b.name}</span>
+                    {b.address && <span className="mt-1 block text-sm text-text-secondary">{b.address}</span>}
+                    {hours && <span className="mt-1 block text-xs text-text-secondary">Giờ mở cửa {hours}</span>}
+                  </span>
+                  {open !== null && (
+                    <span
+                      className={`shrink-0 rounded-full px-2.5 py-1 text-[11px] font-medium ${
+                        open ? "bg-state-success/15 text-state-success" : "bg-bg-warm text-text-secondary"
+                      }`}
+                    >
+                      {open ? "Đang mở" : "Đã đóng"}
+                    </span>
+                  )}
                 </span>
-                {b.address && <span className="mt-0.5 block text-xs text-text-secondary">{b.address}</span>}
-                {hours && <span className="mt-0.5 block text-xs text-text-secondary">Giờ mở cửa {hours}</span>}
+                {selected && (
+                  <span
+                    aria-hidden
+                    className="mt-3 inline-flex h-6 w-6 items-center justify-center rounded-full bg-ink text-on-dark"
+                  >
+                    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3">
+                      <path d="M5 12l5 5L19 7" strokeLinecap="round" strokeLinejoin="round" />
+                    </svg>
+                  </span>
+                )}
               </button>
             )
           })}
@@ -60,7 +96,7 @@ export function BranchPicker({
   const details = current ? [current.address, hours && `Giờ mở cửa ${hours}`].filter(Boolean).join(" · ") : ""
   return (
     <div className="mb-6 max-w-md">
-      <label htmlFor="branch-picker" className="mb-1 block text-sm font-medium text-text-primary">{label}</label>
+      <label htmlFor="branch-picker" className="mb-1.5 block text-sm font-medium text-text-primary">{label}</label>
       <select id="branch-picker" value={value} onChange={(e) => onChange(e.target.value)} className={selectClass}>
         {branches.map((b) => <option key={b.id} value={b.id}>{b.name}{isOpenAt(b, now) === false ? " (đã đóng cửa)" : ""}</option>)}
       </select>

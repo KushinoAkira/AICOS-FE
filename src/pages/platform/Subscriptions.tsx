@@ -1,7 +1,7 @@
 ﻿import { useState } from "react"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import type { Page } from "../../App"
-import { Banner, Button, ConfirmDialog, DataTable, Field, Modal, QueryBoundary, StatusPill, type Column, type Tone } from "../../components/ui"
+import { Banner, Button, ConfirmDialog, DataTable, Field, Modal, QueryBoundary, Select, StatusPill, selectClass, type Column, type Tone } from "../../components/ui"
 import { useToast } from "../../context/ToastContext"
 import { formatDate } from "../../lib/format"
 import { platformApi, type Subscription, type SubscriptionStatus } from "../../lib/api/platform"
@@ -46,7 +46,7 @@ export default function PlatformSubscriptions({ navigate }: { navigate: (p: Page
     {
       key: "plan", header: "Gói",
       render: (s) => (
-        <select aria-label={`Gói của ${s.tenantName}`} value={s.planId} disabled={s.status === "Suspended"} onChange={(e) => change.mutate({ id: s.id, planId: e.target.value })} className="rounded-[8px] border border-border bg-surface px-2 py-1.5 text-sm">
+        <select aria-label={`Gói của ${s.tenantName}`} value={s.planId} disabled={s.status === "Suspended"} onChange={(e) => change.mutate({ id: s.id, planId: e.target.value })} className={`${selectClass} !min-h-9 !w-auto !rounded-[8px] !px-2 !py-1.5`}>
           {(plans.data ?? []).map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
         </select>
       ),
@@ -65,13 +65,16 @@ export default function PlatformSubscriptions({ navigate }: { navigate: (p: Page
         <div className="space-y-4">
           {error && <Banner>{error}</Banner>}
           <Field label="Số tiền (₫)" inputMode="numeric" value={amount} onChange={(e) => setAmount(e.target.value.replace(/\D/g, ""))} />
-          <div>
-            <label htmlFor="sub-method" className="mb-1.5 block text-sm font-medium text-text-primary">Hình thức</label>
-            <select id="sub-method" value={method} onChange={(e) => setMethod(e.target.value)} className="w-full rounded-[10px] border border-border bg-surface px-3 py-2.5 text-sm">
-              <option value="BankTransfer">Chuyển khoản</option>
-              <option value="Cash">Tiền mặt</option>
-            </select>
-          </div>
+          <Select
+            id="sub-method"
+            label="Hình thức"
+            value={method}
+            onChange={setMethod}
+            options={[
+              { value: "BankTransfer", label: "Chuyển khoản" },
+              { value: "Cash", label: "Tiền mặt" },
+            ]}
+          />
           <Field label="Mã tham chiếu" hint={paying?.tenantStatus === "AwaitingPayment" ? "Kiểm tra tiền đã về rồi mới lưu: thương hiệu được mở ngay khi gói được thanh toán đủ." : "Không bắt buộc."} value={reference} onChange={(e) => setReference(e.target.value)} />
         </div>
       </Modal>

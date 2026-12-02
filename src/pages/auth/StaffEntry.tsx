@@ -1,4 +1,4 @@
-import { useState } from "react"
+import { useEffect, useState } from "react"
 import type { Page } from "../../router/pages"
 import { AuthShell } from "../../components/AuthShell"
 import { Banner, Button, Field } from "../../components/ui"
@@ -6,8 +6,10 @@ import { env } from "../../config/env"
 import { homePageOf, useAuth } from "../../context/AuthContext"
 import { useCountdown, mmss } from "../../hooks/useCountdown"
 import { ApiError } from "../../lib/api/http"
+import { authApi, type MyBranchDto } from "../../lib/api/identity"
 import { tokenStore } from "../../lib/api/tokenStore"
 import { clearActiveBranchId, setActiveBranchId } from "../../lib/branch"
+import { setBranchSelectionPending, isBranchSelectionPending } from "../../lib/branchSelection"
 import { setActiveBrandSlug } from "../../lib/brand"
 import { normalizeRole } from "../../router/roles"
 import { protectOrphans } from "../../lib/typography"
@@ -49,12 +51,18 @@ function classify(err: unknown): Failure {
   return { kind: "unknown", message: err.message }
 }
 
+/** "06:00:00" → "06:00" */
+const hhmm = (t: string | null) => (t ? t.slice(0, 5) : null)
+/** "2026-12-02" → "02/12" */
+const ddmm = (d: string | null) => (d ? d.slice(8, 10) + "/" + d.slice(5, 7) : null)
+
 /**
- * Staff portal: email/password only.
- * Tenant, branch and role come from the account (JWT / session) — no brand picker.
+ * Staff portal: email/password, then the branch (sign-in step 2).
+ * The account gives the brand and the home branch; every other branch is offered only while the person
+ * is scheduled there (BR-05 / BR-12), so a sign-in cannot be pointed at a branch they do not work at.
  */
 export default function StaffEntry({ navigate }: Props) {
-  const { login, logout } = useAuth()
+  const { user, login, logout, applySession } = useAuth()
   const [email, setEmail] = useState("")
   const [password, setPassword] = useState("")
   const [submitting, setSubmitting] = useState(false)
@@ -62,13 +70,66 @@ export default function StaffEntry({ navigate }: Props) {
   const lockSeconds = useCountdown(failure?.kind === "locked" ? failure.seconds : 0)
   const locked = failure?.kind === "locked" && lockSeconds > 0
 
+  // Step 2: the branches of this account, and the one that was picked.
+  const [branches, setBranches] = useState<MyBranchDto[] | null>(null)
+  const [picked, setPicked] = useState<string | null>(null)
+  const [branchError, setBranchError] = useState<string | null>(null)
+
+  // After a refresh the step-2 screen is gone but the sign-in is still open — bring it back.
+  useEffect(() => {
+    if (branches || !user || !isBranchSelectionPending()) return
+    let cancelled = false
+    void authApi
+      .myBranches()
+      .then((list) => {
+        if (cancelled) return
+        if (list.length > 1) {
+          setBranches(list)
+          setPicked(list.find((b) => b.isHomeBranch)?.id ?? list[0].id)
+        } else {
+          setBranchSelectionPending(false)
+        }
+      })
+      .catch(() => setBranchSelectionPending(false))
+    return () => {
+      cancelled = true
+    }
+  }, [branches, user])
+
+  /** Leaves the sign-in and enters the app at the chosen branch. */
+  async function enter(branchId: string) {
+    setSubmitting(true)
+    setBranchError(null)
+    try {
+      const session = await authApi.activateBranch(branchId)
+      setActiveBranchId(branchId)
+      applySession(session.user)
+      const slug = session.tenantSlug ?? session.activeBrandCode ?? null
+      if (!slug) {
+        await logout()
+        setBranchSelectionPending(false)
+        setFailure({ kind: "unknown", message: "Tài khoản không gắn thương hiệu. Liên hệ quản trị viên." })
+        setBranches(null)
+        return
+      }
+      setBranchSelectionPending(false)
+      navigate(homePageOf(session.user), { tenantSlug: slug })
+    } catch (err) {
+      setBranchError(err instanceof ApiError ? err.message : "Không chuyển được chi nhánh. Thử lại.")
+      setSubmitting(false)
+    }
+  }
+
   async function submit(loginName = email, pass = password) {
     setSubmitting(true)
     setFailure(null)
+    // The guard would send a signed-in staff member straight home, so the branch step is announced upfront.
+    setBranchSelectionPending(true)
     try {
       const user = await login(loginName, pass)
       if (normalizeRole(user) === "customer") {
         await logout()
+        setBranchSelectionPending(false)
         setFailure({
           kind: "unknown",
           message: "Tài khoản khách hàng vui lòng đăng nhập tại trang khách (/customer-login).",
@@ -77,6 +138,7 @@ export default function StaffEntry({ navigate }: Props) {
       }
       if (normalizeRole(user) === "superAdmin") {
         await logout()
+        setBranchSelectionPending(false)
         setFailure({ kind: "unknown", message: "Tài khoản quản trị nền tảng vui lòng dùng /admin/login." })
         return
       }
@@ -90,25 +152,134 @@ export default function StaffEntry({ navigate }: Props) {
       }
       setActiveBrandSlug(slug)
 
+      // Step 2: the branches the person may work at. The brand admin works chain-wide and skips the step.
       const role = normalizeRole(user)
-      if (user.branchId && (role === "branchManager" || role === "cashier" || role === "barista")) {
-        setActiveBranchId(user.branchId)
-      } else {
+      if (role === "brandAdmin") {
         clearActiveBranchId()
+        setBranchSelectionPending(false)
+        navigate(homePageOf(user), { tenantSlug: slug })
+        return
       }
-      navigate(homePageOf(user), { tenantSlug: slug })
+
+      const list = await authApi.myBranches()
+      if (!list.length) {
+        // No branch to work at: keep the branch of the account and enter.
+        if (user.branchId) setActiveBranchId(user.branchId)
+        else clearActiveBranchId()
+        setBranchSelectionPending(false)
+        navigate(homePageOf(user), { tenantSlug: slug })
+        return
+      }
+
+      if (list.length === 1) {
+        await enter(list[0].id)
+        return
+      }
+
+      setBranches(list)
+      setPicked(list.find((b) => b.isHomeBranch)?.id ?? list[0].id)
+      setSubmitting(false)
     } catch (err) {
       setFailure(classify(err))
-    } finally {
+      setBranchSelectionPending(false)
       setSubmitting(false)
     }
   }
 
+  // ------------------------------------------------------------------ step 2: the branch
+  if (branches) {
+    return (
+      <AuthShell
+        hero
+        title={protectOrphans("Chọn chi nhánh làm việc")}
+        subtitle={protectOrphans("Bạn chỉ thấy những chi nhánh mà bạn được phân ca. Đổi ca cần chọn lại chi nhánh ở thanh bên.")}
+      >
+        <div className="space-y-3">
+          {branchError && <Banner>{branchError}</Banner>}
+          {branches.map((b) => {
+            const active = b.id === picked
+            const when = [ddmm(b.nextWorkDate), hhmm(b.nextStartTime) && hhmm(b.nextEndTime) ? `${hhmm(b.nextStartTime)}-${hhmm(b.nextEndTime)}` : null]
+              .filter(Boolean)
+              .join(" ")
+            return (
+              <button
+                key={b.id}
+                type="button"
+                aria-pressed={active}
+                onClick={() => setPicked(b.id)}
+                className={`flex w-full items-start gap-3 rounded-[16px] border px-4 py-3 text-left transition-colors ${
+                  active ? "border-espresso/35 bg-sand" : "border-border bg-[#FFFCFA] hover:border-clay/45"
+                }`}
+              >
+                <span
+                  aria-hidden
+                  className={`mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full border ${
+                    active ? "border-espresso bg-espresso text-bg-base" : "border-border bg-white"
+                  }`}
+                >
+                  {active && (
+                    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round">
+                      <path d="M5 12l5 5L19 7" />
+                    </svg>
+                  )}
+                </span>
+                <span className="min-w-0 flex-1">
+                  <span className="flex flex-wrap items-center gap-2">
+                    <span className="text-sm font-semibold text-text-primary">{b.name}</span>
+                    {b.isHomeBranch && (
+                      <span className="rounded-full bg-espresso/10 px-2 py-0.5 text-[11px] font-medium text-espresso">
+                        Chi nhánh của bạn
+                      </span>
+                    )}
+                  </span>
+                  {b.address && <span className="mt-0.5 block truncate text-xs text-text-secondary">{b.address}</span>}
+                  {when && (
+                    <span className="mt-1 block text-xs text-text-secondary">
+                      {b.nextShiftName ? `${b.nextShiftName} · ` : ""}
+                      Ca tiếp theo {when}
+                    </span>
+                  )}
+                </span>
+              </button>
+            )
+          })}
+        </div>
+
+        <Button
+          type="button"
+          loading={submitting}
+          disabled={!picked}
+          className="mt-5 w-full"
+          onClick={() => picked && void enter(picked)}
+        >
+          Vào hệ thống
+        </Button>
+
+        <div className="mt-5 text-center text-sm text-text-secondary">
+          <button
+            type="button"
+            className="text-clay hover:underline"
+            onClick={() => {
+              setBranches(null)
+              setPicked(null)
+              setBranchError(null)
+              setBranchSelectionPending(false)
+              void logout()
+            }}
+          >
+            Đăng nhập tài khoản khác
+          </button>
+        </div>
+      </AuthShell>
+    )
+  }
+
+  // ------------------------------------------------------------------ step 1: the credentials
   return (
     <AuthShell
       hero
       title={protectOrphans("Đăng nhập nhân viên")}
-      subtitle={protectOrphans("Cổng nhân viên — thương hiệu và chi nhánh lấy từ tài khoản của bạn.")}
+      subtitle={protectOrphans("Cổng nhân viên — thương hiệu lấy từ tài khoản của bạn, chi nhánh bạn chọn sau khi đăng nhập.")}
     >
       <form
         onSubmit={(e) => {

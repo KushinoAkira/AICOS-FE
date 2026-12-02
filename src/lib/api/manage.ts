@@ -1,6 +1,16 @@
-import { http, downloadFile } from "./http"
+import { ApiError, http, downloadFile } from "./http"
 import type { RefundApprover } from "../refundDecision"
 import { itemsOf, type Raw } from "./be/util"
+
+/** Older workforce images omit period/manager payroll routes — treat missing lists as empty so the page still shows draft summary. */
+async function emptyIfMissing<T>(load: () => Promise<T[]>, fallback: T[] = []): Promise<T[]> {
+  try {
+    return await load()
+  } catch (e) {
+    if (e instanceof ApiError && e.status === 404) return fallback
+    throw e
+  }
+}
 
 /** Real backend, management side: reports, staff records, attendance, cash closing, payroll, tables, reconciliation, audit. */
 
@@ -141,7 +151,8 @@ export interface PayrollPeriod {
 export interface BankAccount { bankName: string | null; accountNumber: string | null; accountName: string | null }
 export const payrollPeriodApi = {
   /** Staff periods; `branchId` is only read for the brand admin. */
-  list: async (branchId?: string) => itemsOf(await http.get<PayrollPeriod[]>("/workforce/payroll/periods", { query: { branchId } })),
+  list: (branchId?: string) =>
+    emptyIfMissing(async () => itemsOf(await http.get<PayrollPeriod[]>("/workforce/payroll/periods", { query: { branchId } }))),
   get: (id: string) => http.get<PayrollPeriod>(`/workforce/payroll/periods/${id}`),
   finalize: (b: { from: string; to: string }) => http.post<PayrollPeriod>("/workforce/payroll/periods", b),
   recordPayout: (id: string, b: { employeeIds: string[]; method: PayoutMethod; reference: string | null }) => http.post<PayrollPeriod>(`/workforce/payroll/periods/${id}/payments`, b),
@@ -157,9 +168,9 @@ export interface ManagerSalary {
   bankName: string | null; bankAccountNumber: string | null; bankAccountName: string | null
 }
 export const managerPayrollApi = {
-  managers: async () => itemsOf(await http.get<ManagerSalary[]>("/workforce/payroll/managers")),
+  managers: () => emptyIfMissing(async () => itemsOf(await http.get<ManagerSalary[]>("/workforce/payroll/managers"))),
   setSalary: (userId: string, monthlySalary: number) => http.put<ManagerSalary>(`/workforce/payroll/managers/${userId}/salary`, { monthlySalary }),
-  periods: async () => itemsOf(await http.get<PayrollPeriod[]>("/workforce/payroll/manager-periods")),
+  periods: () => emptyIfMissing(async () => itemsOf(await http.get<PayrollPeriod[]>("/workforce/payroll/manager-periods"))),
   /** `month` is yyyy-MM; a bonus is positive, a deduction negative. */
   finalize: (b: { month: string; adjustments: { employeeId: string; amount: number }[] }) => http.post<PayrollPeriod>("/workforce/payroll/manager-periods", b),
 }
@@ -171,7 +182,7 @@ export interface Payslip {
   bankName: string | null; bankAccountHint: string | null; isPaid: boolean; paidAtUtc: string | null; payoutMethod: PayoutMethod | null; payoutReference: string | null
 }
 export const myPayApi = {
-  payslips: async () => itemsOf(await http.get<Payslip[]>("/workforce/payroll/payslips/mine")),
+  payslips: () => emptyIfMissing(async () => itemsOf(await http.get<Payslip[]>("/workforce/payroll/payslips/mine"))),
   async bankAccount(): Promise<BankAccount> {
     const me = await http.get<{ bankName?: string | null; bankAccountNumber?: string | null; bankAccountName?: string | null }>("/workforce/employees/me")
     return { bankName: me.bankName ?? null, accountNumber: me.bankAccountNumber ?? null, accountName: me.bankAccountName ?? null }

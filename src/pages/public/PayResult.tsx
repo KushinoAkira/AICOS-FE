@@ -39,6 +39,7 @@ function ordersPath(): string {
 
 /**
  * Where a gateway with its own payment page (payOS) sends the customer back.
+ * The query string is only a hint: a signed-in customer's payment is asked again from the server.
  * Cancel / fail: prefer the page they left (e.g. /caphenha/menu), not marketing home and not a fake /thanh-toan tenant.
  */
 export default function PayResult({ navigate }: { navigate: (p: Page) => void }) {

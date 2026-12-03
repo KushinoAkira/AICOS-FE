@@ -39,6 +39,9 @@ export interface BranchReport {
   from: string; to: string; branchId: string; branchName: string; totals: RevenueTotals
   paymentMethods: MethodRevenue[]; orderTypes: { orderType: string; orders: number }[]; hours: HourCount[]; peakHours: HourCount[]; days: DayRevenue[]
 }
+/** Payment method names from the report, as the shop reads them. */
+export const PAYMENT_METHOD_LABEL: Record<string, string> = { Cash: "Tiền mặt", Online: "Trực tuyến", Mock: "Mock", VietQR: "VietQR", Momo: "Momo", ZaloPay: "ZaloPay" }
+
 export const reportApi = {
   chain: (q: { from: string; to: string }) => http.get<ChainReport>("/reporting/chain", { query: q }),
   branch: (q: { from: string; to: string; branchId?: string }) => http.get<BranchReport>("/reporting/branch", { query: q }),

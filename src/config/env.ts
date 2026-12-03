@@ -17,6 +17,10 @@
         "")
       : "",
   demoAdminPassword: import.meta.env.DEV || import.meta.env.VITE_DEMO === "true" ? ((import.meta.env.VITE_DEMO_ADMIN_PASSWORD as string | undefined) ?? "") : "",
+  /** Mail domain of the demo staff accounts: caphenha.local for the CapheNha seed, demo.local for the restored demo dump. */
+  demoStaffDomain: ((import.meta.env.VITE_DEMO_STAFF_DOMAIN as string | undefined) ?? "").trim() || "caphenha.local",
+  /** Login of the demo customer account. */
+  demoCustomerLogin: ((import.meta.env.VITE_DEMO_CUSTOMER_LOGIN as string | undefined) ?? "").trim() || "khach@demo.local",
   /** Show the UC-xx tags on screens (traceability, never for end users). */
   showUcTags: import.meta.env.VITE_SHOW_UC_TAGS === "true",
   /** Timezone used to display times (branch timezone until the API provides one). */

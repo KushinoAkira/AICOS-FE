@@ -11,6 +11,7 @@ import { tokenStore } from "../../lib/api/tokenStore"
 import { clearActiveBranchId, setActiveBranchId } from "../../lib/branch"
 import { setBranchSelectionPending, isBranchSelectionPending } from "../../lib/branchSelection"
 import { setActiveBrandSlug } from "../../lib/brand"
+import { demoStaff } from "../../lib/demoAccounts"
 import { normalizeRole } from "../../router/roles"
 import { protectOrphans } from "../../lib/typography"
 
@@ -25,17 +26,8 @@ type Failure =
   | { kind: "disabled" }
   | { kind: "unknown"; message: string }
 
-/** CapheNha seed accounts — passwords from `.env.local` (`VITE_DEMO_PASSWORD`). */
-const DEMO_STAFF = () => {
-  const password = env.demoPassword
-  if (!password) return []
-  return [
-    { label: protectOrphans("Quản trị thương hiệu"), email: "owner@caphenha.local", password },
-    { label: protectOrphans("Quản lý chi nhánh"), email: "manager@caphenha.local", password },
-    { label: "Pha chế", email: "barista@caphenha.local", password },
-    { label: "Thu ngân", email: "cashier@caphenha.local", password },
-  ]
-}
+/** Seeded staff accounts — passwords from `.env.local` (`VITE_DEMO_PASSWORD`), domain from `VITE_DEMO_STAFF_DOMAIN`. */
+const DEMO_STAFF = () => demoStaff().map((a) => ({ label: protectOrphans(a.label), email: a.login, password: a.password }))
 
 function classify(err: unknown): Failure {
   if (!(err instanceof ApiError)) return { kind: "unknown", message: "Đã có lỗi xảy ra" }
@@ -49,6 +41,12 @@ function classify(err: unknown): Failure {
     return { kind: "unknown", message: "Quá nhiều lần đăng nhập. Đợi khoảng 1 phút rồi thử lại." }
   }
   return { kind: "unknown", message: err.message }
+}
+
+/** The password was right but the branch list could not be loaded: say so instead of a bare server message. */
+function branchStepFailure(err: unknown): Failure {
+  if (err instanceof ApiError && err.isNetwork) return { kind: "network" }
+  return { kind: "unknown", message: "Không tải được danh sách chi nhánh. Vui lòng thử lại hoặc liên hệ quản trị viên." }
 }
 
 /** "06:00:00" → "06:00" */
@@ -125,8 +123,11 @@ export default function StaffEntry({ navigate }: Props) {
     setFailure(null)
     // The guard would send a signed-in staff member straight home, so the branch step is announced upfront.
     setBranchSelectionPending(true)
+    // Credentials accepted but a later step failed: the half-made session must not let a reload skip the branch step.
+    let signedIn = false
     try {
       const user = await login(loginName, pass)
+      signedIn = true
       if (normalizeRole(user) === "customer") {
         await logout()
         setBranchSelectionPending(false)
@@ -180,7 +181,8 @@ export default function StaffEntry({ navigate }: Props) {
       setPicked(list.find((b) => b.isHomeBranch)?.id ?? list[0].id)
       setSubmitting(false)
     } catch (err) {
-      setFailure(classify(err))
+      if (signedIn) await logout().catch(() => undefined)
+      setFailure(signedIn ? branchStepFailure(err) : classify(err))
       setBranchSelectionPending(false)
       setSubmitting(false)
     }

@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { DigitalPayment } from "./DigitalPayment"
 import { Banner, Button, Modal } from "./ui"
 import { ordersApi, type DigitalCharge } from "../lib/api/orders"
+import { ApiError } from "../lib/api/http"
 import { formatVND } from "../lib/format"
 
 /**
@@ -26,6 +27,8 @@ export function GuestPay({ token, due, startOpen = false, bare = false, onClosed
   const refresh = () => void qc.invalidateQueries({ queryKey: ["guest", token] })
   const ask = useMutation({ mutationFn: (method: "Cash" | "Transfer") => ordersApi.requestBill(token, method), onSuccess: () => { setAskOpen(false); refresh() } })
   const start = useMutation({ mutationFn: (provider: string) => ordersApi.guestPayStart(token, provider), onSuccess: setCharges })
+  // With session billing on, a table pays one bill at the counter when it leaves; the order is already with the barista.
+  const paysAtCounter = start.error instanceof ApiError && start.error.code === "billing.session_required"
   const closePay = () => { setPayOpen(false); setCharges(null); start.reset(); refresh(); onClosed?.() }
 
   if (bare) return payModal()
@@ -71,7 +74,9 @@ export function GuestPay({ token, due, startOpen = false, bare = false, onClosed
         ) : (
           <>
             <p className="text-sm text-text-secondary">Số tiền <b className="text-text-primary">{formatVND(due)}</b>. Chọn cách thanh toán:</p>
-            {start.isError && <div className="mt-3"><Banner>{start.error.message}</Banner></div>}
+            {paysAtCounter
+              ? <div className="mt-3"><Banner tone="success">Món đã được gửi cho quầy pha chế. Bàn này thanh toán chung một lần khi ra về: bấm "Gọi nhân viên" hoặc ra quầy thu ngân để trả.</Banner></div>
+              : start.isError && <div className="mt-3"><Banner>{start.error.message}</Banner></div>}
             <div className="mt-4 space-y-2">
               {methods.data.map((m) => (
                 <Button key={m.code} variant="secondary" className="min-h-11 w-full" loading={start.isPending && start.variables === m.code} disabled={start.isPending} onClick={() => start.mutate(m.code)}>{m.name}</Button>

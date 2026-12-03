@@ -18,6 +18,8 @@ import type {
 import { bool, itemsOf, num, rec, recs, str, type Raw } from "./util"
 
 const idemKey = () => crypto.randomUUID().replace(/-/g, "").slice(0, 24)
+/** Same bill version and same request give the same key, so a retry after a lost response is recognised instead of collecting twice. */
+const billKey = (kind: string, fingerprint: string, detail: string | number) => `${kind}-${fingerprint.slice(0, 32)}-${detail}`
 
 function toSeating(sessionId: string, raw: Raw): SeatingLinkView {
   return {
@@ -296,7 +298,7 @@ export const beSessionOpsApi: SessionOpsApi = {
             fingerprint: b.fingerprint,
             amountTendered: b.received,
             confirmReceived: true,
-          }),
+          }, { headers: { "Idempotency-Key": billKey("cash", b.fingerprint, b.received) } }),
         )
         return fromPaymentsBill(raw)
       } catch (e) {
@@ -316,7 +318,7 @@ export const beSessionOpsApi: SessionOpsApi = {
             sessionId,
             fingerprint: b.fingerprint,
             providerCode: b.provider,
-          }),
+          }, { headers: { "Idempotency-Key": billKey("qr", b.fingerprint, b.provider) } }),
         )
         const payment = rec(raw.payment)
         if (str(payment.id)) {

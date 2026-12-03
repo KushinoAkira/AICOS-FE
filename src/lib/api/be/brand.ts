@@ -6,6 +6,7 @@ import type {
 import { ApiError, http } from "../http"
 import { toppingKey, toppingLibrary } from "../../toppingCatalog"
 import { indexOptions } from "./optionIndex"
+import { tokenStore } from "../tokenStore"
 import { bool, itemsOf, num, rec, recs, str, unsupported, type Raw } from "./util"
 
 /** Real backend (reference sections 1, 2, 4, 5, 6, 8). Fields the API does not have are noted in docs/be-integration-gaps.md. */
@@ -142,7 +143,10 @@ async function listProducts(): Promise<Product[]> {
   products.forEach(indexOptions)   // the POS sends option ids from this list
   const names = new Map(recs(itemsOf(cats)).map((c) => [str(c.id), str(c.name)]))
   // Branch publication is per product; load in parallel so the editor can pre-check the right shops.
-  const branchRows = await Promise.all(products.map(async (p) => {
+  // Only management may read it: the counter screens (POS, kiosk) use the same list and must not fire one forbidden call per product.
+  const role = tokenStore.get()?.user.role
+  const counterStaff = role === "Cashier" || role === "Barista"
+  const branchRows = counterStaff ? [] : await Promise.all(products.map(async (p) => {
     try { return await listProductBranches(str(p.id)) } catch { return [] as ProductBranchSetting[] }
   }))
   return products.map((p, i) => {

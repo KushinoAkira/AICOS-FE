@@ -121,7 +121,6 @@ const navMap: Record<StaffRole, NavGroup[]> = {
       item("branch-attendance", "Chấm công", "calendar"),
       item("manager-payroll", "Bảng lương", "cash"),
       item("branch-cash-closings", "Chốt két", "cash"),
-      item("my-payslips", "Phiếu lương của tôi", "list"),
     ] },
     { label: "Theo dõi", items: [
       item("manager-reports", "Báo cáo", "chart"),

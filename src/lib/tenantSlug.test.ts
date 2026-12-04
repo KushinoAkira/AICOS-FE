@@ -1,5 +1,17 @@
 import { describe, expect, it } from "vitest"
+import { PAGE_PATHS } from "../router/pages"
 import { RESERVED_SLUGS, normalizeTenantSlug, tenantSlugFromPathname, validateTenantSlug } from "./tenantSlug"
+
+describe("reserved slugs", () => {
+  it("cover the first segment of every static route, so a page is never read as a shop", () => {
+    const firsts = Object.values(PAGE_PATHS)
+      .map((p) => p.split("/").filter(Boolean)[0])
+      .filter((s): s is string => !!s && !s.startsWith(":"))
+    for (const s of new Set(firsts)) expect(normalizeTenantSlug(s), s).toBeNull()
+    expect(tenantSlugFromPathname("/staff/notifications")).toBeNull()
+    expect(tenantSlugFromPathname("/brands")).toBeNull()
+  })
+})
 
 describe("validateTenantSlug", () => {
   it("accepts valid slugs", () => {

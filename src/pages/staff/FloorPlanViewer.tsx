@@ -11,6 +11,7 @@ import { useActiveBranch } from "../../hooks/useActiveBranch"
 import { useFloorRealtime } from "../../hooks/useFloorRealtime"
 import { floorsApi, type FloorDto } from "../../lib/api/floors"
 import { ordersApi, type TableRow } from "../../lib/api/orders"
+import { collectBlockedReason } from "../../lib/api/sessionOps"
 import { formatVND } from "../../lib/format"
 import { liveStatusLabel, liveStatusOf } from "../../lib/floorPlan/liveStatus"
 
@@ -274,8 +275,8 @@ export default function FloorPlanViewer({ navigate }: { navigate: (p: Page) => v
               ) : (
                 <Button
                   loading={pay.isPending}
-                  disabled={Number(received) < billOf(current)}
-                  disabledReason="Số tiền nhận chưa đủ"
+                  disabled={Number(received) < billOf(current) || !!collectBlockedReason(current.orders)}
+                  disabledReason={collectBlockedReason(current.orders) ? "Còn món chưa mang ra bàn" : "Số tiền nhận chưa đủ"}
                   onClick={() => pay.mutate(current)}
                 >
                   Xác nhận đã nhận tiền
@@ -288,6 +289,7 @@ export default function FloorPlanViewer({ navigate }: { navigate: (p: Page) => v
         {current && (
           <div className="space-y-4">
             {error && <Banner>{error}</Banner>}
+            {!isSettled(current) && collectBlockedReason(current.orders) && <Banner tone="warn">{collectBlockedReason(current.orders)}</Banner>}
             <ul className="divide-y divide-border text-sm">
               {current.orders.map((o) => (
                 <li key={o.id} className="py-2">

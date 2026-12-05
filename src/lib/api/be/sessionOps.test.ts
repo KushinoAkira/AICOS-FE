@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest"
 import { ApiError, http } from "../http"
 import type { TableRow } from "../orders"
 import { beSessionOpsApi } from "./sessionOps"
+import { collectBlockedReason } from "../sessionOps"
 
 const table = {
   code: "A01",
@@ -33,5 +34,18 @@ describe("table bill with an order placed outside a QR session", () => {
     vi.spyOn(http, "get").mockRejectedValue(new ApiError(409, "Bill is paid or requires reconciliation.", "billing.not_collectible"))
 
     await expect(beSessionOpsApi.bill("s1", table)).rejects.toThrow("Bill is paid")
+  })
+})
+
+describe("a table pays once its drinks are on the table", () => {
+  const o = (code: string, status: string, deliveredAtUtc?: string, paymentStatus = "Unpaid") => ({ code, status, deliveredAtUtc, paymentStatus }) as never
+
+  it("holds the bill while an order is still being made or waiting to be brought out", () => {
+    expect(collectBlockedReason([o("ORD-1", "Ready", "2026-12-05T10:00:00Z"), o("ORD-2", "Ready")])).toContain("ORD-2")
+    expect(collectBlockedReason([o("ORD-3", "Preparing")])).toContain("chưa mang ra bàn")
+  })
+
+  it("lets the cashier collect once everything was brought out", () => {
+    expect(collectBlockedReason([o("ORD-1", "Ready", "2026-12-05T10:00:00Z"), o("ORD-2", "Served"), o("ORD-3", "Cancelled")])).toBeNull()
   })
 })

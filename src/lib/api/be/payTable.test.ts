@@ -2,6 +2,8 @@ import { afterEach, describe, expect, it, vi } from "vitest"
 import { http } from "../http"
 import { beOrdersApi } from "./orders"
 
+vi.mock("../../branch", async (original) => ({ ...(await original<typeof import("../../branch")>()), getActiveBranchId: () => "branch-1" }))
+
 const order = (id: string, total: number, tableSessionId: string | null) => ({
   id, orderCode: `ORD-${id}`, type: "DineIn", status: "Ready", paymentStatus: "Unpaid", tableNumber: "A01", finalAmount: total, items: [], tableSessionId,
 })
@@ -23,5 +25,18 @@ describe("collecting a table in cash", () => {
     expect(post.mock.calls.map((c) => c[0])).toEqual(["/payments/transactions/cash", "/payments/bills/bill1/payments/cash"])
     expect(post.mock.calls[0][1]).toMatchObject({ orderId: "counter", amount: 100_000, amountTendered: 100_000 })
     expect(post.mock.calls[1][1]).toMatchObject({ sessionId: "s1", amountTendered: 50_000 })
+  })
+})
+
+describe("a dine-in order rung up at the counter", () => {
+  afterEach(() => vi.restoreAllMocks())
+
+  it("tells the server which table it is, so the order joins or opens the table session", async () => {
+    vi.spyOn(http, "get").mockResolvedValue([{ id: "area", name: "Tầng 1", tables: [{ id: "t-b00", tableCode: "B00", qrToken: "qr-b00" }] }] as never)
+    const post = vi.spyOn(http, "post").mockResolvedValue({ id: "o1", orderCode: "ORD-1", type: "DineIn", tableNumber: "B00", items: [] } as never)
+
+    await beOrdersApi.place("B00", [{ productId: "p1", qty: 1, note: "", size: "", sugar: "", ice: "", unitPrice: 32_000, name: "Bạc xỉu" }] as never)
+
+    expect(post.mock.calls[0][1]).toMatchObject({ type: "DineIn", tableNumber: "B00", tableId: "t-b00", tableQrToken: "qr-b00" })
   })
 })

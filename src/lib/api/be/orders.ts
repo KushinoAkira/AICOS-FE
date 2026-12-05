@@ -167,7 +167,11 @@ export const beOrdersApi = {
     return detail(id)
   },
   async place(tableId: string, lines: LineInput[], promotionCode?: string): Promise<Order> {
-    return toOrder(rec(await http.post<Raw>("/orders", orderBody("DineIn", tableId, lines, promotionCode))))
+    // A dine-in round belongs to the table's session: the server opens the session or joins the open one, and only does so
+    // when it is told which table it is (its id and its QR reference), not just the printed code.
+    const table = (await floorTables()).find(({ t }) => str(t.tableCode) === tableId)?.t
+    const verified = table && str(table.id) && str(table.qrToken) ? { tableId: str(table.id), tableQrToken: str(table.qrToken) } : {}
+    return toOrder(rec(await http.post<Raw>("/orders", { ...orderBody("DineIn", tableId, lines, promotionCode), ...verified })))
   },
   async completeTable(tableId: string): Promise<{ completed: number }> {
     const ready = (await listOrders({ paymentStatus: "Paid" })).filter((o) => o.tableCode === tableId && o.status === "Ready")

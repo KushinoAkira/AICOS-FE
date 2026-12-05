@@ -1,8 +1,9 @@
 ﻿import { env } from "../../../config/env"
+import { rulesAnalyzeFeedback } from "../../feedbackRules"
+import { currentBrandSlug } from "../../brand"
+import type { AiReply, AiSuggestion } from "../engage"
 import { ApiError } from "../http"
 import { tokenStore } from "../tokenStore"
-import type { AiReply, AiSuggestion } from "../engage"
-import { currentBrandSlug } from "../../brand"
 
 export interface AiRecommendation extends AiSuggestion { score?: number }
 export interface FeedbackAnalysis {
@@ -92,5 +93,13 @@ export const beAiService = {
     post<AiReply>("/chat", { message, history: ctx.history ?? [], ...scope(ctx) }),
   recommend: async (history: string[], k = 5, ctx: AiContext = {}) =>
     (await post<{ items: AiRecommendation[] }>("/recommendations", { history, k: ctx.k ?? k, ...scope(ctx) })).items,
-  analyzeFeedback: (texts: string[]) => post<FeedbackAnalysis>("/feedback/analyze", { texts }),
+  analyzeFeedback: async (texts: string[]): Promise<FeedbackAnalysis> => {
+    try {
+      const remote = await post<FeedbackAnalysis>("/feedback/analyze", { texts })
+      if (remote.available && remote.items?.length) return remote
+    } catch {
+      // Railway often ships ai-models without PhoBERT ONNX → available=false / 503.
+    }
+    return rulesAnalyzeFeedback(texts)
+  },
 }

@@ -126,7 +126,7 @@ const mockKiosk: Order[] = []
 
 const mockOrdersApi = {
   tables: () => http.get<TableRow[]>(`${B}/tables`),
-  addTable: (b: { code: string; seats: number; floor: number }) => http.post<TableRow>(`${B}/tables`, b),
+  addTable: (b: { code: string; seats: number; floor: number; areaId?: string }) => http.post<TableRow>(`${B}/tables`, b),
   orders: () => http.get<Order[]>(`${B}/orders`),
   ordersBetween: (_from: string, _to: string) => http.get<Order[]>(`${B}/orders`),
   ordersInRange: (_from: string, _to: string) => http.get<Order[]>(`${B}/orders`),

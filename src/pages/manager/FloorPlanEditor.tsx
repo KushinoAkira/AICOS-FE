@@ -273,8 +273,12 @@ export default function FloorPlanEditor({ navigate }: { navigate: (p: Page) => v
     },
     onSuccess: (row) => {
       setWarnings(row.warnings ?? [])
-      showToast("Đã công bố sơ đồ", "success")
+      showToast("Đã công bố sơ đồ — bàn và mã QR đã có ở trang Bàn & QR.", "success")
+      // The same tables and floors are read by Bàn & QR, the cashier and the guest map: refresh them all.
       void qc.invalidateQueries({ queryKey: ["floor-layout", activeFloor?.id] })
+      void qc.invalidateQueries({ queryKey: ["floor-tables"] })
+      void qc.invalidateQueries({ queryKey: ["tables", branchId] })
+      void qc.invalidateQueries({ queryKey: ["table-areas", branchId] })
     },
     onError: (err: unknown) => {
       setServerErrors(err instanceof ApiError ? err.message : "Công bố thất bại")

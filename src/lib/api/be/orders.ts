@@ -115,14 +115,20 @@ export const beOrdersApi = {
       }
     })
   },
-  async addTable(b: { code: string; seats: number; floor: number }): Promise<TableRow> {
-    const first = (await floorTables())[0]
-    const areas = recs(itemsOf(await http.get<Raw[]>("/tables/areas")))
-    const areaId = first?.areaId || str(areas[0]?.id)
-    if (!areaId) return unsupported("thêm bàn: chưa có khu vực nào (tạo khu vực trước)")
-    const branchId = first?.branchId ?? tokenStore.get()?.user.branchId ?? ""
-    const t = rec(await http.post<Raw>("/tables/dining-tables", { branchId, areaId, tableCode: b.code, capacity: b.seats, positionX: 0, positionY: 0 }))
-    return { id: str(t.tableCode) || b.code, code: b.code, seats: b.seats, branchId, floor: b.floor || 1, qrToken: str(t.qrToken), billRequested: false, orders: [] }
+  /** Adds a table to the floor (area) the manager picked; with no area given, to the first floor of the branch. */
+  async addTable(b: { code: string; seats: number; floor: number; areaId?: string }): Promise<TableRow> {
+    const branchId = tokenStore.get()?.user.branchId ?? getActiveBranchId() ?? ""
+    const areas = recs(itemsOf(await http.get<Raw[]>("/tables/areas", { query: branchId ? { branchId } : undefined })))
+    const area = areas.find((a) => str(a.id) === b.areaId) ?? areas[0]
+    if (!area) return unsupported("chưa có tầng nào — tạo tầng trong Sơ đồ tầng trước")
+    // The new table goes below what is already on that floor of the plan, so it never sits on top of another table.
+    const onFloor = (await floorTables()).filter((x) => x.areaId === str(area.id)).map((x) => x.t)
+    const ys = onFloor.map((t) => (typeof t.positionY === "number" ? t.positionY : 0))
+    const cells = onFloor.length > 0 && onFloor.every((t) => num(t.positionX) < 40 && num(t.positionY) < 40)
+    const positionY = onFloor.length === 0 ? 0 : Math.max(...ys) + (cells ? 1 : 40)
+    const t = rec(await http.post<Raw>("/tables/dining-tables", { branchId, areaId: str(area.id), tableCode: b.code, capacity: b.seats, positionX: 0, positionY }))
+    const code = str(t.tableCode) || b.code
+    return { id: code, code, seats: b.seats, branchId, floor: b.floor || 1, areaId: str(area.id), floorId: str(area.id), areaName: str(area.name), qrToken: str(t.qrToken), billRequested: false, orders: [] }
   },
   orders: () => listOrders(),
   ordersBetween: (from: string, to: string) => listOrders({ from, to, includePaid: "true", limit: 200 }),

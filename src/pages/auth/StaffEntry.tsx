@@ -11,7 +11,6 @@ import { tokenStore } from "../../lib/api/tokenStore"
 import { clearActiveBranchId, setActiveBranchId } from "../../lib/branch"
 import { setBranchSelectionPending, isBranchSelectionPending } from "../../lib/branchSelection"
 import { setActiveBrandSlug } from "../../lib/brand"
-import { demoStaff } from "../../lib/demoAccounts"
 import { normalizeRole } from "../../router/roles"
 import { protectOrphans } from "../../lib/typography"
 
@@ -26,8 +25,23 @@ type Failure =
   | { kind: "disabled" }
   | { kind: "unknown"; message: string }
 
-/** Seeded staff accounts — passwords from `.env.local` (`VITE_DEMO_PASSWORD`), domain from `VITE_DEMO_STAFF_DOMAIN`. */
-const DEMO_STAFF = () => demoStaff().map((a) => ({ label: protectOrphans(a.label), email: a.login, password: a.password }))
+/** CapheNha seed accounts — passwords from `.env.local` (`VITE_DEMO_PASSWORD`). */
+const DEMO_STAFF = () => {
+  const password = env.demoPassword
+  if (!password) return []
+  return [
+    { label: protectOrphans("Quản trị thương hiệu"), email: "owner@caphenha.local", password },
+    { label: protectOrphans("Quản lý Quận 1"), email: "manager@caphenha.local", password },
+    { label: protectOrphans("Pha chế Quận 1"), email: "barista@caphenha.local", password },
+    { label: protectOrphans("Thu ngân Quận 1"), email: "cashier@caphenha.local", password },
+    { label: protectOrphans("Quản lý Thủ Đức"), email: "manager.td@caphenha.local", password },
+    { label: protectOrphans("Pha chế Thủ Đức"), email: "barista.td@caphenha.local", password },
+    { label: protectOrphans("Thu ngân Thủ Đức"), email: "cashier.td@caphenha.local", password },
+    { label: protectOrphans("Quản lý Quận 3"), email: "manager.q3@caphenha.local", password },
+    { label: protectOrphans("Pha chế Quận 3"), email: "barista.q3@caphenha.local", password },
+    { label: protectOrphans("Thu ngân Quận 3"), email: "cashier.q3@caphenha.local", password },
+  ]
+}
 
 function classify(err: unknown): Failure {
   if (!(err instanceof ApiError)) return { kind: "unknown", message: "Đã có lỗi xảy ra" }

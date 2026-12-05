@@ -81,6 +81,43 @@ export const workShiftApi = {
   remove: (id: string) => http.delete<void>(`/workforce/work-shifts/${id}`),
 }
 
+export type StaffSupportStatus = "Open" | "Filled" | "Cancelled"
+export type StaffSupportAssignmentStatus = "Assigned" | "Withdrawn"
+export interface StaffSupportAssignment {
+  id: string
+  offeringBranchId: string
+  offeringBranchName: string
+  employeeId: string
+  employeeName: string
+  role: string
+  shiftAssignmentId: string | null
+  status: StaffSupportAssignmentStatus
+}
+/** A peak-time ask from one branch. Other branches send their own staff; the shift is worked at the branch that asked. */
+export interface StaffSupportRequest {
+  id: string
+  branchId: string
+  branchName: string
+  workDate: string
+  startTime: string
+  endTime: string
+  shiftName: string
+  workShiftId: string
+  headcount: number
+  filledCount: number
+  reason: string
+  status: StaffSupportStatus
+  createdAtUtc: string
+  assignments: StaffSupportAssignment[]
+}
+export const staffSupportApi = {
+  list: () => http.get<StaffSupportRequest[]>("/workforce/staff-support-requests"),
+  create: (b: { workShiftId: string; workDate: string; headcount: number; reason: string }) => http.post<StaffSupportRequest>("/workforce/staff-support-requests", b),
+  assign: (id: string, employeeId: string) => http.post<StaffSupportRequest>(`/workforce/staff-support-requests/${id}/assign`, { employeeId }),
+  withdraw: (id: string, assignmentId: string) => http.post<StaffSupportRequest>(`/workforce/staff-support-requests/${id}/assignments/${assignmentId}/withdraw`, {}),
+  cancel: (id: string) => http.post<StaffSupportRequest>(`/workforce/staff-support-requests/${id}/cancel`, {}),
+}
+
 export const attendanceApi = {
   report: (q: { from: string; to: string; employeeId?: string; reviewStatus?: string }) => http.get<{ from: string; to: string; rows: AttendanceRow[]; summary: AttendanceSummary[] }>("/workforce/attendance/report", { query: q }),
   approve: (id: string, note?: string) => http.post<Raw>(`/workforce/attendance/${id}/approve`, { note: note ?? null }),

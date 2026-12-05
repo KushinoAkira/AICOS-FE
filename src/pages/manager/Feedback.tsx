@@ -1,4 +1,4 @@
-import { useState } from "react"
+import { useMemo, useState } from "react"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { PageFrame } from "../../components/PageFrame"
 import { StaffPanel } from "../../components/staff/StaffChrome"
@@ -6,9 +6,16 @@ import { Button, EmptyState, KpiCard, QueryBoundary, StatusPill, chipClass, type
 import type { Page } from "../../router/pages"
 import { useAuth } from "../../context/AuthContext"
 import { useToast } from "../../context/ToastContext"
-import { feedbackApi, type Feedback } from "../../lib/api/engage"
+import { aiModelsApi, feedbackApi, type Feedback } from "../../lib/api/engage"
 import { branchesApi } from "../../lib/api/identity"
 import { publicApi } from "../../lib/api/platform"
+import {
+  commentsForAnalyze,
+  sentimentLabel,
+  sentimentTone,
+  summarizeFeedbackAnalysis,
+  type FeedbackInsightSummary,
+} from "../../lib/feedbackInsights"
 import { formatDateTime } from "../../lib/format"
 import { orderTitle, shortOrderCode } from "../../lib/orderLabel"
 
@@ -34,7 +41,85 @@ function StarRow({ value, size = "text-base" }: { value: number; size?: string }
   )
 }
 
-/** Branch manager (and brand admin): customer ratings classified by stars, named by their drinks, with a reply for the customer (UC-37). */
+function AiInsightPanel({
+  summary,
+  loading,
+  error,
+  onRetry,
+}: {
+  summary: FeedbackInsightSummary | null
+  loading: boolean
+  error: string | null
+  onRetry: () => void
+}) {
+  return (
+    <StaffPanel
+      title="Báo cáo AI cho quản lý"
+      hint="AI đọc góp ý chữ (cảm xúc + chủ đề: đồ uống, phục vụ, giá, không gian, tốc độ), rồi tổng hợp việc cần cải thiện cho quản lý chi nhánh và chủ quán."
+    >
+      {loading ? (
+        <p className="text-sm text-text-secondary">Đang đọc và tổng hợp góp ý chữ…</p>
+      ) : error ? (
+        <div className="space-y-3">
+          <p className="text-sm text-state-danger">{error}</p>
+          <Button variant="secondary" className="px-3 py-1.5 text-xs" onClick={onRetry}>
+            Thử lại
+          </Button>
+        </div>
+      ) : !summary ? (
+        <p className="text-sm text-text-secondary">Chưa có dữ liệu phân tích.</p>
+      ) : (
+        <div className="space-y-4">
+          <p className="text-sm leading-relaxed text-text-primary">{summary.headline}</p>
+          {summary.available && (
+            <div className="grid gap-3 sm:grid-cols-3">
+              <KpiCard label="AI tích cực" value={summary.bySentiment.positive} />
+              <KpiCard label="AI trung tính" value={summary.bySentiment.neutral} />
+              <KpiCard
+                label="AI tiêu cực"
+                value={summary.bySentiment.negative}
+                tone={summary.bySentiment.negative > 0 ? "danger" : "neutral"}
+              />
+            </div>
+          )}
+          {summary.topAspects.length > 0 && (
+            <div>
+              <p className="mb-2 text-xs font-medium uppercase tracking-wide text-text-secondary">Chủ đề khách nhắc</p>
+              <div className="flex flex-wrap gap-2">
+                {summary.topAspects.map((a) => (
+                  <StatusPill key={a.label} tone={a.negativeCount > 0 ? "danger" : "info"}>
+                    {a.label} · {a.count}
+                    {a.negativeCount > 0 ? ` · ${a.negativeCount} tiêu cực` : ""}
+                  </StatusPill>
+                ))}
+              </div>
+            </div>
+          )}
+          {summary.focus.length > 0 && (
+            <div>
+              <p className="mb-2 text-xs font-medium uppercase tracking-wide text-text-secondary">
+                Việc nên cải thiện
+              </p>
+              <ul className="space-y-1.5 rounded-[12px] border border-border/70 bg-sand/40 px-3 py-3 text-sm text-text-primary">
+                {summary.focus.map((line) => (
+                  <li key={line} className="flex gap-2">
+                    <span className="mt-1.5 size-1.5 shrink-0 rounded-full bg-terracotta" aria-hidden />
+                    <span>{line}</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+          {summary.model && (
+            <p className="text-[11px] text-text-secondary">Mô hình: {summary.model}</p>
+          )}
+        </div>
+      )}
+    </StaffPanel>
+  )
+}
+
+/** Branch manager (and brand admin): customer ratings + AI comment insights, with a reply for the customer (UC-37). */
 export default function ManagerFeedback({ navigate }: { navigate: (p: Page) => void }) {
   const { user } = useAuth()
   const qc = useQueryClient()
@@ -47,6 +132,28 @@ export default function ManagerFeedback({ navigate }: { navigate: (p: Page) => v
   const [filter, setFilter] = useState<Filter>("all")
   const [replying, setReplying] = useState<string | null>(null)
   const [text, setText] = useState("")
+
+  const commented = useMemo(
+    () => (list.data ? commentsForAnalyze(list.data) : []),
+    [list.data],
+  )
+  const analyzeKey = commented.map((c) => c.id).join(",")
+  const analysis = useQuery({
+    queryKey: ["feedback", "ai-analyze", analyzeKey],
+    enabled: commented.length > 0,
+    retry: false,
+    staleTime: 60_000,
+    queryFn: () => aiModelsApi.analyzeFeedback(commented.map((c) => c.text)),
+  })
+  const insight = useMemo(() => {
+    if (!list.data) return null
+    if (commented.length === 0) {
+      return summarizeFeedbackAnalysis(list.data, { available: false, items: [] }, commented)
+    }
+    if (!analysis.isSuccess) return null
+    return summarizeFeedbackAnalysis(list.data, analysis.data, commented)
+  }, [list.data, commented, analysis.isSuccess, analysis.data])
+
   const send = useMutation({
     mutationFn: (v: { id: string; reply: string }) => feedbackApi.reply(v.id, v.reply),
     onSuccess: () => {
@@ -69,7 +176,7 @@ export default function ManagerFeedback({ navigate }: { navigate: (p: Page) => v
       uc="UC-37"
       eyebrow="Theo dõi"
       title="Phản hồi khách hàng"
-      subtitle="Tích cực 4–5 sao, trung tính 2–3, tiêu cực 1 sao. Trả lời để khách thấy ở trang Đánh giá của họ."
+      subtitle="AI đọc góp ý chữ, tổng hợp cảm xúc / chủ đề và gợi ý cải thiện cho quản lý & chủ quán. Trả lời để khách thấy ở trang Đánh giá của họ."
     >
       <QueryBoundary query={list}>
         {(rows) => {
@@ -97,7 +204,25 @@ export default function ManagerFeedback({ navigate }: { navigate: (p: Page) => v
                 />
               </div>
 
-              <StaffPanel title="Bộ lọc" hint="Lọc theo nhóm cảm xúc hoặc số sao.">
+              <AiInsightPanel
+                summary={
+                  insight ??
+                  (commented.length === 0
+                    ? summarizeFeedbackAnalysis(rows, { available: false, items: [] }, commented)
+                    : null)
+                }
+                loading={commented.length > 0 && analysis.isFetching}
+                error={
+                  commented.length > 0 && analysis.isError
+                    ? analysis.error instanceof Error
+                      ? analysis.error.message
+                      : "Không phân tích được góp ý"
+                    : null
+                }
+                onRetry={() => void analysis.refetch()}
+              />
+
+              <StaffPanel title="Bộ lọc" hint="Lọc theo nhóm cảm xúc (theo sao) hoặc số sao.">
                 <div className="space-y-3">
                   <div role="radiogroup" aria-label="Lọc theo nhóm" className="flex flex-wrap gap-2">
                     <button role="radio" aria-checked={filter === "all"} onClick={() => setFilter("all")} className={chip(filter === "all")}>
@@ -129,6 +254,7 @@ export default function ManagerFeedback({ navigate }: { navigate: (p: Page) => v
                     {shown.map((f) => {
                       const g = GROUP[groupOf(f.rating)]
                       const where = [branchName(f.branchId), brandName].filter(Boolean).join(" · ")
+                      const ai = insight?.byId[f.id]
                       return (
                         <li key={f.id} className="rounded-[14px] border border-border/80 bg-surface p-4 text-sm shadow-sm">
                           <div className="flex flex-wrap items-start justify-between gap-2">
@@ -144,7 +270,24 @@ export default function ManagerFeedback({ navigate }: { navigate: (p: Page) => v
                           <div className="mt-2 flex flex-wrap items-center gap-2">
                             <StarRow value={f.rating} />
                             <StatusPill tone={g.tone}>{g.label}</StatusPill>
+                            {ai && (
+                              <StatusPill tone={sentimentTone(ai.sentiment)}>
+                                AI · {sentimentLabel(ai.sentiment)}
+                              </StatusPill>
+                            )}
                           </div>
+                          {ai && ai.aspectLabels.length > 0 && (
+                            <div className="mt-2 flex flex-wrap gap-1.5">
+                              {ai.aspectLabels.map((label) => (
+                                <span
+                                  key={label}
+                                  className="rounded-full border border-border/80 px-2 py-0.5 text-[11px] text-text-secondary"
+                                >
+                                  {label}
+                                </span>
+                              ))}
+                            </div>
+                          )}
                           {f.comment ? (
                             <p className="mt-2 text-text-primary">{f.comment}</p>
                           ) : (

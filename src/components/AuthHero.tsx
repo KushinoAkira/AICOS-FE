@@ -1,9 +1,11 @@
 import { useState } from "react"
+import { mediaUrl } from "../lib/media"
 import { protectOrphans } from "../lib/typography"
 
 /**
  * Left-hand panel shared by the staff and customer sign-in screens (desktop only). The photo sits on a warm espresso
  * background, so the panel still looks finished when the photo cannot load (offline demo, blocked CDN).
+ * Uses a same-origin /media asset so Firebase CSP (img-src 'self') does not blank the panel.
  */
 export default function AuthHero() {
   const [photo, setPhoto] = useState(true)
@@ -12,7 +14,7 @@ export default function AuthHero() {
       <div className="relative w-full overflow-hidden rounded-[20px] bg-gradient-to-br from-espresso via-clay to-terracotta">
         {photo && (
           <img
-            src="https://images.unsplash.com/photo-1495474472287-4d71bcdd2085?w=900&h=1100&fit=crop&auto=format"
+            src={mediaUrl("photo-1495474472287-4d71bcdd2085")}
             alt=""
             onError={() => setPhoto(false)}
             className="h-full min-h-[500px] w-full object-cover"

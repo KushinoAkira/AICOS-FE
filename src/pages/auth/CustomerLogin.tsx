@@ -3,6 +3,7 @@ import { useNavigate } from "react-router"
 import type { Page } from "../../App"
 import { BrandGate } from "../../components/BrandGate"
 import { CustomerAuthLayout, customerAuthInputClass, customerAuthPrimaryBtn } from "../../components/CustomerAuthLayout"
+import { GoogleButton } from "../../components/GoogleButton"
 import { env } from "../../config/env"
 import { homePageOf, useAuth } from "../../context/AuthContext"
 import { useToast } from "../../context/ToastContext"
@@ -30,9 +31,17 @@ function CustomerLoginForm({ navigate }: Props) {
   const [showPass, setShowPass] = useState(false)
   const [submitting, setSubmitting] = useState(false)
   const routerNavigate = useNavigate()
-  const { login, logout } = useAuth()
+  const { login, logout, googleLogin } = useAuth()
   const { showToast } = useToast()
   const demo = env.demo ? demoCustomer() : undefined
+
+  function goAfterAuth(user: Awaited<ReturnType<typeof login>>) {
+    const back = sessionStorage.getItem("aicos.returnTo")
+    sessionStorage.removeItem("aicos.returnTo")
+    if (back) routerNavigate(back, { replace: true })
+    else if (getActiveBrandSlug()) navigate("customer-menu")
+    else navigate(homePageOf(user))
+  }
 
   async function signIn(loginName: string, pass: string) {
     setSubmitting(true)
@@ -43,13 +52,26 @@ function CustomerLoginForm({ navigate }: Props) {
         showToast("Tài khoản quản lý / nhân viên vui lòng dùng trang Đăng nhập quán.", "error")
         return
       }
-      const back = sessionStorage.getItem("aicos.returnTo")
-      sessionStorage.removeItem("aicos.returnTo")
-      if (back) routerNavigate(back, { replace: true })
-      else if (getActiveBrandSlug()) navigate("customer-menu")
-      else navigate(homePageOf(user))
+      goAfterAuth(user)
     } catch (err) {
       showToast(err instanceof ApiError ? err.message : "Không đăng nhập được. Thử tải lại trang (F5).", "error")
+    } finally {
+      setSubmitting(false)
+    }
+  }
+
+  async function handleGoogle(idToken: string) {
+    setSubmitting(true)
+    try {
+      const user = await googleLogin(idToken)
+      if (normalizeRole(user) !== "customer") {
+        await logout()
+        showToast("Tài khoản quản lý / nhân viên vui lòng dùng trang Đăng nhập quán.", "error")
+        return
+      }
+      goAfterAuth(user)
+    } catch (err) {
+      showToast(err instanceof ApiError ? err.message : "Không đăng nhập được bằng Google. Thử lại.", "error")
     } finally {
       setSubmitting(false)
     }
@@ -119,6 +141,14 @@ function CustomerLoginForm({ navigate }: Props) {
           {submitting ? "Đang đăng nhập…" : "Đăng nhập"}
         </button>
       </form>
+
+      <div className="my-5 flex items-center gap-3">
+        <div className="h-px flex-1 bg-[#E8DDCB]" />
+        <span className="text-xs text-text-secondary">hoặc</span>
+        <div className="h-px flex-1 bg-[#E8DDCB]" />
+      </div>
+
+      <GoogleButton onCredential={(token) => void handleGoogle(token)} />
 
       {demo && (
         <div className="mt-8 border-t border-border pt-5">

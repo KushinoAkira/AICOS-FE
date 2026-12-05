@@ -30,8 +30,14 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - name: Build
         env:
-          VITE_USE_MOCK: "true"
+          VITE_USE_MOCK: "false"
           VITE_DEMO: "true"
+          VITE_DEMO_PASSWORD: "Brand@12345"
+          VITE_API_BASE_URL: "https://gateway-production-1cc8bc43.up.railway.app/api/v1"
+          VITE_PUBLIC_APP_URL: "https://aicos-3028a.web.app"
+          VITE_AI_BASE_URL: "https://gateway-production-1cc8bc43.up.railway.app/api/v1/ai"
+          # Same Web client id as Railway Google__ClientId / Backend GOOGLE_CLIENT_ID.
+          VITE_GOOGLE_CLIENT_ID: ${{ secrets.VITE_GOOGLE_CLIENT_ID }}
         run: pnpm exec vite build
       - name: Deploy
         env:

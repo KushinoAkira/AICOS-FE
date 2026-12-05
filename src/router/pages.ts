@@ -82,6 +82,7 @@ export const PAGE_PATHS = {
   "manager-staff": "/:tenantSlug/branch/staff",
   "branch-schedule": "/:tenantSlug/branch/schedule",
   "branch-shift-requests": "/:tenantSlug/branch/shift-requests",
+  "branch-staff-support": "/:tenantSlug/branch/staff-support",
   "manager-payroll": "/:tenantSlug/branch/payroll",
   "manager-payroll-detail": "/:tenantSlug/branch/payroll-detail",
   "branch-tables": "/:tenantSlug/branch/tables",

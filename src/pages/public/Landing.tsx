@@ -10,9 +10,10 @@ import { BEHIND, JOURNEY } from "./landingContent"
 import { Button } from "../../components/ui"
 import { formatVND } from "../../lib/format"
 import { publicApi } from "../../lib/api/platform"
+import { mediaUrl } from "../../lib/media"
 import { protectOrphans } from "../../lib/typography"
 
-const HERO_IMG = "https://images.unsplash.com/photo-1501339847302-ac426a4a7cbb?w=1800&q=70&auto=format&fit=crop"
+const HERO_IMG = mediaUrl("photo-1501339847302-ac426a4a7cbb")
 
 const STEPS = [
   { n: "1", title: protectOrphans("Liên hệ tư vấn"), body: protectOrphans("Cho AICOS biết quy mô và nhu cầu của quán để chọn gói phù hợp.") },

@@ -31,9 +31,15 @@ const DEMO_STAFF = () => {
   if (!password) return []
   return [
     { label: protectOrphans("Quản trị thương hiệu"), email: "owner@caphenha.local", password },
-    { label: protectOrphans("Quản lý chi nhánh"), email: "manager@caphenha.local", password },
-    { label: "Pha chế", email: "barista@caphenha.local", password },
-    { label: "Thu ngân", email: "cashier@caphenha.local", password },
+    { label: protectOrphans("Quản lý Quận 1"), email: "manager@caphenha.local", password },
+    { label: protectOrphans("Pha chế Quận 1"), email: "barista@caphenha.local", password },
+    { label: protectOrphans("Thu ngân Quận 1"), email: "cashier@caphenha.local", password },
+    { label: protectOrphans("Quản lý Thủ Đức"), email: "manager.td@caphenha.local", password },
+    { label: protectOrphans("Pha chế Thủ Đức"), email: "barista.td@caphenha.local", password },
+    { label: protectOrphans("Thu ngân Thủ Đức"), email: "cashier.td@caphenha.local", password },
+    { label: protectOrphans("Quản lý Quận 3"), email: "manager.q3@caphenha.local", password },
+    { label: protectOrphans("Pha chế Quận 3"), email: "barista.q3@caphenha.local", password },
+    { label: protectOrphans("Thu ngân Quận 3"), email: "cashier.q3@caphenha.local", password },
   ]
 }
 

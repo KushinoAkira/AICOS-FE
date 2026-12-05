@@ -70,8 +70,8 @@ export const PAGE_ACCESS: Record<Page, Access> = {
   "staff-orders": [...CASHIER, ...BARISTA],
   /** Published layout + live status; Brand Admin read-only with branch picker. */
   "floor-plan-view": [...CASHIER, ...BARISTA, ...BA],
-  /** Every employee of a branch reads their own payslips and sets the account their salary goes to. */
-  "my-payslips": [...CASHIER, ...BARISTA, ...BM],
+  /** Cashiers and baristas read their own payslips. A branch manager has no employee profile: the brand admin pays them (manager payroll). */
+  "my-payslips": [...CASHIER, ...BARISTA],
 
   "manager-dashboard": BM,
   "manager-staff": BM,

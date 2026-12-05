@@ -39,6 +39,11 @@ export const RESERVED_SLUGS = new Set([
   "cashier",
   "staff-login",
   "q",
+  // Static app routes: a first segment that is a page, not a shop (e.g. /staff/notifications, /brands).
+  "staff",
+  "brands",
+  "register-brand",
+  "dat-mon",
   // Payment return surface (`/thanh-toan/ket-qua`) — must not overwrite the shop slug in session.
   "thanh-toan",
 ])

@@ -57,6 +57,12 @@ function classify(err: unknown): Failure {
   return { kind: "unknown", message: err.message }
 }
 
+/** The password was right but the branch list could not be loaded: say so instead of a bare server message. */
+function branchStepFailure(err: unknown): Failure {
+  if (err instanceof ApiError && err.isNetwork) return { kind: "network" }
+  return { kind: "unknown", message: "Không tải được danh sách chi nhánh. Vui lòng thử lại hoặc liên hệ quản trị viên." }
+}
+
 /** "06:00:00" → "06:00" */
 const hhmm = (t: string | null) => (t ? t.slice(0, 5) : null)
 /** "2026-12-02" → "02/12" */
@@ -131,8 +137,11 @@ export default function StaffEntry({ navigate }: Props) {
     setFailure(null)
     // The guard would send a signed-in staff member straight home, so the branch step is announced upfront.
     setBranchSelectionPending(true)
+    // Credentials accepted but a later step failed: the half-made session must not let a reload skip the branch step.
+    let signedIn = false
     try {
       const user = await login(loginName, pass)
+      signedIn = true
       if (normalizeRole(user) === "customer") {
         await logout()
         setBranchSelectionPending(false)
@@ -186,7 +195,8 @@ export default function StaffEntry({ navigate }: Props) {
       setPicked(list.find((b) => b.isHomeBranch)?.id ?? list[0].id)
       setSubmitting(false)
     } catch (err) {
-      setFailure(classify(err))
+      if (signedIn) await logout().catch(() => undefined)
+      setFailure(signedIn ? branchStepFailure(err) : classify(err))
       setBranchSelectionPending(false)
       setSubmitting(false)
     }

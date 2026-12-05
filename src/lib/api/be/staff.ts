@@ -10,6 +10,9 @@ const W = "/workforce"
 const periodOf = (startTime: string): Period => (Number(startTime.slice(0, 2)) < 12 ? "morning" : "afternoon")
 
 async function userIdByEmployee(): Promise<Map<string, string>> {
+  // The employee list is a management endpoint; counter staff never need the mapping.
+  const role = tokenStore.get()?.user.role
+  if (role === "Cashier" || role === "Barista") return new Map()
   const list = recs(itemsOf(await http.get<Raw[]>(`${W}/employees`)))
   return new Map(list.map((e) => [str(e.id), str(e.userId)]))
 }

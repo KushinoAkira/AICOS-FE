@@ -6,16 +6,15 @@ import { Button, Card, DataTable, EmptyState, Field, KpiCard, QueryBoundary, Sel
 import { useAuth } from "../../context/AuthContext"
 import { useToast } from "../../context/ToastContext"
 import { branchesApi } from "../../lib/api/identity"
-import { addDays, reportApi, today, type BranchRevenue, type HourCount, type MethodRevenue } from "../../lib/api/manage"
+import { addDays, PAYMENT_METHOD_LABEL, reportApi, today, type BranchRevenue, type HourCount, type MethodRevenue } from "../../lib/api/manage"
 import { ordersApi } from "../../lib/api/orders"
 import { formatVND } from "../../lib/format"
 
-const METHOD_LABEL: Record<string, string> = { Cash: "Tiền mặt", Online: "Trực tuyến", Mock: "Mock", VietQR: "VietQR", Momo: "Momo", ZaloPay: "ZaloPay" }
 const PRESETS = [{ label: "7 ngày", days: 7 }, { label: "30 ngày", days: 30 }, { label: "90 ngày", days: 90 }]
 
 function Methods({ rows }: { rows: MethodRevenue[] }) {
   const columns: Column<MethodRevenue>[] = [
-    { key: "m", header: "Hình thức", render: (m) => METHOD_LABEL[m.method] ?? m.method },
+    { key: "m", header: "Hình thức", render: (m) => PAYMENT_METHOD_LABEL[m.method] ?? m.method },
     { key: "o", header: "Đơn", sort: (m) => m.orders, render: (m) => m.orders },
     { key: "g", header: "Doanh thu", sort: (m) => m.grossRevenue, render: (m) => formatVND(m.grossRevenue) },
     { key: "r", header: "Đã hoàn", render: (m) => formatVND(m.refunded) },

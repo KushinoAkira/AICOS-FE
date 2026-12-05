@@ -3,10 +3,14 @@ import type { TooltipContentProps } from "recharts"
 import { PageFrame } from "../../components/PageFrame"
 import { StaffActionTile, StaffMetric, StaffPanel } from "../../components/staff/StaffChrome"
 import { StatusPill } from "../../components/ui"
+import { useQuery } from "@tanstack/react-query"
 import { useAuth } from "../../context/AuthContext"
 import { formatLongDate, formatVND, formatVNDShort, greetingFor } from "../../lib/format"
 import { ORDER_STATUS_LABEL } from "../../lib/orderStateMachine"
-import { ISSUE_TRANSACTIONS, SOLD_OUT_ITEMS, TODAY_SHIFTS, TOP_ITEMS, WAITING_ORDERS, lastSevenDays } from "../../lib/mockData/dashboard"
+import { addDays, attendanceApi, PAYMENT_METHOD_LABEL, reportApi, today as todayYmd, type BranchReport, type ChainReport } from "../../lib/api/manage"
+import { ordersApi } from "../../lib/api/orders"
+import { getActiveBranchId } from "../../lib/branch"
+import type { OrderStatus } from "../../lib/orderStateMachine"
 import type { Page } from "../../App"
 
 interface Props {
@@ -34,19 +38,85 @@ function RevenueTooltip({ active, payload, label }: TooltipContentProps) {
   )
 }
 
+/** Orders the branch still has to make or hand over. */
+const WAITING: OrderStatus[] = ["Pending", "Preparing", "Ready", "Scheduled", "PendingPayment"]
+
+const weekdayLabel = (ymd: string) =>
+  new Intl.DateTimeFormat("vi-VN", { weekday: "short" }).format(new Date(`${ymd}T00:00:00`)).replace("Thứ ", "T").replace("Chủ nhật", "CN")
+
+/** The 7 days ending today, filled with zero where the report has no sales. */
+function weekFrom(report: BranchReport | undefined, from: string) {
+  return Array.from({ length: 7 }, (_, i) => {
+    const date = addDays(from, i)
+    const day = report?.days.find((d) => d.date.slice(0, 10) === date)
+    return { date, label: weekdayLabel(date), revenue: day?.grossRevenue ?? 0, orders: day?.orders ?? 0 }
+  })
+}
+
+function deltaText(now: number, before: number): string {
+  if (!before) return now ? "Hôm qua chưa có doanh thu" : "Chưa có doanh thu"
+  const d = Math.round(((now - before) / before) * 100)
+  return `${d >= 0 ? "↑" : "↓"} ${Math.abs(d)}% so hôm qua`
+}
+
 export default function ManagerDashboard({ navigate, scope = "branch" }: Props) {
   const { user } = useAuth()
   const now = new Date()
-  const days = lastSevenDays(now)
-  const today = days[days.length - 1]
-  const yesterday = days[days.length - 2]
-  const delta = Math.round(((today.revenue - yesterday.revenue) / yesterday.revenue) * 100)
   const brand = scope === "brand"
-  const multiplier = brand ? 2 : 1
-  const chartDays = days.map((d) => ({ ...d, revenue: d.revenue * multiplier }))
-  const weekTotal = chartDays.reduce((sum, d) => sum + d.revenue, 0)
-  const max = Math.max(...chartDays.map((d) => d.revenue))
-  const todayKey = chartDays[chartDays.length - 1]?.date
+  const t = todayYmd()
+  const from = addDays(t, -6)
+  const branchId = getActiveBranchId() ?? undefined
+
+  // Branch Manager: one branch, the server scopes it to the signed-in branch. Brand Admin: the whole chain.
+  const branchWeek = useQuery({ queryKey: ["dash", "branch", branchId, from, t], queryFn: () => reportApi.branch({ from, to: t, branchId }), enabled: !brand })
+  const chainWeek = useQuery({ queryKey: ["dash", "chain", from, t], queryFn: () => reportApi.chain({ from, to: t }), enabled: brand })
+  const chainToday = useQuery({ queryKey: ["dash", "chain", t, t], queryFn: () => reportApi.chain({ from: t, to: t }), enabled: brand })
+  const chainYesterday = useQuery({
+    queryKey: ["dash", "chain", addDays(t, -1)],
+    queryFn: () => reportApi.chain({ from: addDays(t, -1), to: addDays(t, -1) }),
+    enabled: brand,
+  })
+  const orders = useQuery({ queryKey: ["dash", "orders"], queryFn: ordersApi.orders, refetchInterval: 30_000 })
+  const menu = useQuery({ queryKey: ["dash", "menu", branchId], queryFn: () => ordersApi.takeawayMenu(branchId!), enabled: !brand && !!branchId })
+  const best = useQuery({ queryKey: ["dash", "best", branchId], queryFn: () => ordersApi.recommendations(branchId!), enabled: !brand && !!branchId })
+  const shifts = useQuery({ queryKey: ["dash", "shifts", t], queryFn: () => attendanceApi.report({ from: t, to: t }), enabled: !brand })
+
+  const days = weekFrom(branchWeek.data, from)
+  const todayRow = days[6]
+  const yesterdayRow = days[5]
+  const chain: ChainReport | undefined = chainWeek.data
+  const todayRevenue = brand ? (chainToday.data?.totals.grossRevenue ?? 0) : todayRow.revenue
+  const todayOrders = brand ? (chainToday.data?.totals.orders ?? 0) : todayRow.orders
+  const delta = deltaText(todayRevenue, brand ? (chainYesterday.data?.totals.grossRevenue ?? 0) : yesterdayRow.revenue)
+  const reportLoading = brand ? chainWeek.isLoading || chainToday.isLoading : branchWeek.isLoading
+  const reportFailed = brand ? chainWeek.isError : branchWeek.isError
+
+  // Brand: one bar per branch over the week. Branch: one bar per day.
+  const chartDays = brand
+    ? (chain?.branches ?? []).map((b) => ({ date: b.branchId, label: b.branchName.replace(/^Chi nhánh\s*/i, ""), revenue: b.grossRevenue, orders: b.orders }))
+    : days
+  const weekTotal = brand ? (chain?.totals.grossRevenue ?? 0) : days.reduce((sum, d) => sum + d.revenue, 0)
+  const max = Math.max(0, ...chartDays.map((d) => d.revenue))
+  const todayKey = brand ? "" : todayRow.date
+
+  const waitingOrders = (orders.data ?? [])
+    .filter((o) => WAITING.includes(o.status))
+    .sort((a, b) => a.createdAtUtc.localeCompare(b.createdAtUtc))
+  const soldOut = (menu.data?.products ?? []).filter((p) => p.soldOut).map((p) => p.name)
+  const names = new Map((menu.data?.products ?? []).map((p) => [p.id, p.name]))
+  const topItems = (best.data?.bestSellers ?? [])
+    .map((b) => ({ name: names.get(b.productId) ?? "", qty: b.quantity }))
+    .filter((b) => b.name)
+    .slice(0, 4)
+  const todayShifts = Object.values(
+    (shifts.data?.rows ?? []).reduce<Record<string, { name: string; time: string; staff: number }>>((acc, r) => {
+      const key = `${r.shift.shiftName}|${r.shift.startTime}`
+      acc[key] ??= { name: r.shift.shiftName, time: `${r.shift.startTime.slice(0, 5)} - ${r.shift.endTime.slice(0, 5)}`, staff: 0 }
+      acc[key].staff++
+      return acc
+    }, {}),
+  ).sort((a, b) => a.time.localeCompare(b.time))
+  const paymentMethods = brand ? [] : (branchWeek.data?.paymentMethods ?? [])
   const firstName =
     user?.fullName?.split(/\s+/).filter((w) => w && !/^\d+$/.test(w)).slice(-1)[0] ?? user?.fullName ?? ""
 
@@ -77,11 +147,11 @@ export default function ManagerDashboard({ navigate, scope = "branch" }: Props) 
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
-          {WAITING_ORDERS.length > 0 && (
-            <StatusPill tone="pending">{WAITING_ORDERS.length} đơn đang chờ</StatusPill>
+          {waitingOrders.length > 0 && (
+            <StatusPill tone="pending">{waitingOrders.length} đơn đang chờ</StatusPill>
           )}
-          {SOLD_OUT_ITEMS.length > 0 && (
-            <StatusPill tone="danger">{SOLD_OUT_ITEMS.length} món hết</StatusPill>
+          {soldOut.length > 0 && (
+            <StatusPill tone="danger">{soldOut.length} món hết</StatusPill>
           )}
         </div>
       </header>
@@ -89,17 +159,17 @@ export default function ManagerDashboard({ navigate, scope = "branch" }: Props) 
       <div className="mb-5 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
         <StaffMetric
           label="Doanh thu hôm nay"
-          value={formatVND(today.revenue * multiplier)}
-          hint={`${delta >= 0 ? "↑" : "↓"} ${Math.abs(delta)}% so hôm qua`}
+          value={reportLoading ? "…" : reportFailed ? "—" : formatVND(todayRevenue)}
+          hint={reportFailed ? "Không tải được báo cáo" : delta}
           emphasize
         />
-        <StaffMetric label="Đơn hoàn tất" value={String(today.orders * multiplier)} hint="đơn trong ngày" />
-        <StaffMetric label="Đơn đang chờ" value={String(WAITING_ORDERS.length)} hint="cần xử lý ngay" />
-        <StaffMetric
-          label="Món đang hết"
-          value={String(SOLD_OUT_ITEMS.length)}
-          hint={SOLD_OUT_ITEMS.length ? SOLD_OUT_ITEMS.join(", ") : "Đủ hàng"}
-        />
+        <StaffMetric label="Đơn hôm nay" value={reportLoading ? "…" : String(todayOrders)} hint={brand ? "toàn chuỗi" : "đơn đặt trong ngày"} />
+        <StaffMetric label="Đơn đang chờ" value={orders.isLoading ? "…" : String(waitingOrders.length)} hint="cần xử lý ngay" />
+        {brand ? (
+          <StaffMetric label="Chi nhánh có doanh thu" value={String(chain?.branches.length ?? 0)} hint="trong 7 ngày" />
+        ) : (
+          <StaffMetric label="Món đang hết" value={String(soldOut.length)} hint={soldOut.length ? soldOut.join(", ") : "Đủ hàng"} />
+        )}
       </div>
 
       {/* Quick actions as a strip — not a tall espresso column that steals focus from ops. */}
@@ -232,32 +302,50 @@ export default function ManagerDashboard({ navigate, scope = "branch" }: Props) 
       <div className="grid gap-5 lg:grid-cols-2">
         <div className="space-y-5">
           <StaffPanel title="Đơn đang chờ" hint="Ưu tiên đơn pha chế / giao món.">
-            <ul className="divide-y divide-border/70">
-              {WAITING_ORDERS.map((o) => (
-                <li key={o.code} className="flex flex-wrap items-center justify-between gap-2 py-2.5 text-sm">
-                  <span className="min-w-0">
-                    <span className="font-medium text-text-primary">{o.code}</span>
-                    <span className="mt-0.5 block text-text-secondary">
-                      {o.channel === "dine-in" ? "Tại bàn" : "Mang đi"} · {o.where}
-                    </span>
-                  </span>
-                  <StatusPill tone={o.status === "Preparing" ? "success" : "pending"}>{ORDER_STATUS_LABEL[o.status]}</StatusPill>
-                </li>
-              ))}
-            </ul>
-          </StaffPanel>
-
-          <StaffPanel title="Giao dịch cần xử lý" hint="Lệch cổng / hoàn tiền chờ.">
-            {ISSUE_TRANSACTIONS.length === 0 ? (
-              <p className="text-sm text-text-secondary">Không có giao dịch nào cần xử lý.</p>
+            {waitingOrders.length === 0 ? (
+              <p className="text-sm text-text-secondary">{orders.isLoading ? "Đang tải…" : orders.isError ? "Không tải được đơn hàng." : "Không có đơn nào đang chờ."}</p>
             ) : (
               <ul className="divide-y divide-border/70">
-                {ISSUE_TRANSACTIONS.map((t) => (
-                  <li key={t.code} className="flex items-start justify-between gap-3 py-2.5 text-sm">
-                    <span className="font-medium text-text-primary">{t.code}</span>
-                    <span className="text-right text-text-secondary">{t.reason}</span>
+                {waitingOrders.slice(0, 6).map((o) => (
+                  <li key={o.id} className="flex flex-wrap items-center justify-between gap-2 py-2.5 text-sm">
+                    <span className="min-w-0">
+                      <span className="font-medium text-text-primary">#{o.code}</span>
+                      <span className="mt-0.5 block text-text-secondary">
+                        {o.channel === "dine-in" ? `Tại bàn${o.tableCode ? ` · Bàn ${o.tableCode}` : ""}` : "Mang đi"} · {formatVND(o.total)}
+                      </span>
+                    </span>
+                    <StatusPill tone={o.status === "Preparing" || o.status === "Ready" ? "success" : "pending"}>{ORDER_STATUS_LABEL[o.status]}</StatusPill>
                   </li>
                 ))}
+              </ul>
+            )}
+          </StaffPanel>
+
+          <StaffPanel
+            title={brand ? "Doanh thu theo chi nhánh" : "Thanh toán 7 ngày"}
+            hint={brand ? "Tỷ trọng doanh thu từng quán trong 7 ngày." : "Theo phương thức thanh toán."}
+          >
+            {(brand ? (chain?.branches ?? []).length : paymentMethods.length) === 0 ? (
+              <p className="text-sm text-text-secondary">{reportLoading ? "Đang tải…" : "Chưa có giao dịch trong 7 ngày."}</p>
+            ) : (
+              <ul className="divide-y divide-border/70">
+                {brand
+                  ? (chain?.branches ?? []).map((b) => (
+                      <li key={b.branchId} className="flex items-start justify-between gap-3 py-2.5 text-sm">
+                        <span className="font-medium text-text-primary">{b.branchName}</span>
+                        <span className="text-right text-text-secondary tabular-nums">
+                          {formatVND(b.grossRevenue)} · {b.orders} đơn · {b.revenueShare}%
+                        </span>
+                      </li>
+                    ))
+                  : paymentMethods.map((m) => (
+                      <li key={m.method} className="flex items-start justify-between gap-3 py-2.5 text-sm">
+                        <span className="font-medium text-text-primary">{PAYMENT_METHOD_LABEL[m.method] ?? m.method}</span>
+                        <span className="text-right text-text-secondary tabular-nums">
+                          {formatVND(m.netRevenue)} · {m.orders} đơn
+                        </span>
+                      </li>
+                    ))}
               </ul>
             )}
             {!brand && (
@@ -270,8 +358,8 @@ export default function ManagerDashboard({ navigate, scope = "branch" }: Props) 
 
         <StaffPanel
           tone="warm"
-          title="Doanh thu 7 ngày"
-          hint="Đến hôm nay"
+          title={brand ? "Doanh thu 7 ngày theo chi nhánh" : "Doanh thu 7 ngày"}
+          hint={brand ? "Từng quán, đến hôm nay" : "Đến hôm nay"}
           action={<span className="font-serif text-xl text-terracotta tabular-nums">{formatVND(weekTotal)}</span>}
           className="min-h-0"
         >
@@ -322,26 +410,32 @@ export default function ManagerDashboard({ navigate, scope = "branch" }: Props) 
 
       <div className="mt-5 grid gap-5 lg:grid-cols-2">
         <StaffPanel
-          title="Món bán chạy hôm nay"
+          title="Món bán chạy"
           action={
             <button type="button" onClick={() => navigate("manager-reports")} className="text-sm font-medium text-clay hover:underline">
               Xem báo cáo →
             </button>
           }
         >
+          {topItems.length === 0 && (
+            <p className="text-sm text-text-secondary">{brand ? "Chọn một chi nhánh trong Báo cáo để xem món bán chạy." : best.isLoading ? "Đang tải…" : "Chưa có món bán chạy."}</p>
+          )}
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 lg:grid-cols-2 xl:grid-cols-4">
-            {TOP_ITEMS.map((item) => (
+            {topItems.map((item) => (
               <div key={item.name} className="rounded-[14px] border border-border/70 bg-bg-warm/50 px-3 py-3">
                 <p className="text-sm font-medium text-text-primary">{item.name}</p>
-                <p className="mt-1 text-xs text-text-secondary">{item.qty} ly</p>
+                <p className="mt-1 text-xs text-text-secondary">{item.qty} đã bán</p>
               </div>
             ))}
           </div>
         </StaffPanel>
 
         <StaffPanel title="Ca hôm nay" hint="Khung giờ đã xếp.">
+          {todayShifts.length === 0 && (
+            <p className="text-sm text-text-secondary">{brand ? "Ca làm do từng quản lý chi nhánh xếp." : shifts.isLoading ? "Đang tải…" : "Hôm nay chưa xếp ca nào."}</p>
+          )}
           <ul className="space-y-2.5">
-            {TODAY_SHIFTS.map((s) => (
+            {todayShifts.map((s) => (
               <li key={s.name} className="flex items-center justify-between rounded-[12px] border border-border/60 bg-bg-warm/40 px-3 py-2.5 text-sm">
                 <span>
                   <span className="font-medium text-text-primary">{s.name}</span>{" "}

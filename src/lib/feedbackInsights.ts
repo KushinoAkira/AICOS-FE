@@ -159,7 +159,11 @@ export function summarizeFeedbackAnalysis(
     toneOf("tiêu cực", bySentiment.negative, analyzed),
   ].filter(Boolean)
 
-  let headline = `AI đã đọc ${analyzed} góp ý chữ và tổng hợp cho quản lý / chủ quán: ${parts.join(", ")}.`
+  const modelNote =
+    analysis.model && !/phobert/i.test(analysis.model)
+      ? ` (bộ gán nhãn ${analysis.model}; gắn PhoBERT ONNX để chính xác hơn)`
+      : ""
+  let headline = `AI đã đọc ${analyzed} góp ý chữ${modelNote} và tổng hợp cho quản lý / chủ quán: ${parts.join(", ")}.`
   if (topAspects[0]) {
     headline += ` Chủ đề nhắc nhiều nhất: ${topAspects[0].label} (${topAspects[0].count}).`
   }

@@ -83,7 +83,7 @@ function starBasedBrief(rows: Feedback[], withoutComment: number): FeedbackInsig
     focus.push(`${withoutComment} phản hồi chỉ có sao — AI chỉ phân tích được các dòng có chữ.`)
   }
 
-  let headline =
+  const headline =
     rows.length === 0
       ? "Chưa có phản hồi để tổng hợp."
       : withoutComment === rows.length

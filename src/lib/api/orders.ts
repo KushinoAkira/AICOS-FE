@@ -40,6 +40,8 @@ export interface Order {
   customerId?: string
   /** Set when the cashier completes the table: only then does a dine-in order enter the customer's history. */
   completedAtUtc?: string
+  /** When the staff brought it to the table (or handed it over). A dine-in order stays "Ready" on the server until the table is closed. */
+  deliveredAtUtc?: string
   /** Before the voucher; `total` is what is left to pay. */
   originalAmount?: number
   /** The voucher the server accepted for this order, and what it took off. */

@@ -69,6 +69,12 @@ function buildUrl(path: string, query?: Query): string {
   return url.toString()
 }
 
+/** Server answers a staff member can act on, said in Vietnamese instead of the server's English. */
+const CODE_MESSAGES: Record<string, string> = {
+  "cashier.password_change_required": "Tài khoản này đang dùng mật khẩu do quản trị cấp, cần đổi mật khẩu trước khi thu tiền. Vào Tài khoản → Đổi mật khẩu, rồi đăng nhập lại.",
+  "cashier.actor_changed": "Quyền hoặc chi nhánh của tài khoản vừa thay đổi. Hãy đăng xuất rồi đăng nhập lại để thu tiền.",
+}
+
 async function toApiError(res: Response): Promise<ApiError> {
   let data: Record<string, unknown> | null = null
   try {
@@ -78,7 +84,9 @@ async function toApiError(res: Response): Promise<ApiError> {
   }
   // A validation answer says what is wrong in `errors`; its title only says that something is.
   const firstFieldError = Object.values((data?.errors as Record<string, string[]> | undefined) ?? {})[0]?.[0]
+  const code = (data?.code as string | undefined) ?? (data?.errorCode as string | undefined)
   const message =
+    (code ? CODE_MESSAGES[code] : undefined) ??
     firstFieldError ??
     (data?.detail as string | undefined) ?? (data?.title as string | undefined) ?? `Yêu cầu thất bại (${res.status})`
   return new ApiError(

@@ -38,6 +38,8 @@ export interface Order {
   paymentMethod?: "cash" | "online"
   pickupSlot?: string
   customerId?: string
+  /** The QR table session the order belongs to; empty for an order rung up at the counter, which is paid on its own. */
+  sessionId?: string
   /** Set when the cashier completes the table: only then does a dine-in order enter the customer's history. */
   completedAtUtc?: string
   /** When the staff brought it to the table (or handed it over). A dine-in order stays "Ready" on the server until the table is closed. */

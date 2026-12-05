@@ -53,6 +53,7 @@ export function toOrder(o: Raw): Order {
     lines: recs(o.items).map((i) => ({ productId: str(i.productId), name: str(i.productName), size: "", sugar: "", ice: "", qty: num(i.quantity), unitPrice: num(i.unitPrice), note: str(i.note) })),
     createdAtUtc: str(o.createdAtUtc), source: "pos", paidAmount: paid ? num(o.finalAmount) : 0, refundedAmount: num(o.refundedAmount),
     paymentMethod: str(o.paymentProvider) ? (str(o.paymentProvider) === "Cash" ? "cash" : "online") : undefined,
+    sessionId: str(o.tableSessionId) || undefined,
     customerId: str(o.customerId) || undefined, completedAtUtc: str(o.completedAtUtc) || undefined,
     deliveredAtUtc: str(o.deliveredAtUtc) || undefined,
     pickupSlot: str(o.pickupSlotStartUtc) || undefined,
@@ -177,12 +178,26 @@ export const beOrdersApi = {
   },
   async payTable(tableId: string, b: { method: "cash"; received: number }): Promise<{ change: number }> {
     const orders = await openTableOrders(tableId)
-    const total = orders.reduce((s, o) => s + o.total, 0)
-    if (b.received < total) return unsupported("thu tiền: số tiền khách đưa chưa đủ")
-    for (const [i, o] of orders.entries()) {
-      const extra = i === orders.length - 1 ? b.received - total : 0
-      await http.post<Raw>("/payments/transactions/cash", { orderId: o.id, amount: o.total, amountTendered: o.total + extra, branchId: null })
+    // Orders a guest placed by QR are paid through their session's bill; an order rung up at the counter has no session and is paid on its own.
+    const charges: { amount: number; pay: (tendered: number) => Promise<unknown> }[] = []
+    for (const o of orders.filter((x) => !x.sessionId)) {
+      charges.push({ amount: o.total, pay: (tendered) => http.post<Raw>("/payments/transactions/cash", { orderId: o.id, amount: o.total, amountTendered: tendered, branchId: null }) })
     }
+    for (const sessionId of new Set(orders.flatMap((x) => (x.sessionId ? [x.sessionId] : [])))) {
+      const bill = rec(await http.get<Raw>("/payments/bills", { query: { sessionId } }))
+      const fingerprint = str(bill.fingerprint)
+      const status = str(bill.status).toUpperCase()
+      const due = status === "UNPAID" || status === "DRAFT" ? num(rec(bill.quote).total ?? bill.total) : 0
+      if (!str(bill.id) || !fingerprint || due <= 0) continue
+      charges.push({
+        amount: due,
+        pay: (tendered) => http.post<Raw>(`/payments/bills/${str(bill.id)}/payments/cash`, { sessionId, fingerprint, amountTendered: tendered, confirmReceived: true },
+          { headers: { "Idempotency-Key": `cash-${fingerprint.slice(0, 32)}-${tendered}` } }),
+      })
+    }
+    const total = charges.reduce((s, c) => s + c.amount, 0)
+    if (b.received < total) return unsupported("thu tiền: số tiền khách đưa chưa đủ")
+    for (const [i, c] of charges.entries()) await c.pay(c.amount + (i === charges.length - 1 ? b.received - total : 0))
     return { change: b.received - total }
   },
 

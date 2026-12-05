@@ -95,15 +95,49 @@ function AiInsightPanel({
               </div>
             </div>
           )}
-          {summary.focus.length > 0 && (
+          {summary.findings.length > 0 && (
+            <div className="space-y-3">
+              <p className="text-xs font-medium uppercase tracking-wide text-text-secondary">
+                Phân tích chi tiết & việc nên làm
+              </p>
+              {summary.findings.map((f) => (
+                <article
+                  key={f.title}
+                  className={`rounded-[12px] border px-3.5 py-3 text-sm ${
+                    f.tone === "danger"
+                      ? "border-state-danger/30 bg-state-danger/5"
+                      : f.tone === "warn"
+                        ? "border-border/80 bg-sand/50"
+                        : "border-border/70 bg-surface"
+                  }`}
+                >
+                  <h3 className="font-medium text-text-primary">{f.title}</h3>
+                  <p className="mt-1.5 leading-relaxed text-text-secondary">{f.detail}</p>
+                  {f.quotes.length > 0 && (
+                    <ul className="mt-2 space-y-1.5 border-l-2 border-clay/40 pl-3">
+                      {f.quotes.map((q) => (
+                        <li key={q} className="text-text-primary">
+                          <span className="text-text-secondary">«</span>
+                          {q}
+                          <span className="text-text-secondary">»</span>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                  <p className="mt-2.5 font-medium text-clay">→ {f.action}</p>
+                </article>
+              ))}
+            </div>
+          )}
+          {summary.strengths.length > 0 && (
             <div>
               <p className="mb-2 text-xs font-medium uppercase tracking-wide text-text-secondary">
-                Việc nên cải thiện
+                Điểm khách đang khen (giữ / nhân rộng)
               </p>
-              <ul className="space-y-1.5 rounded-[12px] border border-border/70 bg-sand/40 px-3 py-3 text-sm text-text-primary">
-                {summary.focus.map((line) => (
+              <ul className="space-y-1.5 rounded-[12px] border border-border/70 bg-bg-warm/40 px-3 py-3 text-sm text-text-primary">
+                {summary.strengths.map((line) => (
                   <li key={line} className="flex gap-2">
-                    <span className="mt-1.5 size-1.5 shrink-0 rounded-full bg-terracotta" aria-hidden />
+                    <span className="mt-1.5 size-1.5 shrink-0 rounded-full bg-espresso/50" aria-hidden />
                     <span>{line}</span>
                   </li>
                 ))}

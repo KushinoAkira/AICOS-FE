@@ -10,7 +10,7 @@ import { Banner, Button, EmptyState, QueryBoundary, StatusPill } from "../../com
 import { useToast } from "../../context/ToastContext"
 import { useActiveBranch } from "../../hooks/useActiveBranch"
 import { ordersApi } from "../../lib/api/orders"
-import { isTableSettled, sessionOpsApi } from "../../lib/api/sessionOps"
+import { collectBlockedReason, isTableSettled, sessionOpsApi } from "../../lib/api/sessionOps"
 import { formatVND } from "../../lib/format"
 import { pollWhile, useBranchRealtime } from "../../lib/realtime"
 
@@ -42,6 +42,8 @@ export default function CashierSessionBill({ navigate }: { navigate: (p: Page, p
     enabled: !!tableCode,
   })
   const sessionId = session.data?.id ?? `local-${tableCode}`
+  // A table pays once its drinks are on the table.
+  const notServed = table ? collectBlockedReason(table.orders) : null
 
   const bill = useQuery({
     queryKey: ["session-bill", sessionId, tableCode],
@@ -139,6 +141,7 @@ export default function CashierSessionBill({ navigate }: { navigate: (p: Page, p
                     </Banner>
                   )}
                   {error && <Banner>{error}</Banner>}
+                  {notServed && view.due > 0 && <Banner tone="warn">{notServed}</Banner>}
 
                   <StaffPanel tone="warm">
                     <div className="flex flex-wrap items-start justify-between gap-3">
@@ -179,8 +182,8 @@ export default function CashierSessionBill({ navigate }: { navigate: (p: Page, p
                       <Button
                         className="w-full min-h-11"
                         loading={payCash.isPending}
-                        disabled={Number(received) < view.due}
-                        disabledReason="Số tiền nhận chưa đủ"
+                        disabled={Number(received) < view.due || !!notServed}
+                        disabledReason={notServed ? "Còn món chưa mang ra bàn" : "Số tiền nhận chưa đủ"}
                         onClick={() => payCash.mutate()}
                       >
                         Xác nhận đã nhận tiền
@@ -190,7 +193,7 @@ export default function CashierSessionBill({ navigate }: { navigate: (p: Page, p
                         hoặc
                         <span className="h-px flex-1 bg-border" />
                       </div>
-                      <Button variant="secondary" className="w-full min-h-11" onClick={() => setDigital(true)}>
+                      <Button variant="secondary" className="w-full min-h-11" disabled={!!notServed} disabledReason="Còn món chưa mang ra bàn" onClick={() => setDigital(true)}>
                         Khách chuyển khoản QR
                       </Button>
                       </div>

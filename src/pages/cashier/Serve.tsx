@@ -10,7 +10,13 @@ import { ordersApi, type Order } from "../../lib/api/orders"
 import { formatTime } from "../../lib/format"
 import { pollWhile, useBranchRealtime } from "../../lib/realtime"
 
-/** Serving and handing over: what the bar has finished goes to the table or to the customer who comes to pick it up. */
+/** Served in the last hours, shown so the cashier sees what already went out. */
+const RECENT_MS = 3 * 60 * 60 * 1000
+
+/**
+ * Serving and handing over: only what the bar has finished shows here. "Mang ra bàn" marks it brought to the table; it then moves to
+ * "Đã mang ra bàn". Orders the bar has not finished stay folded away (opened only to cancel one).
+ */
 export default function CashierServe({ navigate }: { navigate: (p: Page) => void }) {
   const qc = useQueryClient()
   const { showToast } = useToast()
@@ -52,14 +58,19 @@ export default function CashierServe({ navigate }: { navigate: (p: Page) => void
       </div>
       <QueryBoundary query={orders}>
         {(rows) => {
-          const ready = rows.filter((o) => o.status === "Ready" && matches(o))
+          // The server keeps a dine-in order "Ready" after it was brought out (until the table closes): deliveredAtUtc tells them apart.
+          const ready = rows.filter((o) => o.status === "Ready" && !o.deliveredAtUtc && matches(o))
+          const served = rows
+            .filter((o) => o.channel === "dine-in" && !!o.deliveredAtUtc && (o.status === "Ready" || o.status === "Served") && matches(o)
+              && Date.now() - Date.parse(o.deliveredAtUtc!) < RECENT_MS)
+            .sort((a, b) => Date.parse(b.deliveredAtUtc!) - Date.parse(a.deliveredAtUtc!))
           const waiting = rows.filter((o) => o.status === "Pending" && matches(o))
           return (
             <div className="space-y-5">
               <StaffPanel
                 tone="warm"
                 title="Sẵn sàng giao"
-                hint={`${ready.length} đơn đang chờ mang ra bàn hoặc giao mang đi.`}
+                hint={`${ready.length} đơn quầy pha chế đã làm xong, đang chờ mang ra bàn hoặc giao mang đi.`}
               >
                 {ready.length === 0 ? (
                   <EmptyState title="Chưa có món nào cần giao" />
@@ -89,7 +100,7 @@ export default function CashierServe({ navigate }: { navigate: (p: Page) => void
                           loading={hand.isPending && hand.variables?.id === o.id}
                           onClick={() => hand.mutate(o)}
                         >
-                          {o.channel === "takeaway" ? "Đã giao cho khách" : "Đã mang ra bàn"}
+                          {o.channel === "takeaway" ? "Giao cho khách" : "Mang ra bàn"}
                         </Button>
                         {o.channel === "takeaway" && (
                           <Button
@@ -107,7 +118,28 @@ export default function CashierServe({ navigate }: { navigate: (p: Page) => void
                 )}
               </StaffPanel>
 
-              <StaffPanel title="Chưa pha — còn hủy được" hint={`${waiting.length} đơn đang chờ quầy pha chế.`}>
+              <StaffPanel title="Đã mang ra bàn" hint={`${served.length} đơn đã mang ra trong 3 giờ qua.`}>
+                {served.length === 0 ? (
+                  <EmptyState title="Chưa mang đơn nào ra bàn" />
+                ) : (
+                  <ul className="divide-y divide-border/80 overflow-hidden rounded-[14px] border border-border/70">
+                    {served.map((o) => (
+                      <li key={o.id} className="flex flex-wrap items-center justify-between gap-3 bg-surface/80 p-3 text-sm">
+                        <span className="text-text-primary">
+                          <b>{o.code}</b> · Bàn {o.tableCode} · {o.lines.map((l) => `${l.qty}× ${l.name}`).join(", ")}
+                        </span>
+                        <span className="font-medium text-state-success">Đã mang ra bàn · {formatTime(o.deliveredAtUtc!)}</span>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </StaffPanel>
+
+              <details className="rounded-[14px] border border-border/70 bg-surface/60 p-4">
+                <summary className="cursor-pointer text-sm text-text-secondary">
+                  {waiting.length} đơn quầy pha chế chưa làm xong — chưa cần mang ra. Mở ra khi cần hủy đơn.
+                </summary>
+                <div className="mt-3">
                 {waiting.length === 0 ? (
                   <EmptyState title="Không có đơn nào đang chờ" />
                 ) : (
@@ -134,7 +166,8 @@ export default function CashierServe({ navigate }: { navigate: (p: Page) => void
                     ))}
                   </ul>
                 )}
-              </StaffPanel>
+                </div>
+              </details>
             </div>
           )
         }}

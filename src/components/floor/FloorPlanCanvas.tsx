@@ -190,13 +190,19 @@ export function FloorPlanCanvas({
   const svgRef = useRef<SVGSVGElement>(null)
   const [zoom, setZoom] = useState(1)
   const [pan, setPan] = useState({ x: 0, y: 0 })
+  // A move is measured from where the drag started, against the layout as it was then: snapping each small step to the grid
+  // separately would round it back to where it was, and a slow drag would not move the table at all.
   const drag = useRef<{
     mode: "move" | "pan"
     id?: string
     lastX: number
     lastY: number
+    startX: number
+    startY: number
     layout: FloorLayoutJson
   } | null>(null)
+  const [dragging, setDragging] = useState(false)
+  const [hovering, setHovering] = useState(false)
 
   const grid = layout.gridSize
 
@@ -213,8 +219,9 @@ export function FloorPlanCanvas({
     const gy = snap(g.y, grid)
 
     if (tool === "pan" || e.button === 1 || (e.button === 0 && e.altKey)) {
-      drag.current = { mode: "pan", lastX: e.clientX, lastY: e.clientY, layout }
+      drag.current = { mode: "pan", lastX: e.clientX, lastY: e.clientY, startX: e.clientX, startY: e.clientY, layout }
       svg.setPointerCapture(e.pointerId)
+      setDragging(true)
       return
     }
 
@@ -233,22 +240,45 @@ export function FloorPlanCanvas({
       return
     }
 
-    if (tool !== "select") {
+    const hit = grab(g.x, g.y)
+    // With a table tool still chosen, pressing on a table that is already there picks it up instead of putting a new one on top.
+    if (tool !== "select" && !hit) {
       onPlace?.(gx, gy)
       return
     }
 
-    const hit = hitTestElement(layout, g.x, g.y)
     onSelect?.(hit?.id ?? null)
     if (hit) {
-      drag.current = { mode: "move", id: hit.id, lastX: g.x, lastY: g.y, layout }
+      drag.current = { mode: "move", id: hit.id, lastX: g.x, lastY: g.y, startX: g.x, startY: g.y, layout }
       svg.setPointerCapture(e.pointerId)
+      setDragging(true)
     }
+  }
+
+  /** The element under the pointer, with a few units of slack around small tables so they are easy to catch. */
+  const grab = (x: number, y: number) => {
+    const exact = hitTestElement(layout, x, y)
+    if (exact) return exact
+    const slack = Math.max(4, grid / 2)
+    for (let i = layout.elements.length - 1; i >= 0; i--) {
+      const el = layout.elements[i]
+      if (el.type !== "table") continue
+      if (x >= el.x - slack && x <= el.x + el.w + slack && y >= el.y - slack && y <= el.y + el.h + slack) return el
+    }
+    return null
   }
 
   const onPointerMove = (e: ReactPointerEvent<SVGSVGElement>) => {
     const d = drag.current
-    if (!d) return
+    if (!d) {
+      const svg = svgRef.current
+      if (svg && editable && (tool === "select" || tool.startsWith("table-"))) {
+        const g = clientToGrid(svg, e.clientX, e.clientY, pan, zoom)
+        const over = grab(g.x, g.y) !== null
+        if (over !== hovering) setHovering(over)
+      }
+      return
+    }
     if (d.mode === "pan") {
       setPan((p) => ({ x: p.x + (e.clientX - d.lastX), y: p.y + (e.clientY - d.lastY) }))
       d.lastX = e.clientX
@@ -258,19 +288,18 @@ export function FloorPlanCanvas({
     const svg = svgRef.current
     if (!svg || !d.id || !onLayoutChange) return
     const g = clientToGrid(svg, e.clientX, e.clientY, pan, zoom)
-    const dx = g.x - d.lastX
-    const dy = g.y - d.lastY
-    if (Math.abs(dx) < 0.5 && Math.abs(dy) < 0.5) return
-    const next = moveElement(d.layout, d.id, dx, dy, { widthUnits, heightUnits }, grid)
-    d.layout = next
+    if (Math.abs(g.x - d.lastX) < 0.5 && Math.abs(g.y - d.lastY) < 0.5) return
     d.lastX = g.x
     d.lastY = g.y
-    onLayoutChange(next)
+    onLayoutChange(moveElement(d.layout, d.id, g.x - d.startX, g.y - d.startY, { widthUnits, heightUnits }, grid))
   }
 
   const onPointerUp = () => {
     drag.current = null
+    setDragging(false)
   }
+
+  const cursor = dragging ? "grabbing" : hovering ? "grab" : tool === "pan" ? "grab" : editable && tool !== "select" ? "crosshair" : "default"
 
   const draftD =
     draftWall.length > 0
@@ -284,6 +313,7 @@ export function FloorPlanCanvas({
         role="img"
         aria-label="Sơ đồ tầng"
         className="h-full w-full touch-none"
+        style={{ cursor }}
         viewBox={`0 0 ${widthUnits} ${heightUnits}`}
         onWheel={onWheel}
         onPointerDown={onPointerDown}
@@ -311,7 +341,7 @@ export function FloorPlanCanvas({
         </g>
       </svg>
       <div className="pointer-events-none absolute bottom-2 right-2 rounded-md bg-surface/90 px-2 py-1 text-xs text-text-secondary">
-        {Math.round(zoom * 100)}% · lăn chuột phóng to · Alt+kéo để xoay khung
+        {Math.round(zoom * 100)}% · lăn chuột phóng to · Alt+kéo để di chuyển khung
       </div>
     </div>
   )

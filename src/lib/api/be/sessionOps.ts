@@ -111,6 +111,10 @@ function isUnavailable(e: unknown): boolean {
   return e instanceof ApiError && (e.status === 404 || e.status === 501 || e.status === 503)
 }
 
+function isLegacyTable(e: unknown): boolean {
+  return e instanceof ApiError && e.code === "billing.legacy_payment"
+}
+
 function fromOrderingBill(sessionId: string, branchId: string, raw: Raw): SessionBillView {
   const orders = recs(raw.orders)
   const lines = orders.flatMap((o) =>
@@ -201,7 +205,9 @@ async function loadBill(sessionId: string, table?: TableRow | null): Promise<Ses
     const raw = rec(await http.get<Raw>("/payments/bills", { query: { sessionId } }))
     if (str(raw.id)) return fromPaymentsBill(raw)
   } catch (e) {
-    if (!isUnavailable(e)) throw e
+    // Orders placed on the table outside a QR session (e.g. at the counter) cannot join a session bill:
+    // collect them order by order instead of blocking the cashier.
+    if (!isUnavailable(e) && !isLegacyTable(e)) throw e
   }
 
   try {

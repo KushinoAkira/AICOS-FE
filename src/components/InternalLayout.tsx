@@ -130,24 +130,24 @@ const navMap: Record<StaffRole, NavGroup[]> = {
     ] },
   ],
   barista: [{ items: [
-    item("barista-queue", "Hàng đợi pha chế", "cup"),
+    item("barista-queue", "Hàng chờ pha chế", "cup"),
     item("floor-plan-view", "Sơ đồ tầng", "map"),
     item("cashier-shift", "Ca làm việc", "clock2"),
-    item("staff-orders", "Đơn hàng", "list"),
+    item("staff-orders", "Hóa đơn / đơn", "list"),
     item("my-payslips", "Phiếu lương", "cash"),
   ] }],
   cashier: [
     { items: [
       item("cashier-home", "Trang chủ", "grid"),
-      item("cashier-overview", "Tổng quan thu ngân", "chart"),
-      item("cashier-pos", "Tạo đơn", "cash"),
-      item("kiosk", "Kiosk khách tự gọi", "cup"),
+      item("cashier-tables", "Sơ đồ bàn", "table"),
+      item("cashier-pos", "Bán hàng", "cash"),
+      item("staff-orders", "Hóa đơn", "list"),
+      item("cashier-shift", "Ca thu ngân", "clock2"),
+      item("cashier-overview", "Báo cáo", "chart"),
       item("cashier-payments", "Thanh toán cần xử lý", "card"),
-      item("cashier-tables", "Bàn và bill", "table"),
-      item("floor-plan-view", "Sơ đồ tầng", "map"),
       item("cashier-serve", "Phục vụ và giao món", "cup"),
-      item("cashier-shift", "Ca làm việc", "clock2"),
-      item("staff-orders", "Đơn hàng", "list"),
+      item("kiosk", "Kiosk khách tự gọi", "cup"),
+      item("floor-plan-view", "Sơ đồ tầng", "map"),
       item("my-payslips", "Phiếu lương", "cash"),
     ] },
   ],
@@ -366,9 +366,17 @@ function Sidebar({ role, activePage, navigate, onClose }: { role: StaffRole; act
   const closeRef = useRef<HTMLButtonElement>(null)
   const shop = role !== "superAdmin" && brand.kind === "ready" ? brand.brand : null
   const markColor = shop?.brandColor || "#C97B4A"
+  /** POS counter roles match Windows DesktopColors.primaryDark (#4A2F1F). */
+  const posShell = role === "barista" || role === "cashier"
   useEffect(() => { closeRef.current?.focus() }, [])
   return (
-    <div className="flex h-full w-full flex-col overflow-y-auto bg-gradient-to-b from-ink-lift via-espresso to-[#5A3F2C] text-bg-base">
+    <div
+      className={`flex h-full w-full flex-col overflow-y-auto text-bg-base ${
+        posShell
+          ? "bg-gradient-to-b from-[#4A2F1F] via-[#3F2919] to-[#2E1C12]"
+          : "bg-gradient-to-b from-ink-lift via-espresso to-[#5A3F2C]"
+      }`}
+    >
       <div className="flex items-start justify-between px-5 pb-5 pt-6">
         <div className="min-w-0 flex-1">
           <div className="flex items-center gap-2.5 min-w-0">
@@ -452,7 +460,7 @@ function Sidebar({ role, activePage, navigate, onClose }: { role: StaffRole; act
                       type="button"
                       aria-current={active ? "page" : undefined}
                       onClick={() => navigate(it.id as Page)}
-                      className={`flex w-full items-center gap-3 rounded-[10px] px-3 py-2 text-left text-sm font-medium transition-colors ${active ? "bg-white/15 text-bg-base" : "text-bg-base/70 hover:bg-white/5 hover:text-bg-base"}`}
+                      className={`flex w-full items-center gap-3 rounded-[12px] px-3 py-[11px] text-left text-sm transition-colors ${active ? "bg-[#B8805A] font-extrabold text-[#F6EBDF]" : "font-semibold text-[#F6EBDF]/70 hover:bg-white/10 hover:text-[#F6EBDF]"}`}
                     >
                       <span className={active ? "" : "opacity-75"}>{it.icon}</span>
                       <span className="min-w-0 flex-1 truncate">{it.label}</span>

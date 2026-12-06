@@ -65,13 +65,84 @@ describe("summarizeFeedbackAnalysis", () => {
     expect(summary.analyzed).toBe(3)
     expect(summary.withoutComment).toBe(1)
     expect(summary.bySentiment).toEqual({ positive: 1, neutral: 0, negative: 2 })
-    expect(summary.findings.some((f) => f.title.includes("Tốc độ"))).toBe(true)
-    expect(summary.findings.some((f) => f.title.includes("Giá"))).toBe(true)
-    const speed = summary.findings.find((f) => f.title.includes("Tốc độ"))
+    expect(
+      summary.findings.some((f) => /Tốc độ|Thời gian chờ|OP005|chờ|30 phút/i.test(f.title + f.quotes.join(" "))),
+    ).toBe(true)
+    expect(summary.findings.some((f) => /Giá|PRICE|đắt/i.test(f.title + f.quotes.join(" ")))).toBe(true)
+    const speed = summary.findings.find((f) =>
+      /Tốc độ|Thời gian chờ|OP005|chờ/i.test(f.title + f.quotes.join(" ")),
+    )
     expect(speed?.quotes.some((q) => /30 phút|chờ/i.test(q))).toBe(true)
     expect(speed?.action.length).toBeGreaterThan(20)
     expect(summary.strengths.length).toBeGreaterThan(0)
     expect(summary.headline).toContain("3 góp ý")
-    expect(summary.headline).toMatch(/tiêu cực|nguyên văn/i)
+    expect(summary.headline).toMatch(/tiêu cực|nguyên văn|KB/i)
+  })
+
+  it("surfaces soft NEUTRAL complaints like noise as aspect findings", () => {
+    const rows = [
+      row({ id: "1", comment: "Lan nay on hon lan truoc.", rating: 3 }),
+      row({ id: "2", comment: "Banh ngon, cafe ok.", rating: 5 }),
+    ]
+    const commented = commentsForAnalyze(rows)
+    const summary = summarizeFeedbackAnalysis(
+      rows,
+      {
+        available: true,
+        model: "phobert-base-v2 int8",
+        items: [
+          { sentiment: "NEUTRAL", confidence: 0.7, aspects: ["ambience"], aspectLabels: ["Không gian"] },
+          { sentiment: "POSITIVE", confidence: 0.9, aspects: ["drink"], aspectLabels: ["Đồ uống"] },
+        ],
+      },
+      commented,
+    )
+    expect(summary.bySentiment.negative).toBe(0)
+    expect(summary.kbVersion).toMatch(/kb/i)
+    const space = summary.findings.find(
+      (f) => f.title.includes("Không gian") || f.title.includes("cửa hàng") || /STORE|ồn|ambience/i.test(f.title + f.detail),
+    )
+    expect(space || summary.findings.some((f) => f.quotes.some((q) => /on hon/i.test(q)))).toBeTruthy()
+    expect(summary.findings.some((f) => f.quotes.some((q) => /on hon|ồn/i.test(q)))).toBe(true)
+  })
+
+  it("emits operational issue findings from KB (slow service)", () => {
+    const rows = [row({ id: "1", comment: "Cho lau qua, doi gan 20 phut.", rating: 2 })]
+    const commented = commentsForAnalyze(rows)
+    const summary = summarizeFeedbackAnalysis(
+      rows,
+      {
+        available: true,
+        model: "phobert-base-v2 int8",
+        items: [{ sentiment: "NEGATIVE", confidence: 0.9, aspects: ["speed"], aspectLabels: ["Tốc độ"] }],
+      },
+      commented,
+    )
+    expect(summary.findings.some((f) => f.issueCode === "OP005" || /OP005|chờ|chậm/i.test(f.title))).toBe(true)
+    expect(summary.findings.some((f) => f.severity === "HIGH" || f.severity === "CRITICAL")).toBe(true)
+  })
+
+  it("does not put praise like phục vụ nhanh into waiting-time complaint quotes", () => {
+    const rows = [
+      row({ id: "1", comment: "Cho hoi lau nhung chat luong tot.", rating: 3 }),
+      row({ id: "2", comment: "Phuc vu nhanh, se quay lai.", rating: 5 }),
+    ]
+    const commented = commentsForAnalyze(rows)
+    const summary = summarizeFeedbackAnalysis(
+      rows,
+      {
+        available: true,
+        model: "phobert-base-v2 int8",
+        items: [
+          { sentiment: "NEUTRAL", confidence: 0.7, aspects: ["speed"], aspectLabels: ["Tốc độ"] },
+          { sentiment: "POSITIVE", confidence: 0.9, aspects: ["speed"], aspectLabels: ["Tốc độ"] },
+        ],
+      },
+      commented,
+    )
+    const wait = summary.findings.find((f) => /chờ|Tốc độ|OP005/i.test(f.title))
+    expect(wait).toBeTruthy()
+    expect(wait?.quotes.some((q) => /nhanh|quay lai/i.test(q))).toBe(false)
+    expect(wait?.quotes.some((q) => /cho hoi lau|chờ/i.test(q))).toBe(true)
   })
 })

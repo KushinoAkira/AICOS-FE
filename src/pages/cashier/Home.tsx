@@ -33,10 +33,10 @@ const ic = (d: string, size = 20) => (
 type Quick = { label: string; sub: string; icon: string; page?: Page; primary?: boolean; disabledReason?: string }
 
 const QUICK: Quick[] = [
-  { label: "Thanh toán bàn", sub: "Thu tiền theo bàn", icon: "M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h3v3h-3z", page: "cashier-tables" },
-  { label: "Đơn mang về", sub: "Đơn takeaway của quầy", icon: "M5 8h11v6a5 5 0 01-5 5h-1a5 5 0 01-5-5zM16 10h2a2 2 0 010 4h-2M8 3v2M11 3v2", page: "staff-orders" },
-  { label: "Tách Bill", sub: "Chưa mở", icon: "M4 6h16M4 12h6M14 12h6M4 18h16M10 9l4 3-4 3", disabledReason: "Phân bổ xem từ Bill; thanh toán nhóm chưa được mở." },
-  { label: "Chuyển bàn", sub: "Chưa mở", icon: "M3 7h18M3 12h18M9 7v10M15 7v10", page: "cashier-tables", disabledReason: "Backend chưa xác nhận bật chuyển bàn bền vững." },
+  { label: "Đơn tại bàn", sub: "Sơ đồ bàn và bill phiên", icon: "M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h3v3h-3z", page: "cashier-tables", primary: true },
+  { label: "Đơn mang về", sub: "Takeaway / mang đi", icon: "M5 8h11v6a5 5 0 01-5 5h-1a5 5 0 01-5-5zM16 10h2a2 2 0 010 4h-2M8 3v2M11 3v2", page: "staff-orders" },
+  { label: "Bán tại quầy", sub: "POS tạo đơn nhanh", icon: "M4 6h16v12H4zM8 10h8M8 14h5", page: "cashier-pos" },
+  { label: "Tra cứu hóa đơn", sub: "Lịch sử đơn tại chi nhánh", icon: "M4 6h16M4 12h16M4 18h10", page: "staff-orders" },
   { label: "Lịch sử giao dịch", sub: "Khoản thu đã xác nhận", icon: "M3 12a9 9 0 109-9 9 9 0 00-7 3.4M3 4v4h4M12 8v4l3 2", page: "cashier-overview" },
   { label: "Ca thu ngân", sub: "Mở / kết ca và kiểm đếm", icon: "M5 11h14v10H5zM8 11V7a4 4 0 118 0v4", page: "cashier-shift" },
 ]
@@ -112,6 +112,55 @@ export default function CashierHome({ navigate }: { navigate: (p: Page, params?:
             {openShift ? "Đang trong ca" : "Chưa vào ca"}
           </span>
         </header>
+
+        {/* Desktop-parity KPI row (CashierHomeView._KpiRow) */}
+        <section className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4 motion-safe:animate-[rise-in_0.55s_ease_both] [animation-delay:40ms]">
+          {(
+            [
+              {
+                key: "cash",
+                label: "Tiền mặt đã thu",
+                value: dash.collectionsUnavailable ? "—" : formatVND(dash.cashTotal),
+                icon: "M3 7h18v10H3zM12 14a2 2 0 100-4 2 2 0 000 4z",
+                note: null as string | null,
+              },
+              {
+                key: "qr",
+                label: "Thanh toán QR",
+                value: dash.collectionsUnavailable ? "—" : formatVND(dash.qrTotal),
+                icon: "M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h3v3h-3z",
+                note: !dash.collectionsUnavailable && dash.otherTotal > 0 ? `Khác: ${formatVND(dash.otherTotal)}` : null,
+              },
+              {
+                key: "total",
+                label: "Tổng thu đã xác nhận",
+                value: dash.collectionsUnavailable ? "—" : formatVND(totalToday),
+                icon: "M5 20V10M12 20V4M19 20v-7",
+                note: "Không phải doanh thu thuần",
+              },
+              {
+                key: "count",
+                label: "Giao dịch hôm nay",
+                value: dash.collectionsUnavailable ? "—" : String(dash.receiptCount),
+                icon: "M4 6h16M4 12h16M4 18h10",
+                note: null,
+              },
+            ] as const
+          ).map((k) => (
+            <article key={k.key} className="rounded-[20px] border border-border bg-surface p-4 shadow-[0_10px_24px_-22px_rgb(36_22_16/0.45)]">
+              <div className="flex items-start gap-3">
+                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[12px] bg-sand text-clay">
+                  {ic(k.icon, 20)}
+                </span>
+                <div className="min-w-0">
+                  <p className="text-[12.5px] font-medium text-text-secondary">{k.label}</p>
+                  <p className="mt-1 font-serif text-[1.55rem] leading-none tabular-nums text-text-primary">{k.value}</p>
+                  {k.note && <p className="mt-1.5 text-[11.5px] text-text-secondary">{k.note}</p>}
+                </div>
+              </div>
+            </article>
+          ))}
+        </section>
 
         {/* Shift hero + quick actions */}
         <div className="flex flex-wrap items-stretch gap-6">
@@ -250,7 +299,12 @@ export default function CashierHome({ navigate }: { navigate: (p: Page, params?:
         {/* Money shift card + payment structure */}
         <div className="flex flex-wrap items-stretch gap-6">
           <section className="flex min-w-0 flex-[1_1_24rem] flex-col gap-4 rounded-[28px] border border-border bg-surface p-7 motion-safe:animate-[rise-in_0.55s_ease_both] [animation-delay:140ms]">
-            <h2 className="font-serif text-2xl font-normal text-text-primary">Ca thu ngân</h2>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h2 className="font-serif text-2xl font-normal text-text-primary">Ca thu ngân</h2>
+              <span className={`rounded-full px-3 py-1 text-[11px] font-extrabold tracking-wide ${money ? "bg-[#DFF3E4] text-[#1F6B3A]" : "bg-[#FBE3CF] text-[#8A5A2B]"}`}>
+                {money ? "ĐANG MỞ" : "CHƯA MỞ CA"}
+              </span>
+            </div>
             {dash.shiftsUnavailable ? (
               <Banner>Backend chưa bật ca thu ngân (CashierShifts) — số liệu két tạm ẩn.</Banner>
             ) : money ? (

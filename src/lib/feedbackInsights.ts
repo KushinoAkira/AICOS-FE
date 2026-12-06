@@ -1,4 +1,14 @@
 import type { Feedback, FeedbackAnalysis } from "./api/engage"
+import {
+  COMPLAINT_CUES,
+  KB_VERSION,
+  enrichWithKb,
+  foldVi,
+  severityLabel,
+  severityTone,
+  type KbEnrichedItem,
+  type Severity,
+} from "./feedbackKb"
 
 export type AiSentiment = "POSITIVE" | "NEUTRAL" | "NEGATIVE"
 
@@ -8,6 +18,9 @@ export interface FeedbackItemInsight {
   confidence: number
   aspects: string[]
   aspectLabels: string[]
+  overallLabel?: KbEnrichedItem["overallLabel"]
+  issues?: { code: string; name: string; severity: Severity }[]
+  maxSeverity?: Severity | null
 }
 
 export interface AspectStat {
@@ -23,6 +36,8 @@ export interface InsightFinding {
   quotes: string[]
   action: string
   tone: "danger" | "warn" | "ok"
+  severity?: Severity
+  issueCode?: string
 }
 
 export interface FeedbackInsightSummary {
@@ -30,15 +45,13 @@ export interface FeedbackInsightSummary {
   analyzed: number
   withoutComment: number
   model?: string
+  kbVersion?: string
   bySentiment: { positive: number; neutral: number; negative: number }
+  mixedCount: number
   topAspects: AspectStat[]
-  /** Short brief for the manager / brand owner. */
   headline: string
-  /** Concrete improvement actions (legacy list; prefer `findings` when present). */
   focus: string[]
-  /** Detailed topic findings with quotes + next steps. */
   findings: InsightFinding[]
-  /** Praise lines worth repeating in training / replies. */
   strengths: string[]
   byId: Record<string, FeedbackItemInsight>
 }
@@ -49,12 +62,13 @@ const SENTIMENT_LABEL: Record<AiSentiment, string> = {
   NEGATIVE: "tiêu cực",
 }
 
-const ASPECT_ACTION: Record<string, string> = {
-  "Đồ uống": "Rà soát công thức / máy pha ở các ca đông; thử lại vị các món khách nhắc và chỉnh nếu lệch chuẩn.",
-  "Phục vụ": "Nhắc ca về thái độ chào hỏi và tốc độ phản hồi; ưu tiên trả lời trực tiếp các góp ý này trên trang Phản hồi.",
-  "Giá": "Đối chiếu giá / size / khuyến mãi với quán cạnh; nếu giữ giá thì giải thích rõ giá trị (size, topping, combo) khi trả lời khách.",
-  "Không gian": "Kiểm tra ồn, chỗ ngồi, vệ sinh, nhạc; ghi nhận khung giờ khách phàn nàn để điều chỉnh.",
-  "Tốc độ": "Theo dõi thời gian chờ lúc cao điểm; cân nhắc thêm người hoặc ưu tiên mang đi khi hàng dài.",
+/** PhoBERT leaves many soft complaints (ồn, chờ hơi lâu…) as NEUTRAL — still surface them. */
+function isAspectConcern(sentiment: AiSentiment, rating: number, text: string): boolean {
+  if (sentiment === "NEGATIVE") return true
+  if (sentiment === "POSITIVE") return false
+  if (rating <= 3) return true
+  const folded = ` ${foldVi(text)} `
+  return COMPLAINT_CUES.some((c) => folded.includes(c))
 }
 
 /** Comments only, newest first, capped for `/feedback/analyze` (max 100). */
@@ -101,6 +115,24 @@ function quotesFor(
   return out
 }
 
+function emptySummary(
+  partial: Partial<FeedbackInsightSummary> &
+    Pick<FeedbackInsightSummary, "headline" | "findings" | "focus" | "withoutComment">,
+): FeedbackInsightSummary {
+  return {
+    available: false,
+    analyzed: 0,
+    model: undefined,
+    kbVersion: KB_VERSION,
+    bySentiment: { positive: 0, neutral: 0, negative: 0 },
+    mixedCount: 0,
+    topAspects: [],
+    strengths: [],
+    byId: {},
+    ...partial,
+  }
+}
+
 /** When PhoBERT is down: still brief the manager from star ratings + unanswered replies. */
 function starBasedBrief(rows: Feedback[], withoutComment: number): FeedbackInsightSummary {
   const positive = rows.filter((r) => groupOf(r.rating) === "positive").length
@@ -112,14 +144,14 @@ function starBasedBrief(rows: Feedback[], withoutComment: number): FeedbackInsig
 
   const findings: InsightFinding[] = []
   if (negative > 0 || neutral > 0) {
-    const quotes = lowRows.slice(0, 3).map((r) => clipQuote(`${r.rating}★ — ${r.comment}`))
     findings.push({
       title: `Điểm thấp theo sao (${negative} đơn 1 sao, ${neutral} đơn 2–3 sao)`,
       detail:
         "Mô hình đọc chữ chưa sẵn sàng nên báo cáo dựa trên số sao. Các dòng có chữ ở mức ≤3 sao cần đọc tay và trả lời trước.",
-      quotes,
+      quotes: lowRows.slice(0, 3).map((r) => clipQuote(`${r.rating}★ — ${r.comment}`)),
       action: "Mở từng đánh giá ≤3 sao, xin lỗi ngắn và hỏi rõ món / ca / thời điểm để xử lý.",
       tone: negative > 0 ? "danger" : "warn",
+      severity: negative > 0 ? "HIGH" : "MEDIUM",
     })
   }
   if (unansweredLow > 0) {
@@ -129,6 +161,8 @@ function starBasedBrief(rows: Feedback[], withoutComment: number): FeedbackInsig
       quotes: [],
       action: "Trả lời hết các đơn ≤3 sao trong ngày; ghi nhận lý do để bàn với ca trưởng.",
       tone: "warn",
+      severity: "MEDIUM",
+      issueCode: "OP012",
     })
   }
 
@@ -149,21 +183,10 @@ function starBasedBrief(rows: Feedback[], withoutComment: number): FeedbackInsig
         ? `Có ${rows.length} phản hồi (điểm TB ${avg.toFixed(1)}★) nhưng khách chưa viết góp ý chữ để AI đọc.`
         : `Báo cáo nhanh theo sao: TB ${avg.toFixed(1)}★ trên ${rows.length} phản hồi (${positive} tích cực, ${neutral} trung tính, ${negative} tiêu cực). Mô hình AI đọc chữ chưa sẵn sàng — vẫn ưu tiên xử lý các điểm thấp.`
 
-  return {
-    available: false,
-    analyzed: 0,
-    withoutComment,
-    bySentiment: { positive: 0, neutral: 0, negative: 0 },
-    topAspects: [],
-    headline,
-    focus,
-    findings,
-    strengths: [],
-    byId: {},
-  }
+  return emptySummary({ headline, findings, focus, withoutComment })
 }
 
-/** Pure aggregation from analyze API + the feedback list that was sent. */
+/** Pure aggregation from analyze API + the feedback list that was sent (+ F&B KB post-process). */
 export function summarizeFeedbackAnalysis(
   rows: Feedback[],
   analysis: FeedbackAnalysis | null | undefined,
@@ -176,25 +199,53 @@ export function summarizeFeedbackAnalysis(
 
   const byId: Record<string, FeedbackItemInsight> = {}
   const bySentiment = { positive: 0, neutral: 0, negative: 0 }
-  const aspectMap = new Map<string, AspectStat & { negIds: string[]; posIds: string[] }>()
+  let mixedCount = 0
+  const ratingById = new Map(rows.map((r) => [r.id, r.rating]))
+  const aspectMap = new Map<
+    string,
+    AspectStat & { negIds: string[]; posIds: string[]; concernIds: string[]; recommendation?: string }
+  >()
+  const issueBuckets = new Map<
+    string,
+    { code: string; name: string; severity: Severity; ids: string[]; recommendation: string }
+  >()
 
   const n = Math.min(commented.length, analysis.items.length)
   for (let i = 0; i < n; i++) {
     const row = commented[i]!
-    const item = analysis.items[i]!
-    const sentiment = item.sentiment
+    const raw = analysis.items[i]!
+    const enriched = enrichWithKb(row.text, {
+      sentiment: raw.sentiment,
+      confidence: raw.confidence,
+      aspects: raw.aspects ?? [],
+      aspectLabels: raw.aspectLabels,
+    })
+    const sentiment = enriched.sentiment
     if (sentiment === "POSITIVE") bySentiment.positive += 1
     else if (sentiment === "NEGATIVE") bySentiment.negative += 1
     else bySentiment.neutral += 1
+    if (enriched.overallLabel === "MIXED") mixedCount += 1
 
-    const labels =
-      item.aspectLabels?.length
-        ? item.aspectLabels
-        : (item.aspects ?? []).map((a) => a)
+    const rating = ratingById.get(row.id) ?? 3
+    const concern = isAspectConcern(sentiment, rating, row.text)
+    const labels = enriched.aspectLabels.length
+      ? enriched.aspectLabels
+      : raw.aspectLabels?.length
+        ? raw.aspectLabels
+        : (raw.aspects ?? [])
+
     for (const label of labels) {
       const key = label.trim()
       if (!key) continue
-      const cur = aspectMap.get(key) ?? { label: key, count: 0, negativeCount: 0, negIds: [], posIds: [] }
+      const cur = aspectMap.get(key) ?? {
+        label: key,
+        count: 0,
+        negativeCount: 0,
+        negIds: [],
+        posIds: [],
+        concernIds: [],
+        recommendation: enriched.recommendation,
+      }
       cur.count += 1
       if (sentiment === "NEGATIVE") {
         cur.negativeCount += 1
@@ -202,22 +253,40 @@ export function summarizeFeedbackAnalysis(
       } else if (sentiment === "POSITIVE") {
         cur.posIds.push(row.id)
       }
+      if (concern) cur.concernIds.push(row.id)
+      if (!cur.recommendation) cur.recommendation = enriched.recommendation
       aspectMap.set(key, cur)
+    }
+
+    for (const iss of enriched.issues) {
+      if (sentiment === "POSITIVE" && iss.severity !== "CRITICAL") continue
+      const b = issueBuckets.get(iss.code) ?? {
+        code: iss.code,
+        name: iss.name,
+        severity: iss.severity,
+        ids: [],
+        recommendation: iss.recommendation,
+      }
+      b.ids.push(row.id)
+      issueBuckets.set(iss.code, b)
     }
 
     byId[row.id] = {
       feedbackId: row.id,
       sentiment,
-      confidence: item.confidence,
-      aspects: item.aspects ?? [],
+      confidence: enriched.confidence,
+      aspects: enriched.aspectCodes,
       aspectLabels: labels,
+      overallLabel: enriched.overallLabel,
+      issues: enriched.issues.map((x) => ({ code: x.code, name: x.name, severity: x.severity })),
+      maxSeverity: enriched.maxSeverity,
     }
   }
 
   const analyzed = n
   const topAspects = [...aspectMap.values()]
     .sort((a, b) => b.count - a.count || b.negativeCount - a.negativeCount)
-    .slice(0, 5)
+    .slice(0, 6)
     .map(({ label, count, negativeCount }) => ({ label, count, negativeCount }))
 
   const parts = [
@@ -230,53 +299,108 @@ export function summarizeFeedbackAnalysis(
     analysis.model && !/phobert/i.test(analysis.model)
       ? ` (bộ gán nhãn ${analysis.model}; gắn PhoBERT ONNX để chính xác hơn)`
       : ""
-  let headline = `AI đã đọc ${analyzed} góp ý chữ${modelNote}. Phân bổ cảm xúc: ${parts.join(", ")}.`
+  let headline = `AI đã đọc ${analyzed} góp ý chữ${modelNote} (KB ${KB_VERSION}). Phân bổ cảm xúc: ${parts.join(", ")}.`
+  if (mixedCount > 0) {
+    headline += ` ${mixedCount} dòng có sắc thái kết hợp (ví dụ ngon nhưng chờ lâu).`
+  }
   if (topAspects[0]) {
     headline += ` Chủ đề nhắc nhiều nhất là «${topAspects[0].label}» (${topAspects[0].count}/${analyzed} dòng).`
   }
+  const concernAspects = [...aspectMap.values()].filter((a) => a.concernIds.length > 0)
+  const concernTotal = concernAspects.reduce((s, a) => s + a.concernIds.length, 0)
   if (bySentiment.negative > 0) {
     headline += ` Có ${bySentiment.negative} góp ý mang sắc thái tiêu cực — phần dưới liệt kê nguyên văn và việc cần làm.`
+  } else if (concernTotal > 0) {
+    headline += ` Có ${concernAspects.length} chủ đề khách nhắc theo hướng cần cải thiện (ồn, chờ, giá…) dù AI gắn trung tính — xem nguyên văn bên dưới.`
   } else if (bySentiment.positive >= analyzed * 0.6) {
     headline += " Phần lớn khách đang khen; vẫn nên trả lời các điểm trung tính / chưa phản hồi."
   }
 
   const findings: InsightFinding[] = []
-  const hot = [...aspectMap.values()]
-    .filter((a) => a.negativeCount > 0)
-    .sort((a, b) => b.negativeCount - a.negativeCount || b.count - a.count)
-    .slice(0, 4)
 
-  for (const a of hot) {
-    const quotes = quotesFor(commented, byId, { label: a.label, sentiment: "NEGATIVE", limit: 3 })
-    // Also include neutrals mentioning the aspect if few negatives
-    if (quotes.length < 2) {
-      for (const q of quotesFor(commented, byId, { label: a.label, limit: 3 })) {
-        if (!quotes.includes(q)) quotes.push(q)
-        if (quotes.length >= 3) break
-      }
+  // Critical / operational issues first (evidence-based)
+  const rankedIssues = [...issueBuckets.values()].sort((a, b) => {
+    const rank = { CRITICAL: 4, HIGH: 3, MEDIUM: 2, LOW: 1 }
+    return rank[b.severity] - rank[a.severity] || b.ids.length - a.ids.length
+  })
+  for (const iss of rankedIssues.slice(0, 4)) {
+    const quotes: string[] = []
+    for (const id of iss.ids) {
+      const row = commented.find((c) => c.id === id)
+      if (row) quotes.push(clipQuote(row.text))
+      if (quotes.length >= 3) break
     }
-    const pct = Math.round((a.negativeCount / a.count) * 100)
     findings.push({
-      title: `${a.label}: ${a.negativeCount}/${a.count} góp ý tiêu cực (${pct}%)`,
+      title: `${iss.code} · ${iss.name} (${iss.ids.length} góp ý · mức ${severityLabel(iss.severity)})`,
       detail:
-        quotes.length > 0
-          ? `Khách đang nhắc «${a.label}» với sắc thái xấu. Dưới đây là nguyên văn (rút gọn) để quản lý nắm đúng vấn đề, không chỉ đếm số.`
-          : `Khách gắn chủ đề «${a.label}» với cảm xúc tiêu cực nhưng câu chữ ngắn — vẫn nên kiểm tra ca gần đây.`,
+        iss.severity === "CRITICAL"
+          ? "Cảnh báo cần người xác minh — AI không tự kết luận sự cố sức khỏe / an toàn thực phẩm."
+          : `KB gắn mã vận hành ${iss.code} từ bằng chứng trong góp ý (không suy diễn nguyên nhân nếu chưa đủ dữ liệu).`,
       quotes,
-      action: ASPECT_ACTION[a.label] ?? `Ưu tiên kiểm tra quy trình liên quan «${a.label}» và trả lời từng khách đã góp ý.`,
-      tone: a.negativeCount >= 2 || pct >= 40 ? "danger" : "warn",
+      action: iss.recommendation,
+      tone: severityTone(iss.severity),
+      severity: iss.severity,
+      issueCode: iss.code,
     })
   }
 
-  // Negative comments with no aspect still matter
-  const bareNeg = commented.filter((c) => byId[c.id]?.sentiment === "NEGATIVE" && (byId[c.id]?.aspectLabels.length ?? 0) === 0)
-  if (bareNeg.length > 0 && findings.length < 4) {
+  const hot = [...aspectMap.values()]
+    .filter((a) => a.concernIds.length > 0)
+    .sort(
+      (a, b) =>
+        b.concernIds.length - a.concernIds.length ||
+        b.negativeCount - a.negativeCount ||
+        b.count - a.count,
+    )
+    .slice(0, 4)
+
+  for (const a of hot) {
+    if (findings.length >= 6) break
+    // Skip if an issue finding already covers the same quotes heavily
+    const concernSet = new Set(a.concernIds)
+    const quotes: string[] = []
+    for (const row of commented) {
+      if (!concernSet.has(row.id)) continue
+      const insight = byId[row.id]
+      if (!insight) continue
+      // Never pad complaint findings with praise (e.g. «phục vụ nhanh, sẽ quay lại»).
+      if (insight.sentiment === "POSITIVE") continue
+      if (!insight.aspectLabels.includes(a.label) && !insight.aspects.includes(a.label)) continue
+      quotes.push(clipQuote(row.text))
+      if (quotes.length >= 3) break
+    }
+    const hard = a.negativeCount
+    const soft = a.concernIds.length - hard
+    const title =
+      hard > 0
+        ? `${a.label}: ${hard}/${a.count} góp ý tiêu cực` +
+          (soft > 0 ? `, thêm ${soft} dòng trung tính cần xem` : ` (${Math.round((hard / a.count) * 100)}%)`)
+        : `${a.label}: ${a.concernIds.length} góp ý cần xem (phàn nàn nhẹ / AI gắn trung tính)`
+    const sev: Severity = hard >= 2 ? "HIGH" : "MEDIUM"
+    findings.push({
+      title,
+      detail:
+        quotes.length > 0
+          ? `Khách nhắc «${a.label}». PhoBERT + KB đối chiếu từ điển F&B; nguyên văn bên dưới để quản lý xử lý có bằng chứng.`
+          : `Khách gắn chủ đề «${a.label}» nhưng câu chữ ngắn — vẫn nên kiểm tra ca gần đây.`,
+      quotes,
+      action: a.recommendation ?? `Ưu tiên kiểm tra quy trình liên quan «${a.label}» và trả lời từng khách đã góp ý.`,
+      tone: severityTone(sev),
+      severity: sev,
+    })
+  }
+
+  const bareNeg = commented.filter(
+    (c) => byId[c.id]?.sentiment === "NEGATIVE" && (byId[c.id]?.aspectLabels.length ?? 0) === 0,
+  )
+  if (bareNeg.length > 0 && findings.length < 6) {
     findings.push({
       title: `${bareNeg.length} góp ý tiêu cực chưa gắn chủ đề rõ`,
-      detail: "AI chưa tách được khía cạnh (câu quá chung). Vẫn nên đọc và trả lời để giữ quan hệ với khách.",
+      detail: "AI/KB chưa tách được khía cạnh (câu quá chung). Vẫn nên đọc và trả lời.",
       quotes: bareNeg.slice(0, 3).map((c) => clipQuote(c.text)),
       action: "Trả lời xin lỗi ngắn, hỏi khách muốn cải thiện món / phục vụ / không gian / tốc độ khâu nào.",
       tone: "warn",
+      severity: "MEDIUM",
     })
   }
 
@@ -291,6 +415,8 @@ export function summarizeFeedbackAnalysis(
         .map((r) => clipQuote(`${r.rating}★ — ${r.comment}`)),
       action: "Soạn trả lời cho từng đơn ≤3 sao trong hôm nay; ghi nhận lý do vào sổ ca nếu cần đào tạo.",
       tone: "warn",
+      severity: "MEDIUM",
+      issueCode: "OP012",
     })
   }
 
@@ -298,7 +424,7 @@ export function summarizeFeedbackAnalysis(
   const praise = quotesFor(commented, byId, { sentiment: "POSITIVE", limit: 4 })
   for (const q of praise) strengths.push(q)
   const praiseAspects = [...aspectMap.values()]
-    .filter((a) => a.posIds.length > 0 && a.negativeCount === 0)
+    .filter((a) => a.posIds.length > 0 && a.negativeCount === 0 && a.concernIds.length === 0)
     .sort((a, b) => b.posIds.length - a.posIds.length)
     .slice(0, 2)
   for (const a of praiseAspects) {
@@ -313,6 +439,7 @@ export function summarizeFeedbackAnalysis(
       quotes: praise.slice(0, 3),
       action: "Giữ chất lượng pha chế / phục vụ; trả lời nhanh các góp ý trung tính để chốt trải nghiệm tốt.",
       tone: "ok",
+      severity: "LOW",
     })
   }
 
@@ -323,6 +450,7 @@ export function summarizeFeedbackAnalysis(
       quotes: [],
       action: "Khi trả lời hoặc trên hóa đơn/QR, nhắc khách viết thêm 1 câu để lần sau phân tích sâu hơn.",
       tone: "ok",
+      severity: "LOW",
     })
   }
 
@@ -336,7 +464,9 @@ export function summarizeFeedbackAnalysis(
     analyzed,
     withoutComment,
     model: analysis.model,
+    kbVersion: KB_VERSION,
     bySentiment,
+    mixedCount,
     topAspects,
     headline,
     focus,

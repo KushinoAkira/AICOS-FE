@@ -4,6 +4,7 @@ import { http } from "./http"
 import type { Product } from "./brand"
 import type { OrderStatus, PaymentStatus } from "../orderStateMachine"
 import { isKioskOrder } from "../kiosk"
+import { buildVietQrDynamic, DEMO_VIETQR, transferContentOf } from "../vietQr"
 
 export interface OrderLine {
   productId: string
@@ -14,6 +15,26 @@ export interface OrderLine {
   qty: number
   unitPrice: number
   note: string
+  /** Topping names chosen for this cup (mock + POS). */
+  toppings?: string[]
+}
+
+/** Size / đường / đá (topping shown separately on the receipt). */
+export function drinkOptionsLabel(l: {
+  size?: string
+  sugar?: string
+  ice?: string
+  note?: string
+}): string {
+  const parts: string[] = []
+  if (l.size?.trim()) parts.push(`Size ${l.size.trim()}`)
+  if (l.sugar?.trim()) parts.push(`Đường ${l.sugar.trim()}`)
+  if (l.ice?.trim()) {
+    const ice = l.ice.trim()
+    parts.push(/đá/i.test(ice) || ice === "Không đá" ? ice : `Đá ${ice}`)
+  }
+  if (l.note?.trim()) parts.push(l.note.trim())
+  return parts.join(" · ")
 }
 /** What a customer gives when cancelling: the reason, and for a paid order the bank account the money goes back to. */
 export interface CancelInput { reason: string; bankName?: string; bankAccountNumber?: string; bankAccountHolder?: string }
@@ -92,6 +113,14 @@ export interface DigitalCharge {
   state: "Pending" | "Paid" | "Failed"
   checkoutUrl: string
   reference: string
+  /** VietQR-EMV payload a banking app scans (amount already inside). Prefer over checkoutUrl for counter QR. */
+  bankQrPayload?: string | null
+  bankQrFormat?: "VietQR-EMV" | null
+  bankName?: string | null
+  accountName?: string | null
+  accountNumber?: string | null
+  /** When one QR settles several unpaid orders on a table. */
+  orderIds?: string[]
 }
 
 /** One cup's label (printing may be simulated for the MVP). */
@@ -123,6 +152,47 @@ export interface GuestMenu {
 const B = "/api/v1/ordering"
 /** Orders placed at the kiosk in demo mode (the mock server has no dine-in order without a table). */
 const mockKiosk: Order[] = []
+/** Demo QR charges (PayOS / Mock) until the provider confirms or staff simulates. */
+const mockCharges = new Map<string, DigitalCharge>()
+
+function mockCheckoutUrl(id: string, amount: number, ref: string): string {
+  // Hosted page fallback (not scannable by banking apps — bankQrPayload is preferred).
+  return `https://pay.payos.vn/web/${id.replace(/-/g, "").slice(0, 20)}?amount=${amount}&ref=${encodeURIComponent(ref)}`
+}
+
+function mockBankCharge(opts: {
+  orderId: string
+  orderCode: string
+  amount: number
+  orderIds: string[]
+}): DigitalCharge {
+  const id = crypto.randomUUID()
+  const reference = `AICOS${id.replace(/-/g, "").slice(0, 8).toUpperCase()}`
+  const content = transferContentOf(reference)
+  const bankQrPayload = buildVietQrDynamic({
+    bin: DEMO_VIETQR.bin,
+    account: DEMO_VIETQR.account,
+    amount: opts.amount,
+    content,
+  })
+  const charge: DigitalCharge = {
+    id,
+    orderId: opts.orderId,
+    orderCode: opts.orderCode,
+    amount: opts.amount,
+    state: "Pending",
+    checkoutUrl: mockCheckoutUrl(id, opts.amount, reference),
+    reference,
+    bankQrPayload,
+    bankQrFormat: bankQrPayload ? "VietQR-EMV" : null,
+    bankName: DEMO_VIETQR.bankName,
+    accountName: DEMO_VIETQR.accountName,
+    accountNumber: DEMO_VIETQR.account,
+    orderIds: opts.orderIds,
+  }
+  mockCharges.set(id, charge)
+  return charge
+}
 
 const mockOrdersApi = {
   tables: () => http.get<TableRow[]>(`${B}/tables`),
@@ -159,16 +229,54 @@ const mockOrdersApi = {
   lookup: (id: string) => http.post<{ providerStatus: ProviderStatus; order: Order }>(`${B}/orders/${id}/payment-lookup`, {}),
   refund: (id: string, b: { amount: number; reason: string }) => http.post<Order>(`${B}/orders/${id}/refund`, b),
   requestBill: (token: string, method: "Cash" | "Transfer" = "Cash") => http.post<{ ok: true }>(`${B}/guest/${token}/bill`, { method }),
-  // The demo data has no payment provider: the guest asks staff instead.
-  guestPayMethods: async (_token: string): Promise<PayMethod[]> => [],
-  guestPayStart: async (_token: string, _provider: string): Promise<DigitalCharge[]> => [],
-  guestPayCheck: async (_token: string, c: DigitalCharge): Promise<DigitalCharge> => c,
-  guestPaySimulate: async (_token: string, c: DigitalCharge): Promise<DigitalCharge> => c,
-  counterPayMethods: async (): Promise<PayMethod[]> => [],
-  tablePayStart: async (_tableId: string, _provider: string): Promise<DigitalCharge[]> => [],
-  orderPayStart: async (_order: Order, _provider: string): Promise<DigitalCharge[]> => [],
-  chargeCheck: async (c: DigitalCharge): Promise<DigitalCharge> => c,
-  chargeSimulate: async (c: DigitalCharge): Promise<DigitalCharge> => c,
+  guestPayMethods: async (_token: string): Promise<PayMethod[]> => [
+    { code: "PayOS", name: "PayOS (QR chuyển khoản)" },
+  ],
+  guestPayStart: async (token: string, provider: string): Promise<DigitalCharge[]> => {
+    const unpaid = (await mockOrdersApi.guestOrders(token)).filter((o) => o.paymentStatus === "Unpaid")
+    const out: DigitalCharge[] = []
+    for (const o of unpaid) out.push(...(await mockOrdersApi.orderPayStart(o, provider)))
+    return out
+  },
+  guestPayCheck: async (_token: string, c: DigitalCharge): Promise<DigitalCharge> => mockCharges.get(c.id) ?? c,
+  guestPaySimulate: async (_token: string, c: DigitalCharge): Promise<DigitalCharge> => mockOrdersApi.chargeSimulate(c),
+  counterPayMethods: async (): Promise<PayMethod[]> => [
+    { code: "PayOS", name: "PayOS (QR chuyển khoản)" },
+    { code: "Mock", name: "Mock (giả lập demo)" },
+  ],
+  tablePayStart: async (tableId: string, _provider: string): Promise<DigitalCharge[]> => {
+    const tables = await mockOrdersApi.tables()
+    const t = tables.find((x) => x.id === tableId || x.code === tableId)
+    if (!t) return []
+    const unpaid = t.orders.filter((o) => o.paymentStatus === "Unpaid")
+    if (unpaid.length === 0) return []
+    // One VietQR for the whole table bill — amount locked in so guests cannot mistype VND.
+    const amount = unpaid.reduce((s, o) => s + o.total, 0)
+    return [mockBankCharge({
+      orderId: unpaid[0]!.id,
+      orderCode: unpaid.length === 1 ? unpaid[0]!.code : `Bàn ${t.code}`,
+      amount,
+      orderIds: unpaid.map((o) => o.id),
+    })]
+  },
+  orderPayStart: async (order: Order, _provider: string): Promise<DigitalCharge[]> => {
+    return [mockBankCharge({
+      orderId: order.id,
+      orderCode: order.code,
+      amount: order.total,
+      orderIds: [order.id],
+    })]
+  },
+  chargeCheck: async (c: DigitalCharge): Promise<DigitalCharge> => mockCharges.get(c.id) ?? c,
+  chargeSimulate: async (c: DigitalCharge): Promise<DigitalCharge> => {
+    const ids = c.orderIds?.length ? c.orderIds : [c.orderId]
+    for (const id of ids) {
+      await http.post<{ ok: true }>(`${B}/orders/${id}/confirm-online`, {})
+    }
+    const next: DigitalCharge = { ...(mockCharges.get(c.id) ?? c), state: "Paid" }
+    mockCharges.set(c.id, next)
+    return next
+  },
   placeCounter: (lines: LineInput[], promotionCode?: string) => http.post<Order>(`${B}/orders`, { tableId: null, lines, promotionCode: promotionCode || null }),
   placeKiosk: async (lines: LineInput[], opts: { branchId?: string; memberId?: string; promotionCode?: string } = {}): Promise<Order> => {
     const o = await http.post<Order>(`${B}/orders`, { tableId: null, lines, promotionCode: opts.promotionCode || null })

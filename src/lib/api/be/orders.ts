@@ -159,14 +159,40 @@ export const beOrdersApi = {
     return detail(id)
   },
   async place(tableId: string, lines: LineInput[], promotionCode?: string): Promise<Order> {
-    return toOrder(rec(await http.post<Raw>("/orders", orderBody("DineIn", tableId, lines, promotionCode))))
+    // SessionBilling needs a verified QR + open TableSession. Scan first so the session is
+    // already persisted (local Ordering still rejects "create session + first order" in one save).
+    const floor = await floorTables()
+    const match = floor.find(({ t }) => str(t.tableCode) === tableId || str(t.id) === tableId)
+    const code = match ? str(match.t.tableCode) : tableId
+    const dbId = match ? str(match.t.id) : ""
+    const qrToken = match ? str(match.t.qrToken) : ""
+    if (!dbId || !qrToken) {
+      throw new ApiError(422, `Không tìm thấy mã QR bàn ${code}. Kiểm tra sơ đồ bàn / tạo lại QR.`, "table.qr_missing")
+    }
+    const scanned = rec(await http.post<Raw>("/orders/qr/scan", { qrToken }, { anonymous: true }))
+    const sessionId = str(scanned.sessionId)
+    const body = {
+      ...orderBody("DineIn", code, lines, promotionCode),
+      tableId: dbId,
+      tableQrToken: qrToken,
+      expectedSessionId: sessionId || null,
+    }
+    return toOrder(rec(await http.post<Raw>("/orders", body)))
   },
   async completeTable(tableId: string): Promise<{ completed: number }> {
-    const ready = (await listOrders({ paymentStatus: "Paid" })).filter((o) => o.tableCode === tableId && o.status === "Ready")
-    await Promise.all(ready.map((o) => http.post<Raw>(`/orders/${o.id}/deliver`, {})))
-    const table = (await floorTables()).find(({ t }) => str(t.tableCode) === tableId)
-    if (table) await http.patch<Raw>(`/tables/dining-tables/${str(table.t.id)}/status`, { status: "Available" })
-    return { completed: ready.length }
+    // `tableId` may be table code (A01) or dining-table UUID from floor plan.
+    const floor = await floorTables()
+    const match = floor.find(({ t }) => str(t.tableCode) === tableId || str(t.id) === tableId)
+    const code = match ? str(match.t.tableCode) : tableId
+    const paid = (await listOrders({ paymentStatus: "Paid", includePaid: "true" }).catch(() => listOrders({ paymentStatus: "Paid" }))).filter(
+      (o) => o.tableCode === code && o.status !== "Cancelled" && o.status !== "Served" && o.status !== "Completed",
+    )
+    const ready = paid.filter((o) => o.status === "Ready")
+    await Promise.all(ready.map((o) => http.post<Raw>(`/orders/${o.id}/deliver`, {}).catch(() => null)))
+    // Free the seat after settlement even when kitchen had not reached Ready yet (counter close-after-pay).
+    // Idempotent: also clears a stuck Occupied seat when every order is already Served/Completed.
+    if (match) await http.patch<Raw>(`/tables/dining-tables/${str(match.t.id)}/status`, { status: "Available" })
+    return { completed: Math.max(ready.length, paid.length > 0 ? 1 : match ? 1 : 0) }
   },
   async payTable(tableId: string, b: { method: "cash"; received: number }): Promise<{ change: number }> {
     const orders = await openTableOrders(tableId)
@@ -442,8 +468,19 @@ const toMethods = (list: unknown): PayMethod[] => recs(itemsOf(list as Raw[])).m
 
 function toCharge(t: Raw, orderCode: string): DigitalCharge {
   const s = str(t.status)
+  const bankQr = str(t.bankQrPayload || t.qrCode || t.vietQrPayload)
   return {
-    id: str(t.id), orderId: str(t.orderId), orderCode, amount: num(t.amount), checkoutUrl: str(t.checkoutUrl), reference: str(t.transactionRef),
+    id: str(t.id),
+    orderId: str(t.orderId),
+    orderCode,
+    amount: num(t.amount),
+    checkoutUrl: str(t.checkoutUrl),
+    reference: str(t.transactionRef),
+    bankQrPayload: bankQr || null,
+    bankQrFormat: bankQr ? "VietQR-EMV" : null,
+    bankName: str(t.bankName) || null,
+    accountName: str(t.accountName || t.accountHolder) || null,
+    accountNumber: str(t.accountNumber) || null,
     state: s === "Succeeded" || s === "PartiallyRefunded" || s === "Refunded" ? "Paid" : s === "Failed" || s === "Expired" || s === "Cancelled" ? "Failed" : "Pending",
   }
 }

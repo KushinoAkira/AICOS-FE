@@ -8,13 +8,40 @@ const ahead = (days: number) => new Date(NOW.getTime() + days * 86_400_000).toIS
 /** Demo branch ids (Cà phê Nhà). */
 export const BRANCH_Q1 = "00000000-0000-0000-0000-000000000b01"
 export const BRANCH_TD = "b02"
+export const BRANCH_Q3 = "b03"
 /** Trà Sữa Mây single branch. */
 export const BRANCH_MAY = "b-may-01"
 
-const user = (id: string, fullName: string, email: string, role: UserDto["role"], branchId: string | null): UserDto => ({
-  id, fullName, email, username: null, phone: "0900000000", role, branchId, status: "Active",
+/** Matches `VITE_DEMO_PASSWORD` in `.env.local` / StaffEntry demo buttons. */
+const DEMO_STAFF_PASSWORD = (import.meta.env.VITE_DEMO_PASSWORD as string | undefined)?.trim() || "Brand@12345"
+
+const user = (
+  id: string,
+  fullName: string,
+  email: string,
+  role: UserDto["role"],
+  branchId: string | null,
+  username: string | null = null,
+): UserDto => ({
+  id, fullName, email, username, phone: "0900000000", role, branchId, status: "Active",
   mustChangePassword: false, lockoutEndUtc: null, lastLoginAtUtc: iso(0), createdAtUtc: iso(60), updatedAtUtc: null,
 })
+
+/**
+ * Desktop POS staff codes ↔ CapheNha Q1 emails (same demo people on web + Windows).
+ * Login accepts either form; password is `VITE_DEMO_PASSWORD` / Brand@12345.
+ */
+export const DESKTOP_STAFF_ALIASES: Record<string, string> = {
+  nv1024: "cashier@caphenha.local",
+  pc3001: "barista@caphenha.local",
+  ql0001: "manager@caphenha.local",
+}
+
+/** Resolve email or POS staff code to the CapheNha demo email (lowercase). */
+export function resolveDemoLogin(login: string): string {
+  const raw = login.trim().toLowerCase()
+  return DESKTOP_STAFF_ALIASES[raw] ?? raw
+}
 
 /**
  * Password lookup: `tenantSlug:email` for tenant users, `platform:email` for Super Admin / platform customer.
@@ -26,6 +53,17 @@ export const passwords: Record<string, string> = {
   "caphenha:manager@aicos.local": "Staff@12345",
   "caphenha:warehouse@aicos.local": "Staff@12345",
   "caphenha:cashier@aicos.local": "Staff@12345",
+  // StaffEntry demo buttons (`*@caphenha.local` + VITE_DEMO_PASSWORD).
+  "caphenha:owner@caphenha.local": DEMO_STAFF_PASSWORD,
+  "caphenha:manager@caphenha.local": DEMO_STAFF_PASSWORD,
+  "caphenha:barista@caphenha.local": DEMO_STAFF_PASSWORD,
+  "caphenha:cashier@caphenha.local": DEMO_STAFF_PASSWORD,
+  "caphenha:manager.td@caphenha.local": DEMO_STAFF_PASSWORD,
+  "caphenha:barista.td@caphenha.local": DEMO_STAFF_PASSWORD,
+  "caphenha:cashier.td@caphenha.local": DEMO_STAFF_PASSWORD,
+  "caphenha:manager.q3@caphenha.local": DEMO_STAFF_PASSWORD,
+  "caphenha:barista.q3@caphenha.local": DEMO_STAFF_PASSWORD,
+  "caphenha:cashier.q3@caphenha.local": DEMO_STAFF_PASSWORD,
   "trasuamay:brand@aicos.local": "Staff@12345",
   "trasuamay:manager@aicos.local": "Staff@12345",
   "platform:customer@aicos.local": "Customer@12345",
@@ -40,6 +78,16 @@ export const tenantSlugOfUserId: Record<string, string> = {
   u5: "caphenha",
   u2b: "trasuamay",
   u3b: "trasuamay",
+  u10: "caphenha",
+  u11: "caphenha",
+  u12: "caphenha",
+  u13: "caphenha",
+  u14: "caphenha",
+  u15: "caphenha",
+  u16: "caphenha",
+  u17: "caphenha",
+  u18: "caphenha",
+  u19: "caphenha",
 }
 
 /** @deprecated Prefer tenantSlugOfUserId — kept for older call sites keyed by email (single-tenant demos). */
@@ -48,6 +96,10 @@ export const tenantOfUser: Record<string, string> = {
   "manager@aicos.local": "caphenha",
   "warehouse@aicos.local": "caphenha",
   "cashier@aicos.local": "caphenha",
+  "owner@caphenha.local": "caphenha",
+  "manager@caphenha.local": "caphenha",
+  "barista@caphenha.local": "caphenha",
+  "cashier@caphenha.local": "caphenha",
 }
 
 export function passwordKey(tenantSlug: string | null | undefined, email: string): string {
@@ -68,6 +120,17 @@ export const users: UserDto[] = [
   user("u3", "Quản lý Quận 1", "manager@aicos.local", "BranchManager", BRANCH_Q1),
   user("u4", "Pha chế Minh", "warehouse@aicos.local", "Barista", BRANCH_Q1),
   user("u5", "Thu ngân Lan", "cashier@aicos.local", "Cashier", BRANCH_Q1),
+  // CapheNha + desktop POS codes (QL0001 / PC3001 / NV1024) — same accounts on web & Windows.
+  user("u10", "Chủ Cà phê Nhà", "owner@caphenha.local", "BrandAdmin", null),
+  user("u11", "Quản lý Quận 1", "manager@caphenha.local", "BranchManager", BRANCH_Q1, "QL0001"),
+  user("u12", "Pha chế Quận 1", "barista@caphenha.local", "Barista", BRANCH_Q1, "PC3001"),
+  user("u13", "Thu ngân Quận 1", "cashier@caphenha.local", "Cashier", BRANCH_Q1, "NV1024"),
+  user("u14", "Quản lý Thủ Đức", "manager.td@caphenha.local", "BranchManager", BRANCH_TD),
+  user("u15", "Pha chế Thủ Đức", "barista.td@caphenha.local", "Barista", BRANCH_TD),
+  user("u16", "Thu ngân Thủ Đức", "cashier.td@caphenha.local", "Cashier", BRANCH_TD),
+  user("u17", "Quản lý Quận 3", "manager.q3@caphenha.local", "BranchManager", BRANCH_Q3),
+  user("u18", "Pha chế Quận 3", "barista.q3@caphenha.local", "Barista", BRANCH_Q3),
+  user("u19", "Thu ngân Quận 3", "cashier.q3@caphenha.local", "Cashier", BRANCH_Q3),
   user("u2b", "Chủ Trà Sữa Mây", "brand@aicos.local", "BrandAdmin", null),
   user("u3b", "QL Chi nhánh Mây", "manager@aicos.local", "BranchManager", BRANCH_MAY),
   user("u6", "Khách hàng Demo", "customer@aicos.local", "Customer", null),
@@ -81,6 +144,7 @@ const branch = (id: string, name: string, address: string): BranchDto => ({
 export const branches: BranchDto[] = [
   branch(BRANCH_Q1, "AICOS Quận 1", "1 Nguyễn Huệ, Q1, TP.HCM"),
   branch(BRANCH_TD, "AICOS Thủ Đức", "12 Võ Văn Ngân, TP.Thủ Đức"),
+  branch(BRANCH_Q3, "AICOS Quận 3", "45 Võ Văn Tần, Q3, TP.HCM"),
   branch(BRANCH_MAY, "Trà Sữa Mây Q3", "88 Nguyễn Thị Minh Khai, Q3"),
 ]
 
@@ -104,17 +168,21 @@ const dayIn = (days: number) => {
 }
 
 /**
- * Coming shifts of the demo staff at another branch of the same brand: the pha chế (u4) and the cashier (u5)
- * work at Thủ Đức too, so the sign-in may pick that branch. The branch manager (u3) stays at the home branch.
+ * Coming shifts of the demo staff at another branch of the same brand: the pha chế / cashier
+ * work at Thủ Đức too, so the sign-in may pick that branch (after login — BR-05 / BR-12).
+ * Branch managers stay at the home branch only.
  */
 export const staffBranchShifts: Record<string, StaffBranchShift[]> = {
   u4: [{ branchId: BRANCH_TD, date: dayIn(1), shiftName: "Ca sáng", start: "06:00:00", end: "12:00:00" }],
   u5: [{ branchId: BRANCH_TD, date: dayIn(1), shiftName: "Ca chiều", start: "12:00:00", end: "18:00:00" }],
+  // CapheNha demo (StaffEntry buttons) — same multi-branch step as web auth order.
+  u12: [{ branchId: BRANCH_TD, date: dayIn(1), shiftName: "Ca sáng", start: "06:00:00", end: "12:00:00" }],
+  u13: [{ branchId: BRANCH_TD, date: dayIn(1), shiftName: "Ca chiều", start: "12:00:00", end: "18:00:00" }],
 }
 
 /** Branches owned by each tenant slug (mock isolation). */
 export const branchesOfTenant: Record<string, string[]> = {
-  caphenha: [BRANCH_Q1, BRANCH_TD],
+  caphenha: [BRANCH_Q1, BRANCH_TD, BRANCH_Q3],
   trasuamay: [BRANCH_MAY],
   highlanddemo: [],
 }

@@ -55,7 +55,7 @@ function AiInsightPanel({
   return (
     <StaffPanel
       title="Báo cáo AI cho quản lý"
-      hint="AI đọc góp ý chữ (cảm xúc + chủ đề: đồ uống, phục vụ, giá, không gian, tốc độ), rồi tổng hợp việc cần cải thiện cho quản lý chi nhánh và chủ quán."
+      hint="PhoBERT đọc cảm xúc / chủ đề; Knowledge Base F&B gắn issue vận hành, mức nghiêm trọng và đề xuất có bằng chứng cho quản lý & chủ quán."
     >
       {loading ? (
         <p className="text-sm text-text-secondary">Đang đọc và tổng hợp góp ý chữ…</p>
@@ -111,7 +111,14 @@ function AiInsightPanel({
                         : "border-border/70 bg-surface"
                   }`}
                 >
-                  <h3 className="font-medium text-text-primary">{f.title}</h3>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <h3 className="font-medium text-text-primary">{f.title}</h3>
+                    {f.severity && (
+                      <StatusPill tone={f.tone === "ok" ? "info" : f.tone === "danger" ? "danger" : "pending"}>
+                        {f.severity}
+                      </StatusPill>
+                    )}
+                  </div>
                   <p className="mt-1.5 leading-relaxed text-text-secondary">{f.detail}</p>
                   {f.quotes.length > 0 && (
                     <ul className="mt-2 space-y-1.5 border-l-2 border-clay/40 pl-3">
@@ -144,8 +151,12 @@ function AiInsightPanel({
               </ul>
             </div>
           )}
-          {summary.model && (
-            <p className="text-[11px] text-text-secondary">Mô hình: {summary.model}</p>
+          {(summary.model || summary.kbVersion) && (
+            <p className="text-[11px] text-text-secondary">
+              {[summary.model ? `Mô hình: ${summary.model}` : null, summary.kbVersion ? `KB: ${summary.kbVersion}` : null]
+                .filter(Boolean)
+                .join(" · ")}
+            </p>
           )}
         </div>
       )}

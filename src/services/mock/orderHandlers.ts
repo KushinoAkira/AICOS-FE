@@ -34,8 +34,20 @@ function build(tableId: string, lines: LineInput[], source: Order["source"]): Or
     if (!p) return "Món không còn trên thực đơn"
     if (p.soldOutAt.includes(table.branchId)) return `${p.name} đã hết`
     if (!(l.qty >= 1 && l.qty <= 20)) return "Số lượng không hợp lệ"
-    const delta = p.sizes.find((s) => s.label === l.size)?.priceDelta ?? 0
-    out.push({ productId: p.id, name: p.name, size: l.size, sugar: l.sugar, ice: l.ice, qty: l.qty, unitPrice: priceOf(p, table.branchId) + delta, note: l.note })
+    const sizeDelta = p.sizes.find((s) => s.label === l.size)?.priceDelta ?? 0
+    const chosen = (l.toppings ?? []).filter((name) => p.toppings.some((t) => t.label === name))
+    const toppingDelta = p.toppings.filter((t) => chosen.includes(t.label)).reduce((s, t) => s + t.priceDelta, 0)
+    out.push({
+      productId: p.id,
+      name: p.name,
+      size: l.size,
+      sugar: l.sugar,
+      ice: l.ice,
+      qty: l.qty,
+      unitPrice: priceOf(p, table.branchId) + sizeDelta + toppingDelta,
+      note: l.note,
+      toppings: chosen,
+    })
   }
   return { id: `o${odb.orders.length + 1}`, code: odb.nextOrderCode(), tableId, tableCode: table.code, channel: "dine-in", status: "Pending", paymentStatus: "Unpaid", lines: out, total: out.reduce((s, l) => s + l.unitPrice * l.qty, 0), createdAtUtc: new Date().toISOString(), source, paidAmount: 0, refundedAmount: 0 }
 }
@@ -121,30 +133,75 @@ export const orderHandlers = [
     const denied = denyUnless(request, FLOOR_STAFF)
     if (denied) return denied
     const b = (await request.json()) as { received: number }
-    const unpaid = openOrders(String(params.id)).filter((o) => o.paymentStatus === "Unpaid")
+    const key = String(params.id)
+    const t = odb.tables.find((x) => x.id === key || x.code === key)
+    if (!t) return problem(404, "Không tìm thấy bàn")
+    const unpaid = openOrders(t.id).filter((o) => o.paymentStatus === "Unpaid")
     const open = unpaid.filter((o) => o.status !== "Unfulfillable")
     const total = open.reduce((s, o) => s + o.total, 0)
+    if (open.length === 0) return problem(409, "Bàn không còn đơn chưa thu")
     if (b.received < total) return problem(422, "Số tiền nhận chưa đủ")
-    unpaid.forEach((o) => { o.paymentStatus = "Paid"; o.paymentMethod = "cash"; o.paidAmount = o.status === "Unfulfillable" ? 0 : o.total })
-    const t = odb.tables.find((x) => x.id === params.id)
-    if (t) {
+    unpaid.forEach((o) => {
+      o.paymentStatus = "Paid"
+      o.paymentMethod = "cash"
+      o.paidAmount = o.status === "Unfulfillable" ? 0 : o.total
+    })
+    t.billRequested = false
+    fdb.emitTableStatus(t.branchId, t.id, "Occupied")
+    return ok({ change: b.received - total })
+  }),
+  /** Walk-in / single-order cash at the counter. */
+  http.post("*/api/v1/ordering/orders/:id/pay-cash", async ({ params, request }) => {
+    const denied = denyUnless(request, FLOOR_STAFF)
+    if (denied) return denied
+    const o = odb.orders.find((x) => x.id === params.id)
+    if (!o) return problem(404, "Không tìm thấy đơn")
+    if (o.paymentStatus === "Paid") return ok({ change: 0 })
+    const b = (await request.json()) as { received: number }
+    if (b.received < o.total) return problem(422, "Số tiền nhận chưa đủ")
+    o.paymentStatus = "Paid"
+    o.paymentMethod = "cash"
+    o.paidAmount = o.total
+    if (o.status === "PendingPayment") o.status = "Pending"
+    return ok({ change: b.received - o.total })
+  }),
+  /** Demo / PayOS simulate: mark one order paid online after the gateway confirms. */
+  http.post("*/api/v1/ordering/orders/:id/confirm-online", ({ params, request }) => {
+    const denied = denyUnless(request, FLOOR_STAFF)
+    if (denied) return denied
+    const o = odb.orders.find((x) => x.id === params.id)
+    if (!o) return problem(404, "Không tìm thấy đơn")
+    o.paymentStatus = "Paid"
+    o.paymentMethod = "online"
+    o.paidAmount = o.total
+    if (o.status === "PendingPayment") o.status = "Pending"
+    const t = odb.tables.find((x) => x.id === o.tableId)
+    if (t && openOrders(t.id).every((x) => x.paymentStatus === "Paid" || x.status === "Unfulfillable")) {
       t.billRequested = false
       fdb.emitTableStatus(t.branchId, t.id, "Occupied")
     }
-    return ok({ change: b.received - total })
+    return ok({ ok: true })
   }),
   /** Cashier closes the table after payment: the orders leave the table and enter the customer's history. */
   http.post("*/api/v1/ordering/tables/:id/complete", ({ params, request }) => {
     const denied = denyUnless(request, FLOOR_STAFF)
     if (denied) return denied
-    const open = openOrders(String(params.id))
+    // FE may send table code (A3) or UUID id — resolve both.
+    const key = String(params.id)
+    const t = odb.tables.find((x) => x.id === key || x.code === key)
+    if (!t) return problem(404, "Không tìm thấy bàn")
+    const open = openOrders(t.id)
     if (open.length === 0) return problem(409, "Bàn không có đơn để hoàn thành")
-    if (open.some((o) => o.paymentStatus === "Unpaid" && o.status !== "Unfulfillable")) return problem(409, "Bàn chưa thanh toán xong")
-    if (open.some((o) => o.status === "Pending" || o.status === "Preparing")) return problem(409, "Còn món chưa pha xong")
+    if (open.some((o) => o.paymentStatus === "Unpaid" && o.status !== "Unfulfillable")) {
+      return problem(409, "Bàn chưa thanh toán xong")
+    }
+    // After money is collected, staff may free the table even if kitchen is still Pending/Preparing.
     const now = new Date().toISOString()
-    open.forEach((o) => { o.completedAtUtc = now; if (o.status === "Ready") o.status = "Served" })
-    const t = odb.tables.find((x) => x.id === params.id)
-    if (t) fdb.emitTableStatus(t.branchId, t.id, "Free")
+    open.forEach((o) => {
+      o.completedAtUtc = now
+      if (o.status !== "Cancelled" && o.status !== "Unfulfillable") o.status = "Served"
+    })
+    fdb.emitTableStatus(t.branchId, t.id, "Free")
     return ok({ completed: open.length })
   }),
   ...takeawayHandlers,

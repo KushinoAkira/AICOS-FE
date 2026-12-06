@@ -1,4 +1,5 @@
 import { getActiveBranchId } from "../../branch"
+import { seatingStore } from "../../seatingStore"
 import { ApiError } from "../http"
 import { http } from "../http"
 import type { DigitalCharge, TableRow } from "../orders"
@@ -6,6 +7,7 @@ import { ordersApi } from "../orders"
 import type {
   CashierCollections,
   CashierPendingBill,
+  SeatingBillMode,
   SeatingLinkView,
   SessionBillView,
   SessionCloseEligibility,
@@ -21,15 +23,19 @@ const idemKey = () => crypto.randomUUID().replace(/-/g, "").slice(0, 24)
 /** Same bill version and same request give the same key, so a retry after a lost response is recognised instead of collecting twice. */
 const billKey = (kind: string, fingerprint: string, detail: string | number) => `${kind}-${fingerprint.slice(0, 32)}-${detail}`
 
-function toSeating(sessionId: string, raw: Raw): SeatingLinkView {
+function toSeating(sessionId: string, raw: Raw, tableCodeHint?: string): SeatingLinkView {
+  const members = recs(raw.members).map((m) => ({
+    sessionId: str(m.sessionId),
+    tableId: str(m.tableId),
+    tableCode: str(m.tableCode),
+  }))
+  const code = tableCodeHint || members.find((m) => m.sessionId === sessionId)?.tableCode || members[0]?.tableCode || ""
+  const local = code ? seatingStore.groupOf(code) : seatingStore.groupBySession(sessionId)
   return {
     sessionId: str(raw.sessionId, sessionId),
-    groupId: str(raw.groupId) || null,
-    members: recs(raw.members).map((m) => ({
-      sessionId: str(m.sessionId),
-      tableId: str(m.tableId),
-      tableCode: str(m.tableCode),
-    })),
+    groupId: str(raw.groupId) || local?.groupId || null,
+    members: members.length ? members : (local?.members ?? []),
+    billMode: local?.billMode ?? null,
     unavailable: false,
   }
 }
@@ -120,6 +126,11 @@ function fromOrderingBill(sessionId: string, branchId: string, raw: Raw): Sessio
       qty: num(i.quantity),
       unitPrice: num(i.unitPrice),
       total: num(i.lineTotal, num(i.unitPrice) * num(i.quantity)),
+      note: str(i.note) || undefined,
+      size: str(i.size) || undefined,
+      sugar: str(i.sugar) || undefined,
+      ice: str(i.ice) || undefined,
+      toppings: Array.isArray(i.toppings) ? i.toppings.map(String) : undefined,
     })),
   )
   const total = num(raw.total)
@@ -243,6 +254,11 @@ async function loadBill(sessionId: string, table?: TableRow | null): Promise<Ses
           qty: l.qty,
           unitPrice: l.unitPrice,
           total: l.unitPrice * l.qty,
+          size: l.size,
+          sugar: l.sugar,
+          ice: l.ice,
+          toppings: l.toppings,
+          note: l.note,
         })),
       ),
     }
@@ -284,7 +300,26 @@ export const beSessionOpsApi: SessionOpsApi = {
 
   async sessionByTable(tableCode: string, branchId?: string): Promise<TableSessionSummary | null> {
     const rows = await beSessionOpsApi.sessions(branchId)
-    return rows.find((s) => s.tableCode === tableCode) ?? null
+    const hit = rows.find((s) => s.tableCode === tableCode)
+    if (hit) return hit
+    // Local hold after “Ghép chỗ” when Backend seating-link is off / empty table not yet ordered.
+    if (!seatingStore.heldTableCodes().includes(tableCode) && !seatingStore.groupOf(tableCode)) return null
+    const t = (await ordersApi.tables()).find((x) => x.code === tableCode)
+    if (!t) return null
+    const now = new Date().toISOString()
+    return {
+      id: `local-${tableCode}`,
+      branchId: t.branchId || branchId || "",
+      tableId: t.dbId ?? t.id,
+      tableCode,
+      status: "Open",
+      openedAtUtc: now,
+      lastActivityAtUtc: now,
+      orderCount: t.orders.length,
+      due: t.orders.reduce((s, o) => s + (o.paymentStatus === "Unpaid" ? o.total : 0), 0),
+      billRequestedAtUtc: t.billRequested ? now : null,
+      billRequestedMethod: t.billMethod ?? null,
+    }
   },
 
   bill: loadBill,
@@ -322,15 +357,21 @@ export const beSessionOpsApi: SessionOpsApi = {
         )
         const payment = rec(raw.payment)
         if (str(payment.id)) {
+          const bankQr = str(payment.bankQrPayload || raw.bankQrPayload || payment.qrCode)
           return [
             {
               id: str(payment.id),
               orderId: sessionId,
-              orderCode: str(raw.quote ? rec(raw.quote).tableCode : b.tableCode),
+              orderCode: str(raw.quote ? rec(raw.quote).tableCode : b.tableCode) || `Bàn ${b.tableCode}`,
               amount: num(payment.amount ?? rec(raw.quote).total),
               state: str(payment.status).toUpperCase() === "SUCCEEDED" ? "Paid" : "Pending",
               checkoutUrl: str(payment.checkoutUrl),
               reference: str(payment.transactionRef),
+              bankQrPayload: bankQr || null,
+              bankQrFormat: bankQr ? "VietQR-EMV" : null,
+              bankName: str(payment.bankName) || null,
+              accountName: str(payment.accountName) || null,
+              accountNumber: str(payment.accountNumber) || null,
             },
           ]
         }
@@ -357,13 +398,14 @@ export const beSessionOpsApi: SessionOpsApi = {
   },
 
   async closeSession(sessionId, tableCode): Promise<void> {
+    // Deliver Ready tickets + free Occupied seat first (staff confirmed hand-over).
+    await ordersApi.completeTable(tableCode)
     try {
       await http.post(`/orders/qr/sessions/${sessionId}/close`, {})
-      return
     } catch (e) {
+      // SessionBilling off / still unserved in domain: close returns 409; seat already freed.
       if (!isUnavailable(e) && !(e instanceof ApiError && e.status === 409)) throw e
     }
-    await ordersApi.completeTable(tableCode)
   },
 
   async transfer(sessionId, b): Promise<{ tableCode: string; syncStatus: string }> {
@@ -449,20 +491,81 @@ export const beSessionOpsApi: SessionOpsApi = {
     try {
       return toSeating(sessionId, rec(await http.get<Raw>(`/orders/qr/sessions/${sessionId}/seating-link`)))
     } catch (e) {
-      if (isUnavailable(e)) return { sessionId, groupId: null, members: [], unavailable: true }
+      if (isUnavailable(e)) {
+        // Backend flag off — use local seating store so counter can still ghép chỗ.
+        return { ...seatingStore.viewFor(sessionId, ""), unavailable: false }
+      }
       throw e
     }
   },
 
-  async linkSeating(sessionId: string, targetSessionId: string): Promise<SeatingLinkView> {
-    return toSeating(
-      sessionId,
-      rec(await http.post<Raw>(`/orders/qr/sessions/${sessionId}/seating-link`, { targetSessionId })),
-    )
+  async linkSeating(sessionId: string, targetSessionId: string, billMode: SeatingBillMode = "separate"): Promise<SeatingLinkView> {
+    const linkLocal = async (): Promise<SeatingLinkView> => {
+      const sessions = await beSessionOpsApi.sessions().catch(() => [] as TableSessionSummary[])
+      const host = sessions.find((s) => s.id === sessionId)
+      const target = sessions.find((s) => s.id === targetSessionId)
+      const tables = await ordersApi.tables()
+      const hostTable =
+        tables.find((t) => t.code === host?.tableCode) ??
+        tables.find((t) => t.code === sessionId.replace(/^(local-|mock-session-)/, ""))
+      const targetTable =
+        tables.find((t) => t.code === target?.tableCode) ??
+        tables.find((t) => t.code === targetSessionId.replace(/^(local-|mock-session-)/, ""))
+      if (!hostTable || !targetTable) throw new Error("Không tìm thấy bàn để ghép.")
+      const hostMember = {
+        sessionId: host?.id ?? (sessionId.startsWith("local-") || sessionId.startsWith("mock-session-") ? sessionId : `local-${hostTable.code}`),
+        tableId: hostTable.dbId ?? hostTable.id,
+        tableCode: hostTable.code,
+      }
+      const targetMember = {
+        sessionId: target?.id ?? (targetSessionId.startsWith("local-") || targetSessionId.startsWith("mock-session-") ? targetSessionId : `local-${targetTable.code}`),
+        tableId: targetTable.dbId ?? targetTable.id,
+        tableCode: targetTable.code,
+      }
+      seatingStore.holdTable(hostTable.code)
+      seatingStore.holdTable(targetTable.code)
+      const g = seatingStore.link({ host: hostMember, targets: [targetMember], billMode })
+      return { sessionId: hostMember.sessionId, groupId: g.groupId, members: g.members, billMode: g.billMode, unavailable: false }
+    }
+
+    if (sessionId.startsWith("local-") || targetSessionId.startsWith("local-")) return linkLocal()
+
+    try {
+      const view = toSeating(
+        sessionId,
+        rec(await http.post<Raw>(`/orders/qr/sessions/${sessionId}/seating-link`, { targetSessionId })),
+      )
+      if (view.members.length >= 2) {
+        const host = view.members.find((m) => m.sessionId === sessionId) ?? view.members[0]!
+        const targets = view.members.filter((m) => m.sessionId !== host.sessionId)
+        seatingStore.link({ host, targets, billMode })
+      } else if (view.members[0]) {
+        seatingStore.setBillMode(view.members[0].tableCode, billMode)
+      }
+      return { ...view, billMode }
+    } catch (e) {
+      if (!isUnavailable(e)) throw e
+      return linkLocal()
+    }
   },
 
   async unlinkSeating(sessionId: string): Promise<SeatingLinkView> {
-    return toSeating(sessionId, rec(await http.delete<Raw>(`/orders/qr/sessions/${sessionId}/seating-link`)))
+    try {
+      const view = toSeating(sessionId, rec(await http.delete<Raw>(`/orders/qr/sessions/${sessionId}/seating-link`)))
+      const code = view.members[0]?.tableCode
+      if (code) seatingStore.unlink(code)
+      else {
+        const g = seatingStore.groupBySession(sessionId)
+        if (g?.members[0]) seatingStore.unlink(g.members[0].tableCode)
+      }
+      return { ...view, billMode: null }
+    } catch (e) {
+      if (!isUnavailable(e)) throw e
+      const g = seatingStore.groupBySession(sessionId)
+      const code = g?.members.find((m) => m.sessionId === sessionId)?.tableCode ?? g?.members[0]?.tableCode
+      if (code) seatingStore.unlink(code)
+      return { sessionId, groupId: null, members: [], billMode: null, unavailable: false }
+    }
   },
 
   async discount(sessionId: string): Promise<SessionDiscountView> {

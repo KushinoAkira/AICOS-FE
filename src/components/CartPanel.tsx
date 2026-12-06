@@ -15,7 +15,7 @@ export interface ExtraTabs {
 }
 
 /** Cart + (optionally) "already ordered" and "history" tabs, shared by the sidebar and the mobile drawer. */
-export function CartPanel({ cart, setCart, total, submitLabel, submitting, error, onSubmit, tabs, tab, setTab, reorder, voucher, cartExtra }: {
+export function CartPanel({ cart, setCart, total, submitLabel, submitting, error, onSubmit, tabs, tab, setTab, reorder, voucher, cartExtra, cartAbove }: {
   cart: CartLine[]
   setCart: (c: CartLine[]) => void
   total: number
@@ -31,6 +31,8 @@ export function CartPanel({ cart, setCart, total, submitLabel, submitting, error
   voucher?: { options: VoucherOptions; state: VoucherState; setState: (next: VoucherState | ((prev: VoucherState) => VoucherState)) => void }
   /** Shown above the submit button (the table QR menu's "Đặt mang đi" option and pickup time). */
   cartExtra?: React.ReactNode
+  /** POS: “món đã đặt” block stacked above the new cart (no tab switch). */
+  cartAbove?: React.ReactNode
 }) {
   const quote = voucher ? liveQuote(voucher.state, total) : null
   const [notice, setNotice] = useState<string | null>(null)
@@ -65,8 +67,13 @@ export function CartPanel({ cart, setCart, total, submitLabel, submitting, error
         ) : (
           <>
             <div className="flex-1 overflow-y-auto">
-              {!tabs && <h2 className="font-serif text-lg text-text-primary">Đơn đang chọn</h2>}
-              {cart.length === 0 ? <div className="py-10 text-center"><p className="font-medium text-text-primary">Giỏ hàng trống</p><p className="text-sm text-text-secondary">Chọn món để bắt đầu</p></div> : (
+              {cartAbove && <div className="mb-4">{cartAbove}</div>}
+              {!tabs && (
+                <h2 className="font-serif text-lg text-text-primary">
+                  {cartAbove ? "Giỏ hàng (gọi thêm)" : "Đơn đang chọn"}
+                </h2>
+              )}
+              {cart.length === 0 ? <div className={`${cartAbove ? "py-6" : "py-10"} text-center`}><p className="font-medium text-text-primary">Giỏ hàng trống</p><p className="text-sm text-text-secondary">{cartAbove ? "Chọn món bên trái để gọi thêm" : "Chọn món để bắt đầu"}</p></div> : (
                 <ul className="mt-3 divide-y divide-border">
                   {cart.map((l, i) => (
                     <li key={i} className="py-3 text-sm">

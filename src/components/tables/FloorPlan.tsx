@@ -158,7 +158,26 @@ export function FloorPlanEditor({ tables, areas, branchId, onSaved }: { tables: 
   )
 }
 
-export interface FloorTile { id: string; code: string; areaId: string; areaName: string; positionX?: number | null; positionY?: number | null; sub: string; tone: TileTone; disabled?: boolean }
+export interface FloorTile {
+  id: string
+  code: string
+  areaId: string
+  areaName: string
+  positionX?: number | null
+  positionY?: number | null
+  sub: string
+  tone: TileTone
+  disabled?: boolean
+  /** Seating group — same id draws as one visual cluster on the floor. */
+  groupId?: string | null
+  groupLabel?: string | null
+}
+
+const GROUP_RING = [
+  "ring-2 ring-espresso/70 ring-offset-2 ring-offset-surface",
+  "ring-2 ring-clay/80 ring-offset-2 ring-offset-surface",
+  "ring-2 ring-olive/80 ring-offset-2 ring-offset-surface",
+] as const
 
 /** The floor as staff see it during service: every area, every table in its place, coloured by what is happening at it. */
 export function FloorMap({ tiles, onPick }: { tiles: FloorTile[]; onPick: (id: string) => void }) {
@@ -166,6 +185,16 @@ export function FloorMap({ tiles, onPick }: { tiles: FloorTile[]; onPick: (id: s
     const seen = new Map<string, string>()
     for (const t of tiles) seen.set(t.areaId, t.areaName)
     return [...seen.entries()].map(([id, name]) => ({ id, name }))
+  }, [tiles])
+  const groupTone = useMemo(() => {
+    const map = new Map<string, string>()
+    let i = 0
+    for (const t of tiles) {
+      if (!t.groupId || map.has(t.groupId)) continue
+      map.set(t.groupId, GROUP_RING[i % GROUP_RING.length]!)
+      i += 1
+    }
+    return map
   }, [tiles])
   return (
     <div className="space-y-6">
@@ -180,10 +209,24 @@ export function FloorMap({ tiles, onPick }: { tiles: FloorTile[]; onPick: (id: s
               <div className="relative" style={{ width: COLS * CELL, height: usedRows * CELL }}>
                 {here.map((t) => {
                   const p = places[t.id]
+                  const ring = t.groupId ? groupTone.get(t.groupId) : ""
                   return (
-                    <button key={t.id} type="button" disabled={t.disabled} aria-label={`Bàn ${t.code}: ${t.sub}`} onClick={() => onPick(t.id)} className={`absolute flex flex-col items-center justify-center rounded-[12px] border-2 p-1 text-center enabled:hover:shadow disabled:cursor-default ${TILE_TONE[t.tone]}`} style={{ left: p.x * CELL + 4, top: p.y * CELL + 4, width: CELL - 8, height: CELL - 8 }}>
+                    <button
+                      key={t.id}
+                      type="button"
+                      disabled={t.disabled}
+                      aria-label={`Bàn ${t.code}: ${t.sub}${t.groupLabel ? ` · ghép ${t.groupLabel}` : ""}`}
+                      onClick={() => onPick(t.id)}
+                      className={`absolute flex flex-col items-center justify-center rounded-[12px] border-2 p-1 text-center enabled:hover:shadow disabled:cursor-default ${TILE_TONE[t.tone]} ${ring ?? ""}`}
+                      style={{ left: p.x * CELL + 4, top: p.y * CELL + 4, width: CELL - 8, height: CELL - 8 }}
+                    >
                       <span className="font-serif text-lg leading-none text-text-primary">{t.code}</span>
                       <span className="mt-1 text-[11px] leading-tight text-text-secondary">{t.sub}</span>
+                      {t.groupLabel && (
+                        <span className="mt-0.5 max-w-full truncate rounded-full bg-espresso/90 px-1.5 text-[9px] font-semibold text-on-espresso">
+                          Ghép {t.groupLabel}
+                        </span>
+                      )}
                     </button>
                   )
                 })}

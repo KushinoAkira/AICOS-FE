@@ -73,6 +73,7 @@ function buildUrl(path: string, query?: Query): string {
 const CODE_MESSAGES: Record<string, string> = {
   "cashier.password_change_required": "Tài khoản này đang dùng mật khẩu do quản trị cấp, cần đổi mật khẩu trước khi thu tiền. Vào Tài khoản → Đổi mật khẩu, rồi đăng nhập lại.",
   "cashier.actor_changed": "Quyền hoặc chi nhánh của tài khoản vừa thay đổi. Hãy đăng xuất rồi đăng nhập lại để thu tiền.",
+  "billing.session_required": "Đơn tại bàn phải thu qua hóa đơn phiên (Bill bàn), không thu từng order. Mở Bill bàn rồi chọn Chuyển khoản QR.",
 }
 
 async function toApiError(res: Response): Promise<ApiError> {

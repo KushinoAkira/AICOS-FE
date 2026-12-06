@@ -125,6 +125,8 @@ export interface DigitalCharge {
   accountNumber?: string | null
   /** When one QR settles several unpaid orders on a table. */
   orderIds?: string[]
+  /** Payments session-bill id — check/settle via `/payments/bills/{billId}/…`, not per-order transactions. */
+  billId?: string | null
 }
 
 /** One cup's label (printing may be simulated for the MVP). */

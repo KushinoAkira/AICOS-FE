@@ -12,7 +12,7 @@ export type PlacedTool =
   | "table-square"
   | "table-rect"
 
-const DEFAULT_SIZE: Record<PlacedTool, { w: number; h: number }> = {
+export const DEFAULT_SIZE: Record<PlacedTool, { w: number; h: number }> = {
   door: { w: 40, h: 8 },
   window: { w: 40, h: 8 },
   restroom: { w: 40, h: 40 },

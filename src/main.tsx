@@ -57,5 +57,12 @@ if (env.useMock) {
       mount()
     })
 } else {
+  // Leaving mock: drop a leftover MSW worker so API calls hit the real gateway, not /mockServiceWorker.js.
+  if ("serviceWorker" in navigator) {
+    void navigator.serviceWorker.getRegistrations().then((regs) =>
+      Promise.all(regs.filter((r) => r.active?.scriptURL.includes("mockServiceWorker")).map((r) => r.unregister())),
+    )
+  }
+  void clearStaleCaches()
   mount()
 }

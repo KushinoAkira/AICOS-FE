@@ -1,6 +1,6 @@
-import { useEffect, useState } from "react"
+import { useEffect, useState, type ReactNode } from "react"
 import type { Page } from "../../router/pages"
-import { AuthShell } from "../../components/AuthShell"
+import { PlatformLogo } from "../../components/AuthShell"
 import { Banner, Button, Field } from "../../components/ui"
 import { env } from "../../config/env"
 import { homePageOf, useAuth } from "../../context/AuthContext"
@@ -67,6 +67,57 @@ function branchStepFailure(err: unknown): Failure {
 const hhmm = (t: string | null) => (t ? t.slice(0, 5) : null)
 /** "2026-12-02" → "02/12" */
 const ddmm = (d: string | null) => (d ? d.slice(8, 10) + "/" + d.slice(5, 7) : null)
+
+/**
+ * POS counter shell — visual parity with Windows `DesktopLoginScreen` (dark brand pane + form).
+ * Auth order stays web-correct: credentials first; branch only after the account is known (BR-05 / BR-12).
+ */
+function PosCounterShell({
+  title,
+  subtitle,
+  children,
+}: {
+  title: string
+  subtitle: string
+  children: ReactNode
+}) {
+  return (
+    <div className="flex min-h-screen bg-bg-base">
+      <aside className="relative hidden w-[min(46%,28rem)] shrink-0 flex-col items-center justify-center overflow-hidden bg-[#4A2F1F] px-10 py-12 text-[#F6EBDF] lg:flex">
+        <div aria-hidden className="pointer-events-none absolute -right-16 -top-20 h-64 w-64 rounded-full bg-[#B8805A]/25" />
+        <div aria-hidden className="pointer-events-none absolute -bottom-24 left-8 h-56 w-56 rounded-full bg-white/[0.06]" />
+        <div className="relative flex flex-col items-center text-center">
+          <PlatformLogo tone="light" className="h-28 w-auto object-contain sm:h-36" />
+          <p className="mt-6 font-serif text-[1.85rem] font-semibold tracking-[-0.02em] text-[#F6EBDF]">AICOS Quầy</p>
+          <p className="mt-1.5 text-base text-[#CDB8A8]">Thu ngân · Pha chế</p>
+          {env.demo && (
+            <span className="mt-5 rounded-full bg-[#F0AA6E]/25 px-3.5 py-1.5 text-[12px] font-extrabold tracking-wide text-[#F6EBDF]">
+              CHẾ ĐỘ DEMO
+            </span>
+          )}
+        </div>
+      </aside>
+
+      <div className="flex flex-1 items-center justify-center px-5 py-10 sm:px-8">
+        <div className="w-full max-w-[26rem]">
+          <div className="mb-8 flex flex-col items-center lg:hidden">
+            <PlatformLogo layout="horizontal" />
+            <p className="mt-3 font-serif text-xl text-espresso">AICOS Quầy</p>
+            <p className="text-sm text-text-secondary">Thu ngân · Pha chế</p>
+            {env.demo && (
+              <span className="mt-3 rounded-full bg-[#FBE3CF] px-3 py-1 text-[11px] font-extrabold tracking-wide text-[#8A5A2B]">
+                CHẾ ĐỘ DEMO
+              </span>
+            )}
+          </div>
+          <h1 className="type-title text-[1.55rem] font-extrabold text-text-primary sm:text-[1.7rem]">{title}</h1>
+          <p className="type-body mt-1.5 text-sm text-text-secondary">{subtitle}</p>
+          <div className="mt-7">{children}</div>
+        </div>
+      </div>
+    </div>
+  )
+}
 
 /**
  * Staff portal: email/password, then the branch (sign-in step 2).
@@ -202,13 +253,12 @@ export default function StaffEntry({ navigate }: Props) {
     }
   }
 
-  // ------------------------------------------------------------------ step 2: the branch
+  // ------------------------------------------------------------------ step 2: the branch (only after login)
   if (branches) {
     return (
-      <AuthShell
-        hero
+      <PosCounterShell
         title={protectOrphans("Chọn chi nhánh làm việc")}
-        subtitle={protectOrphans("Bạn chỉ thấy những chi nhánh mà bạn được phân ca. Đổi ca cần chọn lại chi nhánh ở thanh bên.")}
+        subtitle={protectOrphans("Chỉ hiện chi nhánh bạn được phân ca — chọn sau khi đăng nhập, theo tài khoản của quán.")}
       >
         <div className="space-y-3">
           {branchError && <Banner>{branchError}</Banner>}
@@ -223,14 +273,14 @@ export default function StaffEntry({ navigate }: Props) {
                 type="button"
                 aria-pressed={active}
                 onClick={() => setPicked(b.id)}
-                className={`flex w-full items-start gap-3 rounded-[16px] border px-4 py-3 text-left transition-colors ${
-                  active ? "border-espresso/35 bg-sand" : "border-border bg-[#FFFCFA] hover:border-clay/45"
+                className={`flex w-full items-start gap-3 rounded-[14px] border px-4 py-3.5 text-left transition-colors ${
+                  active ? "border-[#B8805A] bg-[#F8EEE2] shadow-[0_8px_20px_-16px_rgb(74_40_20/0.45)]" : "border-border bg-surface hover:border-[#B8805A]/50"
                 }`}
               >
                 <span
                   aria-hidden
                   className={`mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full border ${
-                    active ? "border-espresso bg-espresso text-bg-base" : "border-border bg-white"
+                    active ? "border-[#4A2F1F] bg-[#4A2F1F] text-[#F6EBDF]" : "border-border bg-white"
                   }`}
                 >
                   {active && (
@@ -241,9 +291,9 @@ export default function StaffEntry({ navigate }: Props) {
                 </span>
                 <span className="min-w-0 flex-1">
                   <span className="flex flex-wrap items-center gap-2">
-                    <span className="text-sm font-semibold text-text-primary">{b.name}</span>
+                    <span className="text-sm font-extrabold text-text-primary">{b.name}</span>
                     {b.isHomeBranch && (
-                      <span className="rounded-full bg-espresso/10 px-2 py-0.5 text-[11px] font-medium text-espresso">
+                      <span className="rounded-full bg-[#4A2F1F]/10 px-2 py-0.5 text-[11px] font-semibold text-[#4A2F1F]">
                         Chi nhánh của bạn
                       </span>
                     )}
@@ -265,7 +315,7 @@ export default function StaffEntry({ navigate }: Props) {
           type="button"
           loading={submitting}
           disabled={!picked}
-          className="mt-5 w-full"
+          className="mt-5 w-full bg-[#4A2F1F] hover:bg-[#3a2518]"
           onClick={() => picked && void enter(picked)}
         >
           Vào hệ thống
@@ -274,7 +324,7 @@ export default function StaffEntry({ navigate }: Props) {
         <div className="mt-5 text-center text-sm text-text-secondary">
           <button
             type="button"
-            className="text-clay hover:underline"
+            className="text-[#B8805A] hover:underline"
             onClick={() => {
               setBranches(null)
               setPicked(null)
@@ -286,16 +336,19 @@ export default function StaffEntry({ navigate }: Props) {
             Đăng nhập tài khoản khác
           </button>
         </div>
-      </AuthShell>
+      </PosCounterShell>
     )
   }
 
-  // ------------------------------------------------------------------ step 1: the credentials
+  // ------------------------------------------------------------------ step 1: credentials only (no branch picker)
   return (
-    <AuthShell
-      hero
-      title={protectOrphans("Đăng nhập nhân viên")}
-      subtitle={protectOrphans("Cổng nhân viên — thương hiệu lấy từ tài khoản của bạn, chi nhánh bạn chọn sau khi đăng nhập.")}
+    <PosCounterShell
+      title={protectOrphans("Đăng nhập máy quầy")}
+      subtitle={
+        env.demo
+          ? protectOrphans("Chế độ Demo: dữ liệu mẫu. Đăng nhập trước — chi nhánh chọn sau theo tài khoản.")
+          : protectOrphans("Đăng nhập bằng tài khoản nhân viên. Chi nhánh chọn sau khi hệ thống biết quán của bạn.")
+      }
     >
       <form
         onSubmit={(e) => {
@@ -315,7 +368,7 @@ export default function StaffEntry({ navigate }: Props) {
         {failure?.kind === "unknown" && <Banner>{failure.message}</Banner>}
 
         <Field
-          label="Email"
+          label="Email / tài khoản"
           autoComplete="username"
           required
           value={email}
@@ -331,13 +384,18 @@ export default function StaffEntry({ navigate }: Props) {
           onChange={(e) => setPassword(e.target.value)}
         />
 
-        <Button type="submit" loading={submitting} disabled={locked || !email || !password} className="mt-2 w-full">
+        <Button
+          type="submit"
+          loading={submitting}
+          disabled={locked || !email || !password}
+          className="mt-2 w-full bg-[#4A2F1F] hover:bg-[#3a2518]"
+        >
           Đăng nhập
         </Button>
       </form>
 
       <div className="mt-5 text-center text-sm text-text-secondary">
-        <button type="button" onClick={() => navigate("auth-forgot-password")} className="text-clay hover:underline">
+        <button type="button" onClick={() => navigate("auth-forgot-password")} className="text-[#B8805A] hover:underline">
           Quên mật khẩu?
         </button>
         <p className="mt-3">
@@ -350,6 +408,12 @@ export default function StaffEntry({ navigate }: Props) {
       {env.demo && DEMO_STAFF().length > 0 && (
         <div className="mt-8 border-t border-border pt-5">
           <p className="mb-3 text-xs font-medium uppercase tracking-wide text-text-secondary">Tài khoản demo</p>
+          <p className="mb-3 text-xs text-text-secondary">
+            Đồng bộ máy quầy Windows — mật khẩu {env.demoPassword || "Brand@12345"}. Cũng đăng nhập được bằng mã:{" "}
+            <span className="font-medium text-text-primary">NV1024</span> thu ngân ·{" "}
+            <span className="font-medium text-text-primary">PC3001</span> pha chế ·{" "}
+            <span className="font-medium text-text-primary">QL0001</span> quản lý.
+          </p>
           <div className="flex flex-wrap gap-2">
             {DEMO_STAFF().map((a) => (
               <Button
@@ -366,6 +430,6 @@ export default function StaffEntry({ navigate }: Props) {
           </div>
         </div>
       )}
-    </AuthShell>
+    </PosCounterShell>
   )
 }

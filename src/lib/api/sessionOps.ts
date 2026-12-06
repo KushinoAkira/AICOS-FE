@@ -6,6 +6,7 @@ import { env } from "../../config/env"
 import { beSessionOpsApi } from "./be/sessionOps"
 import type { DigitalCharge, Order, TableRow } from "./orders"
 import { ordersApi } from "./orders"
+import { seatingStore } from "../seatingStore"
 
 export interface TableSessionSummary {
   id: string
@@ -56,7 +57,18 @@ export interface SessionBillView {
     checkoutUrl: string | null
     change: number | null
   } | null
-  lines: { orderCode: string; name: string; qty: number; unitPrice: number; total: number }[]
+  lines: {
+    orderCode: string
+    name: string
+    qty: number
+    unitPrice: number
+    total: number
+    size?: string
+    sugar?: string
+    ice?: string
+    toppings?: string[]
+    note?: string
+  }[]
 }
 
 /** One confirmed collection of the branch (the backend sends the receipt as it was stored). */
@@ -108,10 +120,14 @@ export interface TransferHistoryRow {
   syncStatus: string
 }
 
+export type SeatingBillMode = "separate" | "combined"
+
 export interface SeatingLinkView {
   sessionId: string
   groupId: string | null
   members: { sessionId: string; tableId: string; tableCode: string }[]
+  /** Cashier preference: combined = show/sum group dues; payments still settle per session unless Payments session-bill is on. */
+  billMode: SeatingBillMode | null
   unavailable: boolean
 }
 
@@ -163,29 +179,43 @@ export interface SplitPlanView {
   paymentBlockedReason: string | null
 }
 
+function mockSessionOf(t: TableRow, held: boolean): TableSessionSummary {
+  const now = new Date().toISOString()
+  return {
+    id: `mock-session-${t.code}`,
+    branchId: t.branchId,
+    tableId: t.dbId ?? t.id,
+    tableCode: t.code,
+    status: "Open",
+    openedAtUtc: t.orders[0]?.createdAtUtc ?? now,
+    lastActivityAtUtc: t.orders[0]?.createdAtUtc ?? now,
+    orderCount: t.orders.length,
+    due: t.orders.reduce((s, o) => s + (o.paymentStatus === "Unpaid" ? o.total : 0), 0),
+    billRequestedAtUtc: t.billRequested ? now : null,
+    billRequestedMethod: t.billMethod ?? null,
+    // held-only sessions exist so empty tables can join a seating group before the first order
+    ...(held && t.orders.length === 0 ? {} : {}),
+  }
+}
+
 const mockSessionOpsApi = {
   async sessions(_branchId?: string): Promise<TableSessionSummary[]> {
     const tables = await ordersApi.tables()
+    const held = new Set(seatingStore.heldTableCodes())
     return tables
-      .filter((t) => t.orders.length > 0)
-      .map((t) => ({
-        id: `mock-session-${t.code}`,
-        branchId: t.branchId,
-        tableId: t.dbId ?? t.id,
-        tableCode: t.code,
-        status: "Open" as const,
-        openedAtUtc: t.orders[0]?.createdAtUtc ?? new Date().toISOString(),
-        lastActivityAtUtc: t.orders[0]?.createdAtUtc ?? new Date().toISOString(),
-        orderCount: t.orders.length,
-        due: t.orders.reduce((s, o) => s + (o.paymentStatus === "Unpaid" ? o.total : 0), 0),
-        billRequestedAtUtc: t.billRequested ? new Date().toISOString() : null,
-        billRequestedMethod: t.billMethod ?? null,
-      }))
+      .filter((t) => t.orders.length > 0 || held.has(t.code))
+      .map((t) => mockSessionOf(t, held.has(t.code)))
   },
 
   async sessionByTable(tableCode: string, branchId?: string): Promise<TableSessionSummary | null> {
     const rows = await mockSessionOpsApi.sessions(branchId)
-    return rows.find((s) => s.tableCode === tableCode) ?? null
+    const hit = rows.find((s) => s.tableCode === tableCode)
+    if (hit) return hit
+    // Soft-open: empty table about to be linked still resolves a stable session id.
+    const t = (await ordersApi.tables()).find((x) => x.code === tableCode)
+    if (!t) return null
+    seatingStore.holdTable(tableCode)
+    return mockSessionOf(t, true)
   },
 
   async bill(sessionId: string, table?: TableRow | null): Promise<SessionBillView> {
@@ -208,8 +238,8 @@ const mockSessionOpsApi = {
       total: total + paid,
       paid,
       due: total,
-      qrAvailable: false,
-      qrProviderCode: null,
+      qrAvailable: true,
+      qrProviderCode: "PayOS",
       canCollect: total > 0,
       unavailable: false,
       unavailableMessage: null,
@@ -221,6 +251,11 @@ const mockSessionOpsApi = {
           qty: l.qty,
           unitPrice: l.unitPrice,
           total: l.unitPrice * l.qty,
+          size: l.size,
+          sugar: l.sugar,
+          ice: l.ice,
+          toppings: l.toppings,
+          note: l.note,
         })),
       ),
     }
@@ -245,6 +280,7 @@ const mockSessionOpsApi = {
 
   async closeSession(sessionId: string, tableCode: string): Promise<void> {
     void sessionId
+    // `tableCode` may be UUID or display code — completeTable resolves both in mock/BE.
     await ordersApi.completeTable(tableCode)
   },
 
@@ -288,15 +324,38 @@ const mockSessionOpsApi = {
   },
 
   async seatingLink(sessionId: string): Promise<SeatingLinkView> {
-    return { sessionId, groupId: null, members: [], unavailable: false }
+    const code = sessionId.replace(/^mock-session-/, "")
+    const view = seatingStore.viewFor(sessionId, code)
+    return { ...view, unavailable: false }
   },
 
-  async linkSeating(sessionId: string, targetSessionId: string): Promise<SeatingLinkView> {
-    return { sessionId, groupId: "mock-group", members: [{ sessionId, tableId: "a", tableCode: "A" }, { sessionId: targetSessionId, tableId: "b", tableCode: "B" }], unavailable: false }
+  async linkSeating(sessionId: string, targetSessionId: string, billMode: SeatingBillMode = "separate"): Promise<SeatingLinkView> {
+    const hostCode = sessionId.replace(/^mock-session-/, "")
+    const targetCode = targetSessionId.replace(/^mock-session-/, "")
+    const tables = await ordersApi.tables()
+    const host = tables.find((t) => t.code === hostCode)
+    const target = tables.find((t) => t.code === targetCode)
+    if (!host || !target) throw new Error("Không tìm thấy bàn để ghép.")
+    seatingStore.holdTable(hostCode)
+    seatingStore.holdTable(targetCode)
+    const g = seatingStore.link({
+      host: { sessionId, tableId: host.dbId ?? host.id, tableCode: host.code },
+      targets: [{ sessionId: targetSessionId, tableId: target.dbId ?? target.id, tableCode: target.code }],
+      billMode,
+    })
+    return {
+      sessionId,
+      groupId: g.groupId,
+      members: g.members,
+      billMode: g.billMode,
+      unavailable: false,
+    }
   },
 
   async unlinkSeating(sessionId: string): Promise<SeatingLinkView> {
-    return { sessionId, groupId: null, members: [], unavailable: false }
+    const code = sessionId.replace(/^mock-session-/, "")
+    seatingStore.unlink(code)
+    return { sessionId, groupId: null, members: [], billMode: null, unavailable: false }
   },
 
   async discount(sessionId: string): Promise<SessionDiscountView> {

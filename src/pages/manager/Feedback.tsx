@@ -55,7 +55,7 @@ function AiInsightPanel({
   return (
     <StaffPanel
       title="Báo cáo AI cho quản lý"
-      hint="AI đọc góp ý chữ (cảm xúc + chủ đề: đồ uống, phục vụ, giá, không gian, tốc độ), rồi tổng hợp việc cần cải thiện cho quản lý chi nhánh và chủ quán."
+      hint="PhoBERT đọc cảm xúc / chủ đề; Knowledge Base F&B gắn issue vận hành, mức nghiêm trọng và đề xuất có bằng chứng cho quản lý & chủ quán."
     >
       {loading ? (
         <p className="text-sm text-text-secondary">Đang đọc và tổng hợp góp ý chữ…</p>
@@ -95,23 +95,68 @@ function AiInsightPanel({
               </div>
             </div>
           )}
-          {summary.focus.length > 0 && (
+          {summary.findings.length > 0 && (
+            <div className="space-y-3">
+              <p className="text-xs font-medium uppercase tracking-wide text-text-secondary">
+                Phân tích chi tiết & việc nên làm
+              </p>
+              {summary.findings.map((f) => (
+                <article
+                  key={f.title}
+                  className={`rounded-[12px] border px-3.5 py-3 text-sm ${
+                    f.tone === "danger"
+                      ? "border-state-danger/30 bg-state-danger/5"
+                      : f.tone === "warn"
+                        ? "border-border/80 bg-sand/50"
+                        : "border-border/70 bg-surface"
+                  }`}
+                >
+                  <div className="flex flex-wrap items-center gap-2">
+                    <h3 className="font-medium text-text-primary">{f.title}</h3>
+                    {f.severity && (
+                      <StatusPill tone={f.tone === "ok" ? "info" : f.tone === "danger" ? "danger" : "pending"}>
+                        {f.severity}
+                      </StatusPill>
+                    )}
+                  </div>
+                  <p className="mt-1.5 leading-relaxed text-text-secondary">{f.detail}</p>
+                  {f.quotes.length > 0 && (
+                    <ul className="mt-2 space-y-1.5 border-l-2 border-clay/40 pl-3">
+                      {f.quotes.map((q) => (
+                        <li key={q} className="text-text-primary">
+                          <span className="text-text-secondary">«</span>
+                          {q}
+                          <span className="text-text-secondary">»</span>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                  <p className="mt-2.5 font-medium text-clay">→ {f.action}</p>
+                </article>
+              ))}
+            </div>
+          )}
+          {summary.strengths.length > 0 && (
             <div>
               <p className="mb-2 text-xs font-medium uppercase tracking-wide text-text-secondary">
-                Việc nên cải thiện
+                Điểm khách đang khen (giữ / nhân rộng)
               </p>
-              <ul className="space-y-1.5 rounded-[12px] border border-border/70 bg-sand/40 px-3 py-3 text-sm text-text-primary">
-                {summary.focus.map((line) => (
+              <ul className="space-y-1.5 rounded-[12px] border border-border/70 bg-bg-warm/40 px-3 py-3 text-sm text-text-primary">
+                {summary.strengths.map((line) => (
                   <li key={line} className="flex gap-2">
-                    <span className="mt-1.5 size-1.5 shrink-0 rounded-full bg-terracotta" aria-hidden />
+                    <span className="mt-1.5 size-1.5 shrink-0 rounded-full bg-espresso/50" aria-hidden />
                     <span>{line}</span>
                   </li>
                 ))}
               </ul>
             </div>
           )}
-          {summary.model && (
-            <p className="text-[11px] text-text-secondary">Mô hình: {summary.model}</p>
+          {(summary.model || summary.kbVersion) && (
+            <p className="text-[11px] text-text-secondary">
+              {[summary.model ? `Mô hình: ${summary.model}` : null, summary.kbVersion ? `KB: ${summary.kbVersion}` : null]
+                .filter(Boolean)
+                .join(" · ")}
+            </p>
           )}
         </div>
       )}

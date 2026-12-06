@@ -31,7 +31,8 @@ type LoginMode = { kind: "admin" } | { kind: "tenant"; slug: string } | { kind: 
 async function handleLogin(request: Request, mode: LoginMode) {
   await delay(250)
   const body = (await request.json()) as { login: string; password: string }
-  const login = body.login.trim().toLowerCase()
+  // Desktop POS codes (NV1024 / PC3001 / QL0001) map to CapheNha emails — same demo people as Windows.
+  const login = db.resolveDemoLogin(body.login)
 
   let scope: string
   let tenantSlug: string | null
@@ -81,6 +82,7 @@ async function handleLogin(request: Request, mode: LoginMode) {
     found = db.users.find((u) => u.email === login && (u.role === "SystemAdmin" || u.role === "SuperAdmin"))
   } else if (tenantSlug) {
     found = db.findUserByEmailInTenant(login, tenantSlug)
+    if (!found) found = db.users.find((u) => u.username?.toLowerCase() === login && db.tenantSlugOfUserId[u.id] === tenantSlug)
     // Customer portal posts to /identity/auth/login; X-Tenant may still be set from a chosen shop.
     // Fall back to platform Customer so brand selection does not block customer sign-in.
     if (!found && mode.kind === "legacy") {
@@ -88,9 +90,12 @@ async function handleLogin(request: Request, mode: LoginMode) {
       if (platformUser?.role === "Customer") found = platformUser
     }
   } else {
-    // No brand picker: resolve by email alone (real BE emails are unique). Prefer platform
-    // Customer/Admin; otherwise staff — when demo duplicates exist, prefer `caphenha`.
+    // No brand picker: resolve by email / POS username. Prefer platform Customer/Admin; else CapheNha staff.
     found = db.findUserByEmailInTenant(login, null)
+    if (!found) {
+      const byUsername = db.users.filter((u) => u.username?.toLowerCase() === login && !!db.tenantSlugOfUserId[u.id])
+      found = byUsername.find((u) => db.tenantSlugOfUserId[u.id] === "caphenha") ?? byUsername[0]
+    }
     if (!found) {
       const staffHits = db.users.filter((u) => u.email === login && !!db.tenantSlugOfUserId[u.id])
       found =

@@ -9,11 +9,13 @@ import { Banner, Button, EmptyState, Field, Modal, QueryBoundary, StatusPill } f
 import { useToast } from "../../context/ToastContext"
 import { useActiveBranch } from "../../hooks/useActiveBranch"
 import { ordersApi, type Order } from "../../lib/api/orders"
-import { billOfOrders, isTableSettled, sessionOpsApi } from "../../lib/api/sessionOps"
+import { billOfOrders, isTableSettled, sessionOpsApi, type SeatingBillMode } from "../../lib/api/sessionOps"
+import { todayKey } from "../../lib/dates"
 import { formatDateTime, formatTime, formatVND } from "../../lib/format"
 import { canTransition, tableStateOf } from "../../lib/orderStateMachine"
 import { pathFor } from "../../router/pages"
 import { pollWhile, useBranchRealtime } from "../../lib/realtime"
+import { seatingStore } from "../../lib/seatingStore"
 
 /**
  * Cashier table session hub (Mobile MainTableDetail parity).
@@ -56,8 +58,11 @@ export default function CashierTableDetail({ navigate }: { navigate: (p: Page, p
   const [transferOpen, setTransferOpen] = useState(false)
   const [targetId, setTargetId] = useState("")
   const [historyOpen, setHistoryOpen] = useState(false)
+  const [orderHistoryOpen, setOrderHistoryOpen] = useState(false)
   const [seatingOpen, setSeatingOpen] = useState(false)
-  const [linkTarget, setLinkTarget] = useState("")
+  const [linkTargets, setLinkTargets] = useState<string[]>([])
+  const [billMode, setBillMode] = useState<SeatingBillMode>("separate")
+  const [guestCount, setGuestCount] = useState("")
   const [discountOpen, setDiscountOpen] = useState(false)
   const [discMode, setDiscMode] = useState<"percent" | "amount">("amount")
   const [discValue, setDiscValue] = useState("")
@@ -68,10 +73,27 @@ export default function CashierTableDetail({ navigate }: { navigate: (p: Page, p
     queryFn: () => sessionOpsApi.transferHistory(session.data!.id),
     enabled: historyOpen && !!session.data?.id,
   })
+  /** Desktop table “Lịch sử” parity: today's orders for this table (incl. paid). */
+  const orderHistory = useQuery({
+    queryKey: ["table-order-history", tableCode, todayKey()],
+    queryFn: () => ordersApi.ordersInRange(todayKey(), todayKey()),
+    enabled: orderHistoryOpen && !!tableCode,
+  })
+  const tableOrderHistory = useMemo(() => {
+    const rows = orderHistory.data ?? []
+    return rows
+      .filter((o) => o.tableCode === tableCode)
+      .sort((a, b) => b.createdAtUtc.localeCompare(a.createdAtUtc))
+  }, [orderHistory.data, tableCode])
+  const seatingSessionId = session.data?.id ?? (tableCode ? `local-${tableCode}` : "")
   const seating = useQuery({
-    queryKey: ["seating-link", session.data?.id],
-    queryFn: () => sessionOpsApi.seatingLink(session.data!.id),
-    enabled: !!session.data?.id,
+    queryKey: ["seating-link", seatingSessionId, tableCode],
+    queryFn: async () => {
+      if (session.data?.id) return sessionOpsApi.seatingLink(session.data.id)
+      const local = seatingStore.viewFor(seatingSessionId, tableCode)
+      return { ...local, unavailable: false }
+    },
+    enabled: !!tableCode,
   })
   const discount = useQuery({
     queryKey: ["session-discount", session.data?.id],
@@ -121,13 +143,68 @@ export default function CashierTableDetail({ navigate }: { navigate: (p: Page, p
   })
 
   const link = useMutation({
-    mutationFn: () => sessionOpsApi.linkSeating(session.data!.id, linkTarget),
-    onSuccess: () => { refresh(); setLinkTarget(""); showToast("Đã ghép chỗ (hóa đơn vẫn riêng).", "success") },
+    mutationFn: async () => {
+      const hostCode = tableCode
+      seatingStore.holdTable(hostCode)
+      const hostSession =
+        session.data ??
+        (await sessionOpsApi.sessionByTable(hostCode, branchId ?? undefined)) ??
+        {
+          id: `local-${hostCode}`,
+          branchId: table?.branchId ?? branchId ?? "",
+          tableId: table?.dbId ?? table?.id ?? hostCode,
+          tableCode: hostCode,
+        }
+      const hostMember = {
+        sessionId: hostSession.id,
+        tableId: String(hostSession.tableId ?? table?.dbId ?? table?.id ?? hostCode),
+        tableCode: hostCode,
+      }
+      const targetMembers = []
+      for (const code of linkTargets) {
+        seatingStore.holdTable(code)
+        const t = (tables.data ?? []).find((x) => x.code === code)
+        const targetSession =
+          (sessions.data ?? []).find((s) => s.tableCode === code) ??
+          (await sessionOpsApi.sessionByTable(code, branchId ?? undefined))
+        const sid = targetSession?.id ?? `local-${code}`
+        targetMembers.push({
+          sessionId: sid,
+          tableId: String(targetSession?.tableId ?? t?.dbId ?? t?.id ?? code),
+          tableCode: code,
+        })
+        // Real BE seating-link (when enabled) still links pair-wise.
+        if (!hostSession.id.startsWith("local-") && !sid.startsWith("local-")) {
+          await sessionOpsApi.linkSeating(hostSession.id, sid, billMode).catch(() => null)
+        }
+      }
+      const g = seatingStore.link({ host: hostMember, targets: targetMembers, billMode })
+      return {
+        sessionId: hostMember.sessionId,
+        groupId: g.groupId,
+        members: g.members,
+        billMode: g.billMode,
+        unavailable: false,
+      }
+    },
+    onSuccess: (view) => {
+      refresh()
+      setLinkTargets([])
+      setSeatingOpen(false)
+      const codes = view.members.map((m) => m.tableCode).filter((c) => c !== tableCode)
+      const modeLabel = (view.billMode ?? billMode) === "combined" ? "tính gộp nhóm" : "tính riêng từng bàn"
+      showToast(`Đã ghép với ${codes.join(", ") || "nhóm"} · ${modeLabel}.`, "success")
+    },
     onError: (e) => showToast(e.message, "error"),
   })
 
   const unlink = useMutation({
-    mutationFn: () => sessionOpsApi.unlinkSeating(session.data!.id),
+    mutationFn: async () => {
+      const id = session.data?.id ?? seatingSessionId
+      if (session.data?.id) return sessionOpsApi.unlinkSeating(id)
+      seatingStore.unlink(tableCode)
+      return { sessionId: id, groupId: null, members: [], billMode: null, unavailable: false }
+    },
     onSuccess: () => { refresh(); showToast("Đã tách khỏi nhóm chỗ.", "success") },
     onError: (e) => showToast(e.message, "error"),
   })
@@ -153,15 +230,44 @@ export default function CashierTableDetail({ navigate }: { navigate: (p: Page, p
   })
 
   const emptyTargets = (tables.data ?? []).filter((t) => t.code !== tableCode && t.orders.length === 0 && t.qrToken)
-  const linkCandidates = (sessions.data ?? []).filter((s) => s.id !== session.data?.id && s.tableCode !== tableCode)
+  const seatingCandidates = useMemo(() => {
+    const rows = tables.data ?? []
+    const occupiedCodes = new Set((sessions.data ?? []).map((s) => s.tableCode))
+    return rows
+      .filter((t) => t.code !== tableCode)
+      .map((t) => {
+        const sess = (sessions.data ?? []).find((s) => s.tableCode === t.code)
+        const inOther = seatingStore.groupOf(t.code)
+        const blocked = !!(inOther && !inOther.members.some((m) => m.tableCode === tableCode))
+        return {
+          code: t.code,
+          seats: t.seats,
+          areaName: t.areaName,
+          due: sess?.due ?? billOfOrders(t.orders),
+          open: occupiedCodes.has(t.code) || t.orders.length > 0 || seatingStore.heldTableCodes().includes(t.code),
+          blocked,
+        }
+      })
+      .filter((c) => !c.blocked)
+      .sort((a, b) => a.code.localeCompare(b.code, undefined, { numeric: true }))
+  }, [tables.data, sessions.data, tableCode, seatingOpen])
+
+  const selectedSeatSum = useMemo(() => {
+    const host = table?.seats ?? 0
+    const extra = seatingCandidates.filter((c) => linkTargets.includes(c.code)).reduce((s, c) => s + c.seats, 0)
+    return host + extra
+  }, [table?.seats, seatingCandidates, linkTargets])
 
   const state = table
     ? isTableSettled(table)
       ? "settled"
-      : tableStateOf(table.orders.length ? { open: true, billRequested: table.billRequested } : null)
+      : tableStateOf(table.orders.length || seatingStore.heldTableCodes().includes(tableCode) || seatingStore.groupOf(tableCode)
+        ? { open: true, billRequested: table.billRequested }
+        : null)
     : "Empty"
   const due = table ? billOfOrders(table.orders) : 0
   const seatingMembers = seating.data?.members.filter((m) => m.tableCode !== tableCode) ?? []
+  const groupBillMode = seating.data?.billMode ?? seatingStore.groupOf(tableCode)?.billMode ?? null
 
   return (
     <PageFrame
@@ -209,7 +315,10 @@ export default function CashierTableDetail({ navigate }: { navigate: (p: Page, p
                         </span>
                       )}
                       {seatingMembers.length > 0 && (
-                        <StatusPill tone="info">Ghép chỗ với {seatingMembers.map((m) => m.tableCode).join(", ")}</StatusPill>
+                        <StatusPill tone="info">
+                          Ghép chỗ với {seatingMembers.map((m) => m.tableCode).join(", ")}
+                          {groupBillMode === "combined" ? " · bill gộp" : " · bill riêng"}
+                        </StatusPill>
                       )}
                     </div>
                     <p className="font-serif text-3xl tabular-nums text-ink">{formatVND(due)}</p>
@@ -258,9 +367,12 @@ export default function CashierTableDetail({ navigate }: { navigate: (p: Page, p
                     </Button>
                     <Button
                       variant="secondary"
-                      disabled={!session.data}
-                      disabledReason="Cần phiên QR"
-                      onClick={() => setSeatingOpen(true)}
+                      onClick={() => {
+                        setLinkTargets([])
+                        setBillMode(groupBillMode ?? "separate")
+                        setGuestCount("")
+                        setSeatingOpen(true)
+                      }}
                     >
                       Ghép chỗ
                     </Button>
@@ -279,6 +391,12 @@ export default function CashierTableDetail({ navigate }: { navigate: (p: Page, p
                       onClick={() => navigate("cashier-split-draft", { tableCode })}
                     >
                       Tách bill nháp
+                    </Button>
+                    <Button
+                      variant="secondary"
+                      onClick={() => setOrderHistoryOpen(true)}
+                    >
+                      Lịch sử đặt món hôm nay
                     </Button>
                     <Button
                       variant="secondary"
@@ -301,8 +419,8 @@ export default function CashierTableDetail({ navigate }: { navigate: (p: Page, p
                 {table.billRequested && state !== "settled" && (
                   <Banner tone="warn">Khách đã gọi tính tiền. Ưu tiên mở bill và thu.</Banner>
                 )}
-                {seating.data?.unavailable && (
-                  <Banner>Ghép chỗ chưa bật trên Backend — nút vẫn mở để xem trạng thái.</Banner>
+                {seatingMembers.length > 0 && groupBillMode === "combined" && (
+                  <Banner tone="warn">Nhóm đang chọn tính gộp — mở bill từng bàn hoặc cộng dồn khi thu.</Banner>
                 )}
               </aside>
             </div>
@@ -369,6 +487,54 @@ export default function CashierTableDetail({ navigate }: { navigate: (p: Page, p
       </Modal>
 
       <Modal
+        open={orderHistoryOpen}
+        title={`Lịch sử đặt món · bàn ${tableCode}`}
+        onClose={() => setOrderHistoryOpen(false)}
+        size="lg"
+        footer={<Button variant="secondary" onClick={() => setOrderHistoryOpen(false)}>Đóng</Button>}
+      >
+        <p className="mb-3 text-sm text-text-secondary">
+          Đơn hôm nay gắn bàn này (kể cả đã thanh toán) — giống tab lịch sử trên máy quầy Windows.
+        </p>
+        <QueryBoundary query={orderHistory}>
+          {() =>
+            tableOrderHistory.length === 0 ? (
+              <p className="rounded-[12px] border border-dashed border-border p-6 text-center text-sm text-text-secondary">
+                Chưa có đơn nào cho bàn này trong hôm nay.
+              </p>
+            ) : (
+              <ul className="divide-y divide-border rounded-[14px] border border-border bg-surface">
+                {tableOrderHistory.map((o) => (
+                  <li key={o.id} className="px-4 py-3">
+                    <div className="flex flex-wrap items-start justify-between gap-2">
+                      <div className="min-w-0">
+                        <p className="text-sm font-semibold text-text-primary">
+                          {o.code}
+                          <span className="ml-2 font-normal text-text-secondary">{formatTime(o.createdAtUtc)}</span>
+                        </p>
+                        <p className="mt-1 text-xs text-text-secondary">
+                          {o.lines.map((l) => `${l.qty}× ${l.name}`).join(" · ")}
+                        </p>
+                      </div>
+                      <div className="text-right">
+                        <p className="font-serif text-lg tabular-nums text-text-primary">{formatVND(o.total)}</p>
+                        <div className="mt-1 flex justify-end gap-1.5">
+                          <OrderStatusPill status={o.status} />
+                          <StatusPill tone={o.paymentStatus === "Paid" ? "success" : o.paymentStatus === "Unpaid" ? "danger" : "neutral"}>
+                            {o.paymentStatus === "Paid" ? "Đã thu" : o.paymentStatus === "Unpaid" ? "Chưa thu" : o.paymentStatus}
+                          </StatusPill>
+                        </div>
+                      </div>
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            )
+          }
+        </QueryBoundary>
+      </Modal>
+
+      <Modal
         open={historyOpen}
         title="Lịch sử chuyển bàn"
         onClose={() => setHistoryOpen(false)}
@@ -396,48 +562,116 @@ export default function CashierTableDetail({ navigate }: { navigate: (p: Page, p
         open={seatingOpen}
         title="Ghép chỗ"
         onClose={() => setSeatingOpen(false)}
-        footer={<Button variant="secondary" onClick={() => setSeatingOpen(false)}>Đóng</Button>}
-      >
-        <p className="mb-3 text-sm text-text-secondary">
-          Ghép chỗ để phục vụ chung — mỗi bàn giữ hóa đơn riêng. Không phải ghép bill.
-        </p>
-        {seating.data?.unavailable ? (
-          <Banner>Backend chưa bật seating-link.</Banner>
-        ) : (
+        footer={
           <>
-            {seatingMembers.length > 0 && (
-              <div className="mb-4 rounded-[12px] bg-sand px-3 py-2 text-sm">
-                Đang ghép với: <b>{seatingMembers.map((m) => m.tableCode).join(", ")}</b>
-                <Button className="mt-2" variant="secondary" loading={unlink.isPending} onClick={() => unlink.mutate()}>
-                  Tách khỏi nhóm
-                </Button>
-              </div>
-            )}
-            <ul className="max-h-56 space-y-2 overflow-auto">
-              {linkCandidates.map((s) => (
-                <li key={s.id}>
-                  <button
-                    type="button"
-                    onClick={() => setLinkTarget(s.id)}
-                    className={`w-full rounded-[12px] border px-4 py-3 text-left text-sm ${linkTarget === s.id ? "border-espresso bg-sand" : "border-border"}`}
-                  >
-                    <b>Bàn {s.tableCode}</b>
-                    <span className="mt-0.5 block text-text-secondary">{formatVND(s.due)} còn lại</span>
-                  </button>
-                </li>
-              ))}
-            </ul>
+            <Button variant="secondary" onClick={() => setSeatingOpen(false)}>Đóng</Button>
             <Button
-              className="mt-3 w-full"
               loading={link.isPending}
-              disabled={!linkTarget}
-              disabledReason="Chọn bàn để ghép"
+              disabled={linkTargets.length === 0}
+              disabledReason="Chọn ít nhất một bàn"
               onClick={() => link.mutate()}
             >
-              Ghép chỗ với bàn đã chọn
+              Ghép {linkTargets.length > 0 ? `${1 + linkTargets.length} bàn` : "chỗ"}
             </Button>
           </>
-        )}
+        }
+      >
+        <div className="space-y-4">
+          <p className="text-sm text-text-secondary">
+            Đoàn đông hơn sức chứa bàn: chọn thêm bàn trống hoặc đang phục vụ (tối đa 6). Bill gộp hoặc riêng tùy khách.
+          </p>
+
+          {seatingMembers.length > 0 && (
+            <div className="rounded-[12px] bg-sand px-3 py-2 text-sm">
+              Đang ghép với: <b>{seatingMembers.map((m) => m.tableCode).join(", ")}</b>
+              {groupBillMode ? ` · ${groupBillMode === "combined" ? "tính gộp" : "tính riêng"}` : ""}
+              <Button className="mt-2" variant="secondary" loading={unlink.isPending} onClick={() => unlink.mutate()}>
+                Tách khỏi nhóm
+              </Button>
+            </div>
+          )}
+
+          <Field
+            label="Số khách (gợi ý)"
+            hint="Không bắt buộc — chỉ để đối chiếu sức chứa."
+            inputMode="numeric"
+            value={guestCount}
+            onChange={(e) => setGuestCount(e.target.value.replace(/\D/g, "").slice(0, 3))}
+            placeholder="VD: 10"
+          />
+
+          <div className="rounded-[12px] border border-border px-3 py-2 text-sm">
+            <div className="flex flex-wrap items-baseline justify-between gap-2">
+              <span className="text-text-secondary">Sức chứa sau ghép</span>
+              <b className="text-text-primary">{selectedSeatSum} chỗ</b>
+            </div>
+            {guestCount && Number(guestCount) > 0 && (
+              <p className={`mt-1 text-xs ${Number(guestCount) > selectedSeatSum ? "text-danger" : "text-success"}`}>
+                {Number(guestCount) > selectedSeatSum
+                  ? `Thiếu ~${Number(guestCount) - selectedSeatSum} chỗ — chọn thêm bàn.`
+                  : `Đủ chỗ cho ${guestCount} khách.`}
+              </p>
+            )}
+          </div>
+
+          <div>
+            <p className="mb-2 text-xs font-medium uppercase tracking-wide text-text-secondary">Cách tính bill</p>
+            <div className="grid gap-2 sm:grid-cols-2">
+              {(
+                [
+                  { id: "separate" as const, title: "Tính riêng", desc: "Mỗi bàn một hóa đơn, thu lần lượt." },
+                  { id: "combined" as const, title: "Tính gộp", desc: "Một nhóm — cộng dồn khi thu / in tạm tính." },
+                ] as const
+              ).map((opt) => (
+                <button
+                  key={opt.id}
+                  type="button"
+                  onClick={() => setBillMode(opt.id)}
+                  className={`rounded-[12px] border px-3 py-3 text-left ${billMode === opt.id ? "border-espresso bg-sand" : "border-border bg-surface"}`}
+                >
+                  <b className="block text-sm text-text-primary">{opt.title}</b>
+                  <span className="mt-0.5 block text-xs text-text-secondary">{opt.desc}</span>
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div>
+            <p className="mb-2 text-xs font-medium uppercase tracking-wide text-text-secondary">Chọn bàn ghép với {tableCode}</p>
+            {seatingCandidates.length === 0 ? (
+              <Banner>Không còn bàn nào để ghép ở chi nhánh này.</Banner>
+            ) : (
+              <ul className="max-h-56 space-y-2 overflow-auto">
+                {seatingCandidates.map((c) => {
+                  const on = linkTargets.includes(c.code)
+                  return (
+                    <li key={c.code}>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setLinkTargets((prev) =>
+                            on ? prev.filter((x) => x !== c.code) : prev.length >= 5 ? prev : [...prev, c.code],
+                          )
+                        }
+                        className={`w-full rounded-[12px] border px-4 py-3 text-left text-sm ${on ? "border-espresso bg-sand" : "border-border"}`}
+                      >
+                        <span className="flex items-center justify-between gap-2">
+                          <b>Bàn {c.code}</b>
+                          <span className="text-xs text-text-secondary">{c.seats} chỗ{c.open ? " · đang phục vụ" : " · trống"}</span>
+                        </span>
+                        <span className="mt-0.5 block text-text-secondary">
+                          {c.areaName ?? "Khu vực"}
+                          {c.due > 0 ? ` · còn ${formatVND(c.due)}` : ""}
+                          {on ? " · đã chọn" : ""}
+                        </span>
+                      </button>
+                    </li>
+                  )
+                })}
+              </ul>
+            )}
+          </div>
+        </div>
       </Modal>
 
       <Modal

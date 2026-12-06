@@ -31,12 +31,24 @@ describe("collecting a table in cash", () => {
 describe("a dine-in order rung up at the counter", () => {
   afterEach(() => vi.restoreAllMocks())
 
-  it("tells the server which table it is, so the order joins or opens the table session", async () => {
+  it("scans the table QR first, then places the order on that open session", async () => {
     vi.spyOn(http, "get").mockResolvedValue([{ id: "area", name: "Tầng 1", tables: [{ id: "t-b00", tableCode: "B00", qrToken: "qr-b00" }] }] as never)
-    const post = vi.spyOn(http, "post").mockResolvedValue({ id: "o1", orderCode: "ORD-1", type: "DineIn", tableNumber: "B00", items: [] } as never)
+    const post = vi.spyOn(http, "post").mockImplementation(async (path: string) => {
+      if (path === "/orders/qr/scan") return { sessionId: "sess-b00", tableCode: "B00" } as never
+      if (path === "/orders") return { id: "o1", orderCode: "ORD-1", type: "DineIn", tableNumber: "B00", items: [] } as never
+      throw new Error(path)
+    })
 
     await beOrdersApi.place("B00", [{ productId: "p1", qty: 1, note: "", size: "", sugar: "", ice: "", unitPrice: 32_000, name: "Bạc xỉu" }] as never)
 
-    expect(post.mock.calls[0][1]).toMatchObject({ type: "DineIn", tableNumber: "B00", tableId: "t-b00", tableQrToken: "qr-b00" })
+    expect(post.mock.calls.map((c) => c[0])).toEqual(["/orders/qr/scan", "/orders"])
+    expect(post.mock.calls[0][1]).toMatchObject({ qrToken: "qr-b00" })
+    expect(post.mock.calls[1][1]).toMatchObject({
+      type: "DineIn",
+      tableNumber: "B00",
+      tableId: "t-b00",
+      tableQrToken: "qr-b00",
+      expectedSessionId: "sess-b00",
+    })
   })
 })

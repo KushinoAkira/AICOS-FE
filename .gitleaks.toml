@@ -9,4 +9,5 @@ paths = [
 ]
 regexes = [
   '''VITE_DEV_ROLE_OVERRIDES''',
+  '''aicos\.seating\.(groups|held)\.v1''',
 ]

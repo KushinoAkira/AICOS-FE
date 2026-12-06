@@ -6,9 +6,16 @@ import type { Product } from "../lib/api/brand"
 import type { LineInput, Recommendations, RecommendedItem } from "../lib/api/orders"
 import { formatVND } from "../lib/format"
 
-/** http(s) or a same-site path. A `javascript:` or `data:` value is dropped so it cannot be treated as HTML. */
+/** http(s), same-site path, or a drink photo data URL from Menu editor (matches BE IsPicture). Drop javascript: and other schemes. */
 function displayableImageSrc(value: string): string | undefined {
   const raw = value.trim()
+  if (
+    raw.startsWith("data:image/jpeg;base64,")
+    || raw.startsWith("data:image/png;base64,")
+    || raw.startsWith("data:image/webp;base64,")
+  ) {
+    return raw
+  }
   if (raw.startsWith("/") && !raw.startsWith("//") && !raw.includes("\\") && !raw.includes(":")) return raw
   try {
     const url = new URL(raw)

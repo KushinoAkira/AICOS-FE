@@ -51,6 +51,26 @@ describe("starting a table QR payment", () => {
     expect(charges).toHaveLength(1)
     expect(charges[0]).toMatchObject({ id: "pay1", amount: 35_000, billId: "bill1", bankQrPayload: "000201", state: "Pending" })
   })
+
+  it("resolves the open table session when the order list omits tableSessionId", async () => {
+    const fingerprint = "f".repeat(64)
+    vi.spyOn(http, "get").mockImplementation(async (path: string) => {
+      if (path === "/orders") return [order("orphan", 35_000, null)] as never
+      if (path === "/orders/qr/sessions") return [{ id: "s1", tableCode: "A01", status: "Open" }] as never
+      if (path === "/payments/bills") return { id: "bill1", fingerprint, status: "DRAFT", quote: { total: 35_000, tableCode: "A01" } } as never
+      throw new Error(path)
+    })
+    const post = vi.spyOn(http, "post").mockResolvedValue({
+      sessionId: "s1",
+      quote: { total: 35_000, tableCode: "A01" },
+      payment: { id: "pay1", amount: 35_000, status: "PENDING", transactionRef: "AICOS123", bankQrPayload: "000201", checkoutUrl: "" },
+    } as never)
+
+    const charges = await beOrdersApi.tablePayStart("A01", "PayOS")
+
+    expect(post.mock.calls.map((c) => c[0])).toEqual(["/payments/bills/bill1/payments/qr"])
+    expect(charges[0]).toMatchObject({ billId: "bill1", amount: 35_000 })
+  })
 })
 
 describe("a dine-in order rung up at the counter", () => {

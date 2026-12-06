@@ -382,14 +382,24 @@ export const beSessionOpsApi: SessionOpsApi = {
   },
 
   async payQrStart(sessionId, b): Promise<DigitalCharge[]> {
-    if (b.billId && b.fingerprint) {
+    let billId = b.billId
+    let fingerprint = b.fingerprint
+    // Combined seating often opens QR without bill credentials; list APIs may also omit session ids.
+    if ((!billId || !fingerprint) && !sessionId.startsWith("local-") && !sessionId.startsWith("mock-")) {
+      try {
+        const view = await loadBill(sessionId)
+        billId = view.billId
+        fingerprint = view.fingerprint
+      } catch { /* fall through to tablePayStart */ }
+    }
+    if (billId && fingerprint) {
       try {
         const raw = rec(
-          await http.post<Raw>(`/payments/bills/${b.billId}/payments/qr`, {
+          await http.post<Raw>(`/payments/bills/${billId}/payments/qr`, {
             sessionId,
-            fingerprint: b.fingerprint,
+            fingerprint,
             providerCode: b.provider,
-          }, { headers: { "Idempotency-Key": billKey("qr", b.fingerprint, b.provider) } }),
+          }, { headers: { "Idempotency-Key": billKey("qr", fingerprint, b.provider) } }),
         )
         const payment = rec(raw.payment)
         if (str(payment.id)) {
@@ -408,11 +418,15 @@ export const beSessionOpsApi: SessionOpsApi = {
               bankName: str(payment.bankName) || null,
               accountName: str(payment.accountName) || null,
               accountNumber: str(payment.accountNumber) || null,
-              billId: b.billId,
+              billId,
             },
           ]
         }
       } catch (e) {
+        // Do not fall back to per-order PayOS: that hits billing.session_required and confuses the cashier.
+        if (e instanceof ApiError && (e.status === 503 || e.code === "dependency_unavailable")) {
+          throw new ApiError(503, "PayOS cho hóa đơn phiên chưa sẵn sàng trên server. Thu tiền mặt, hoặc nhờ admin bật PayOS staff bill.", e.code ?? "dependency_unavailable")
+        }
         if (!isUnavailable(e)) throw e
       }
     }

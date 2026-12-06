@@ -397,7 +397,13 @@ export default function CashierSessionBill({ navigate }: { navigate: (p: Page, p
               const dueHere = t.orders.filter((o) => o.paymentStatus === "Unpaid").reduce((s, o) => s + o.total, 0)
               if (dueHere <= 0) continue
               const sid = (await sessionOpsApi.sessionByTable(t.code, branchId ?? undefined))?.id ?? `local-${t.code}`
-              charges.push(...(await sessionOpsApi.payQrStart(sid, { tableCode: t.code, provider, fingerprint: null, billId: null })))
+              const memberBill = await sessionOpsApi.bill(sid, t)
+              charges.push(...(await sessionOpsApi.payQrStart(sid, {
+                tableCode: t.code,
+                provider,
+                fingerprint: memberBill.fingerprint,
+                billId: memberBill.billId,
+              })))
             }
             if (charges.length === 0) throw new Error("Nhóm chưa có đơn cần thu.")
             return charges

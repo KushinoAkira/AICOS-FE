@@ -94,6 +94,44 @@ async function floorTables(): Promise<{ areaId: string; areaName: string; branch
 const openTableOrders = async (code: string) =>
   (await listOrders({ paymentStatus: "Unpaid" })).filter((o) => o.tableCode === code && o.status !== "Cancelled" && o.status !== "Unfulfillable")
 
+/** Open QR sessions for a table code (list DTOs often omit tableSessionId on orders). */
+async function openSessionIdsForTable(tableCode: string): Promise<string[]> {
+  try {
+    const raw = await http.get<Raw[]>("/orders/qr/sessions")
+    return recs(itemsOf(raw))
+      .filter((s) => str(s.tableCode) === tableCode && str(s.status) !== "Closed")
+      .map((s) => str(s.id))
+      .filter(Boolean)
+  } catch {
+    return []
+  }
+}
+
+async function startSessionBillQr(sessionId: string, provider: string, tableCode: string): Promise<DigitalCharge[]> {
+  const bill = rec(await http.get<Raw>("/payments/bills", { query: { sessionId } }))
+  const fingerprint = str(bill.fingerprint)
+  const billId = str(bill.id)
+  const status = str(bill.status).toUpperCase()
+  const due = status === "UNPAID" || status === "DRAFT" ? num(rec(bill.quote).total ?? bill.total) : 0
+  if (!billId || !fingerprint || due <= 0) return []
+  try {
+    const raw = rec(
+      await http.post<Raw>(
+        `/payments/bills/${billId}/payments/qr`,
+        { sessionId, fingerprint, providerCode: provider },
+        { headers: { "Idempotency-Key": `qr-${fingerprint.slice(0, 32)}-${provider}`.slice(0, 80) } },
+      ),
+    )
+    const charge = billToCharge(billId, raw, str(rec(raw.quote).tableCode) || tableCode)
+    return charge ? [charge] : []
+  } catch (e) {
+    if (e instanceof ApiError && (e.status === 503 || e.code === "dependency_unavailable")) {
+      throw new ApiError(503, "PayOS cho hóa đơn phiên chưa sẵn sàng trên server. Thu tiền mặt, hoặc nhờ admin bật PayOS staff bill.", e.code ?? "dependency_unavailable")
+    }
+    throw e
+  }
+}
+
 export const beOrdersApi = {
   async tables(): Promise<TableRow[]> {
     const [tables, orders, sessions] = await Promise.all([floorTables(), listOrders({ paymentStatus: "Unpaid" }), http.get<Raw[]>("/orders/qr/sessions").catch(() => [] as Raw[])])
@@ -302,27 +340,35 @@ export const beOrdersApi = {
   async tablePayStart(tableId: string, provider: string): Promise<DigitalCharge[]> {
     const orders = await openTableOrders(tableId)
     const charges: DigitalCharge[] = []
-    // Counter-rung dine-in without a QR session can still settle order-by-order.
-    for (const o of orders.filter((x) => !x.sessionId)) {
-      charges.push(...(await beOrdersApi.orderPayStart(o, provider)))
+    // Order list often omits tableSessionId even when the order is on an open QR session.
+    // Prefer the open session for this table so we never hit billing.session_required.
+    const sessionIds = new Set(orders.flatMap((x) => (x.sessionId ? [x.sessionId] : [])))
+    if (sessionIds.size === 0) {
+      for (const sid of await openSessionIdsForTable(tableId)) sessionIds.add(sid)
     }
-    // Session-attached orders must use the aggregate session bill (billing.session_required).
-    for (const sessionId of new Set(orders.flatMap((x) => (x.sessionId ? [x.sessionId] : [])))) {
-      const bill = rec(await http.get<Raw>("/payments/bills", { query: { sessionId } }))
-      const fingerprint = str(bill.fingerprint)
-      const billId = str(bill.id)
-      const status = str(bill.status).toUpperCase()
-      const due = status === "UNPAID" || status === "DRAFT" ? num(rec(bill.quote).total ?? bill.total) : 0
-      if (!billId || !fingerprint || due <= 0) continue
-      const raw = rec(
-        await http.post<Raw>(
-          `/payments/bills/${billId}/payments/qr`,
-          { sessionId, fingerprint, providerCode: provider },
-          { headers: { "Idempotency-Key": `qr-${fingerprint.slice(0, 32)}-${provider}`.slice(0, 80) } },
-        ),
-      )
-      const charge = billToCharge(billId, raw, str(rec(raw.quote).tableCode) || tableId)
-      if (charge) charges.push(charge)
+    if (sessionIds.size === 0 && orders.some((o) => o.channel === "dine-in")) {
+      for (const o of orders.filter((x) => x.channel === "dine-in" && !x.sessionId)) {
+        try {
+          const detail = await http.get<Raw>(`/orders/${o.id}`)
+          const sid = str(rec(detail).tableSessionId)
+          if (sid) sessionIds.add(sid)
+        } catch { /* keep trying other orders */ }
+      }
+    }
+
+    for (const sessionId of sessionIds) {
+      charges.push(...(await startSessionBillQr(sessionId, provider, tableId)))
+    }
+    if (sessionIds.size > 0) {
+      if (charges.length === 0) {
+        throw new ApiError(503, "PayOS cho hóa đơn phiên chưa sẵn sàng trên server. Thu tiền mặt, hoặc nhờ admin bật PayOS staff bill.", "dependency_unavailable")
+      }
+      return charges
+    }
+
+    // Truly no session (counter / takeaway leftovers): per-order QR is allowed.
+    for (const o of orders) {
+      charges.push(...(await beOrdersApi.orderPayStart(o, provider)))
     }
     return charges
   },

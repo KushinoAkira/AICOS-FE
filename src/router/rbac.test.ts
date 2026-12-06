@@ -64,12 +64,19 @@ describe("canAccess", () => {
     expect(canAccess("cashier-shift", "customer")).toBe(false)
   })
 
-  it("lets cashier, barista, and brand admin view published floor plans", () => {
+  it("lets cashier and barista view published floor plans", () => {
     expect(canAccess("floor-plan-view", "cashier")).toBe(true)
     expect(canAccess("floor-plan-view", "barista")).toBe(true)
-    expect(canAccess("floor-plan-view", "brandAdmin")).toBe(true)
+    expect(canAccess("floor-plan-view", "brandAdmin")).toBe(false)
     expect(canAccess("floor-plan-view", "branchManager")).toBe(false)
     expect(canAccess("floor-plan-view", "customer")).toBe(false)
+  })
+
+  it("lets brand admin and branch manager edit floor plans (areas / tầng)", () => {
+    expect(canAccess("branch-floor-plan", "brandAdmin")).toBe(true)
+    expect(canAccess("branch-floor-plan", "branchManager")).toBe(true)
+    expect(canAccess("branch-floor-plan", "cashier")).toBe(false)
+    expect(canAccess("branch-floor-plan", "barista")).toBe(false)
   })
 })
 

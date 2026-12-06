@@ -24,7 +24,7 @@ const stillMaking = (t: TableRow) => t.orders.some((o) => o.status === "Pending"
 
 /**
  * Read-only published floor plan with live table colors (Phase 3).
- * Cashier can open a table's bill; Barista / Brand Admin view only.
+ * Cashier can open a table's bill; Barista views only. Brand Admin edits via FloorPlanEditor.
  */
 export default function FloorPlanViewer({ navigate }: { navigate: (p: Page) => void }) {
   const { role } = useAuth()

@@ -271,9 +271,9 @@ export default function ManagerDashboard({ navigate, scope = "branch" }: Props) 
               />
               <StaffActionTile
                 label="Sơ đồ tầng"
-                hint="Xem bố trí bàn"
+                hint="Tầng / khu vực bàn"
                 icon={ic("M3 6l7-3 7 3 4-2v14l-4 2-7-3-7 3z")}
-                onClick={() => navigate("floor-plan-view")}
+                onClick={() => navigate("branch-floor-plan")}
               />
               <StaffActionTile
                 label="Kiosk"

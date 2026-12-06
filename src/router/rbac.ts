@@ -70,8 +70,8 @@ export const PAGE_ACCESS: Record<Page, Access> = {
   // Shared attendance / replacement screen (UC-47/48/31). Cash closing inside stays cashier-only.
   "cashier-shift": [...CASHIER, ...BARISTA],
   "staff-orders": [...CASHIER, ...BARISTA],
-  /** Published layout + live status; Brand Admin read-only with branch picker. */
-  "floor-plan-view": [...CASHIER, ...BARISTA, ...BA],
+  /** Published layout + live status for counter staff. Brand Admin edits via branch-floor-plan. */
+  "floor-plan-view": [...CASHIER, ...BARISTA],
   /** Cashiers and baristas read their own payslips. A branch manager has no employee profile: the brand admin pays them (manager payroll). */
   "my-payslips": [...CASHIER, ...BARISTA],
 
@@ -85,7 +85,8 @@ export const PAGE_ACCESS: Record<Page, Access> = {
   "manager-payroll-detail": BM,
   "branch-tables": BRAND_AND_BRANCH,
   "branch-tables-print": BRAND_AND_BRANCH,
-  "branch-floor-plan": BM,
+  /** UC-25: Brand Admin or Branch Manager create/rename areas (tầng) and arrange tables. */
+  "branch-floor-plan": BRAND_AND_BRANCH,
   "branch-pickup": BM,
   "branch-orders": BM,
   "branch-refunds": BM,

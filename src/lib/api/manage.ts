@@ -259,6 +259,20 @@ export interface DiningTable { id: string; branchId: string; areaId: string; are
 /** One table to create: the area by id (generate) or by name (CSV, where a new name creates it). */
 export interface TableBatchRow { areaId?: string; areaName?: string; tableCode: string; capacity: number; positionX?: number; positionY?: number }
 
+/** Non-table places on the floor plan (UC-25). Matches BE FacilityKind. */
+export type FacilityKind = "Wc" | "Bar" | "Cashier" | "Stairs" | "Entrance" | "AirConditioned" | "Outdoor" | "Balcony"
+export interface TableFacility {
+  id: string
+  branchId: string
+  areaId: string
+  type: FacilityKind | string
+  positionX: number
+  positionY: number
+  width: number
+  height: number
+  note: string | null
+}
+
 /** A Brand Admin names the branch; a manager always works on their own. */
 export const tableApi = {
   list: async (branchId?: string) => itemsOf(await http.get<DiningTable[]>("/tables/dining-tables", { query: { branchId } })),
@@ -271,6 +285,28 @@ export const tableApi = {
   saveLayout: (positions: { tableId: string; positionX: number; positionY: number }[], branchId?: string) => http.put<{ moved: number }>("/tables/floor-plan/layout", { branchId, positions }),
   batch: (rows: TableBatchRow[], branchId?: string) => http.post<{ created: number; areasCreated: number; tables: DiningTable[] }>("/tables/dining-tables/batch", { branchId, rows }),
   removeArea: (id: string) => http.delete<void>(`/tables/areas/${id}`),
+  facilities: async (branchId?: string, areaId?: string) =>
+    itemsOf(await http.get<TableFacility[]>("/tables/facilities", { query: { branchId, areaId } })),
+  addFacility: (b: {
+    branchId?: string
+    areaId: string
+    type: FacilityKind
+    positionX: number
+    positionY: number
+    width?: number
+    height?: number
+    note?: string | null
+  }) => http.post<TableFacility>("/tables/facilities", b),
+  updateFacility: (id: string, b: {
+    areaId: string
+    type: FacilityKind | string
+    positionX: number
+    positionY: number
+    width: number
+    height: number
+    note?: string | null
+  }) => http.put<TableFacility>(`/tables/facilities/${id}`, b),
+  removeFacility: (id: string) => http.delete<void>(`/tables/facilities/${id}`),
   create: (b: {
     branchId?: string
     areaId: string

@@ -75,7 +75,7 @@ const navMap: Record<StaffRole, NavGroup[]> = {
       item("brand-profile", "Thương hiệu", "cup"),
       item("admin-branches", "Chi nhánh", "building"),
       item("branch-tables", "Bàn & QR", "table"),
-      item("floor-plan-view", "Sơ đồ tầng", "map"),
+      item("branch-floor-plan", "Sơ đồ tầng", "map"),
       item("kiosk", "Kiosk khách tự gọi", "cup"),
       item("admin-users", "Tài khoản", "users"),
       item("branch-staff-support", "Hỗ trợ cao điểm", "users"),

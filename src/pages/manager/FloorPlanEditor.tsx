@@ -9,15 +9,19 @@ import { useToast } from "../../context/ToastContext"
 import { useActiveBranch } from "../../hooks/useActiveBranch"
 import { ApiError } from "../../lib/api/http"
 import {
+  FACILITY_KIND_BY_TOOL,
   floorsApi,
+  layoutUnitsToFacilityCells,
   type DiningTableDto,
   type FloorDto,
   type FloorLayoutDto,
 } from "../../lib/api/floors"
+import { tableApi } from "../../lib/api/manage"
 import {
   addPlaced,
   addTableElement,
   addWall,
+  DEFAULT_SIZE,
   duplicateElement,
   nextTableCode,
   removeElement,
@@ -32,6 +36,8 @@ import type { FloorLayoutJson, LayoutElement } from "../../lib/floorPlan/schema"
 
 const TABLE_TOOLS: EditorTool[] = ["table-round", "table-square", "table-rect"]
 const DECOR_TOOLS: EditorTool[] = ["wall", "door", "window", "restroom", "stairs", "counter", "zone"]
+/** BE FacilityKind has no wall/window — those stay demo-local until the API grows. */
+const LOCAL_ONLY_DECOR: EditorTool[] = ["wall", "window"]
 
 const TOOLS: { id: EditorTool; label: string }[] = [
   { id: "select", label: "Chọn" },
@@ -48,13 +54,13 @@ const TOOLS: { id: EditorTool; label: string }[] = [
   { id: "zone", label: "Khu vực" },
 ]
 
-// The real server keeps only the tables of a floor: walls, doors, WC… would vanish after saving, so they are offered only in the demo.
-const VISIBLE_TOOLS = env.useMock ? TOOLS : TOOLS.filter((t) => !DECOR_TOOLS.includes(t.id))
+const VISIBLE_TOOLS = TOOLS
 
 function toolHint(tool: EditorTool): string | null {
   if (TABLE_TOOLS.includes(tool)) return "Bấm vào chỗ trống để đặt bàn. Bấm giữ một bàn rồi kéo để đổi chỗ, xong bấm Lưu nháp."
-  if (tool === "wall") return "Bấm từng điểm để vẽ tường · Enter hoặc double-click để kết thúc."
-  if (DECOR_TOOLS.includes(tool)) return "Bấm lên sơ đồ để đặt. Trong chế độ thật chỉ vị trí bàn được lưu lên máy chủ."
+  if (tool === "wall") return "Bấm từng điểm để vẽ tường · Enter hoặc double-click để kết thúc. (Chưa lưu lên máy chủ.)"
+  if (tool === "window") return "Bấm lên sơ đồ để đặt cửa sổ. (Chưa lưu lên máy chủ.)"
+  if (DECOR_TOOLS.includes(tool)) return "Bấm lên sơ đồ để đặt. WC / quầy / cửa / cầu thang / khu vực được lưu lên máy chủ."
   if (tool === "pan") return "Kéo để di chuyển khung nhìn (hoặc giữ Alt + kéo)."
   return null
 }
@@ -199,6 +205,9 @@ export default function FloorPlanEditor({ navigate }: { navigate: (p: Page) => v
     commit(addWall(layout, draftWall))
     setDraftWall([])
     setTool("select")
+    if (!env.useMock) {
+      showToast("Tường chỉ hiện trên máy này — máy chủ chưa lưu tường.", "info")
+    }
   }
 
   const onPlace = async (x: number, y: number) => {
@@ -224,8 +233,41 @@ export default function FloorPlanEditor({ navigate }: { navigate: (p: Page) => v
       return
     }
     if (tool === "door" || tool === "window" || tool === "restroom" || tool === "stairs" || tool === "counter" || tool === "zone") {
-      if (!env.useMock) {
-        showToast("Tường / cửa / WC… chỉ xem tạm trên máy — máy chủ thật chỉ lưu bàn.", "info")
+      const kind = FACILITY_KIND_BY_TOOL[tool]
+      if (!env.useMock && kind) {
+        try {
+          const size = DEFAULT_SIZE[tool]
+          const cells = layoutUnitsToFacilityCells(x, y, size.w, size.h)
+          const labels: Record<string, string> = {
+            door: "Cửa vào",
+            restroom: "WC",
+            stairs: "Cầu thang",
+            counter: "Quầy",
+            zone: "Ngoài trời",
+          }
+          const created = await tableApi.addFacility({
+            branchId: branchId ?? undefined,
+            areaId: activeFloor.id,
+            type: kind,
+            ...cells,
+            note: labels[tool] ?? null,
+          })
+          const next = addPlaced(layout, tool, x, y, bounds, layout.gridSize)
+          const last = next.elements[next.elements.length - 1]
+          commit({
+            ...next,
+            elements: next.elements.map((e) => (e.id === last.id ? { ...e, id: created.id } : e)),
+          })
+          setTool("select")
+          showToast(`Đã thêm ${labels[tool] ?? "vật thể"}`, "success")
+          void qc.invalidateQueries({ queryKey: ["floor-layout", activeFloor.id] })
+        } catch (err) {
+          showToast(err instanceof ApiError ? err.message : "Không thêm được vật thể", "error")
+        }
+        return
+      }
+      if (!env.useMock && LOCAL_ONLY_DECOR.includes(tool)) {
+        showToast("Tường / cửa sổ chưa lưu lên máy chủ — chỉ hiện trên máy này đến khi tải lại.", "info")
       }
       commit(addPlaced(layout, tool, x, y, bounds, layout.gridSize))
       setTool("select")
@@ -326,6 +368,20 @@ export default function FloorPlanEditor({ navigate }: { navigate: (p: Page) => v
         await qc.invalidateQueries({ queryKey: ["floor-tables", activeFloor.id] })
       } catch (err) {
         showToast(err instanceof ApiError ? err.message : "Không xóa được bàn", "error")
+        setConfirm(null)
+        return
+      }
+    } else if (
+      !env.useMock
+      && selected.type !== "wall"
+      && selected.type !== "window"
+      && FACILITY_KIND_BY_TOOL[selected.type]
+    ) {
+      try {
+        await tableApi.removeFacility(selected.id)
+        void qc.invalidateQueries({ queryKey: ["floor-layout", activeFloor.id] })
+      } catch (err) {
+        showToast(err instanceof ApiError ? err.message : "Không xóa được vật thể", "error")
         setConfirm(null)
         return
       }

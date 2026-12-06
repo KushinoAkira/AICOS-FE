@@ -18,7 +18,14 @@ export function CounterDigitalPay({ open, amount, start, onClose, onSettled }: {
 }) {
   const [charges, setCharges] = useState<DigitalCharge[] | null>(null)
   const methods = useQuery({ queryKey: ["counter", "pay-methods"], queryFn: ordersApi.counterPayMethods, enabled: open })
-  const begin = useMutation({ mutationFn: start, onSuccess: setCharges })
+  const [startingCode, setStartingCode] = useState<string | null>(null)
+  const begin = useMutation({
+    mutationFn: async (code: string) => {
+      setStartingCode(code)
+      try { return await start(code) } finally { setStartingCode(null) }
+    },
+    onSuccess: setCharges,
+  })
   const autoStarted = useRef(false)
 
   // Reset only when the modal closes — calling begin.reset() on every closed render loops forever.
@@ -79,7 +86,7 @@ export function CounterDigitalPay({ open, amount, start, onClose, onSettled }: {
                 key={m.code}
                 variant="secondary"
                 className="min-h-11 w-full"
-                loading={begin.isPending && begin.variables === m.code}
+                loading={begin.isPending && startingCode === m.code}
                 disabled={begin.isPending}
                 onClick={() => begin.mutate(m.code)}
               >

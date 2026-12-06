@@ -193,7 +193,7 @@ export const beOrdersApi = {
     const match = floor.find(({ t }) => str(t.tableCode) === tableId || str(t.id) === tableId)
     const code = match ? str(match.t.tableCode) : tableId
     const paid = (await listOrders({ paymentStatus: "Paid", includePaid: "true" }).catch(() => listOrders({ paymentStatus: "Paid" }))).filter(
-      (o) => o.tableCode === code && o.status !== "Cancelled" && o.status !== "Served" && o.status !== "Completed",
+      (o) => o.tableCode === code && o.status !== "Cancelled" && o.status !== "Served" && o.status !== "PickedUp",
     )
     const ready = paid.filter((o) => o.status === "Ready")
     await Promise.all(ready.map((o) => http.post<Raw>(`/orders/${o.id}/deliver`, {}).catch(() => null)))

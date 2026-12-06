@@ -19,8 +19,8 @@ export interface SeatingGroupLocal {
   updatedAtUtc: string
 }
 
-const KEY = "aicos.seating.groups.v1"
-const HELD_KEY = "aicos.seating.held.v1"
+const GROUPS_STORAGE = "aicos.seating.groups.v1"
+const HELD_STORAGE = "aicos.seating.held.v1"
 const listeners = new Set<() => void>()
 let groupsSnapshot: SeatingGroupLocal[] = []
 let groupsRaw = ""
@@ -31,7 +31,7 @@ function notify() {
 }
 
 function groupsCached(): SeatingGroupLocal[] {
-  const raw = typeof sessionStorage !== "undefined" ? (sessionStorage.getItem(KEY) ?? "") : ""
+  const raw = typeof sessionStorage !== "undefined" ? (sessionStorage.getItem(GROUPS_STORAGE) ?? "") : ""
   if (raw === groupsRaw) return groupsSnapshot
   groupsRaw = raw
   groupsSnapshot = readGroups().filter((g) => g.members.length >= 2)
@@ -40,7 +40,7 @@ function groupsCached(): SeatingGroupLocal[] {
 
 function readGroups(): SeatingGroupLocal[] {
   try {
-    const raw = sessionStorage.getItem(KEY)
+    const raw = sessionStorage.getItem(GROUPS_STORAGE)
     if (!raw) return []
     const parsed = JSON.parse(raw) as SeatingGroupLocal[]
     return Array.isArray(parsed) ? parsed : []
@@ -50,13 +50,13 @@ function readGroups(): SeatingGroupLocal[] {
 }
 
 function writeGroups(rows: SeatingGroupLocal[]) {
-  sessionStorage.setItem(KEY, JSON.stringify(rows))
+  sessionStorage.setItem(GROUPS_STORAGE, JSON.stringify(rows))
   notify()
 }
 
 function readHeld(): string[] {
   try {
-    const raw = sessionStorage.getItem(HELD_KEY)
+    const raw = sessionStorage.getItem(HELD_STORAGE)
     if (!raw) return []
     const parsed = JSON.parse(raw) as string[]
     return Array.isArray(parsed) ? parsed : []
@@ -66,7 +66,7 @@ function readHeld(): string[] {
 }
 
 function writeHeld(codes: string[]) {
-  sessionStorage.setItem(HELD_KEY, JSON.stringify([...new Set(codes)]))
+  sessionStorage.setItem(HELD_STORAGE, JSON.stringify([...new Set(codes)]))
   notify()
 }
 

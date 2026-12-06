@@ -43,7 +43,6 @@ export function CounterDigitalPay({ open, amount, start, onClose, onSettled }: {
     autoStarted.current = true
     begin.mutate(preferred.code)
     // Only auto-start once per open; do not re-run on begin identity changes.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, methods.data, methods.isPending, charges])
 
   const close = () => {

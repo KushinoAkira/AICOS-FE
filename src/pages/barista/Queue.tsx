@@ -196,7 +196,6 @@ export default function BaristaQueue({ navigate }: { navigate: (p: Page) => void
   const s = summary.data
   const waiting = byColumn.waiting.length
   const brewing = byColumn.brewing.length
-  const ready = byColumn.ready.length
   const busyId = accept.isPending ? accept.variables?.id : finish.isPending ? finish.variables?.id : undefined
 
   const selectTicket = (t: BaristaTicket) => {

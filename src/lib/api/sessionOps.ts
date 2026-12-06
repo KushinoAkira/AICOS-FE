@@ -398,3 +398,15 @@ export function billOfOrders(orders: Order[]): number {
 export function isTableSettled(t: TableRow): boolean {
   return t.orders.length > 0 && t.orders.every((o) => o.paymentStatus === "Paid" || o.paymentStatus === "Refunded")
 }
+
+/** Unpaid dine-in orders not yet on the table: a table pays once its drinks are brought out, so these hold the bill. */
+export function unservedOrders(orders: Order[]): Order[] {
+  return orders.filter((o) => o.paymentStatus === "Unpaid" && !o.deliveredAtUtc
+    && o.status !== "Served" && o.status !== "PickedUp" && o.status !== "Cancelled" && o.status !== "Unfulfillable" && o.status !== "NoShow")
+}
+
+/** Why the cashier cannot take the money of this table yet, or null when it can. */
+export function collectBlockedReason(orders: Order[]): string | null {
+  const waiting = unservedOrders(orders)
+  return waiting.length === 0 ? null : `Chưa thu được: còn ${waiting.length} đơn chưa mang ra bàn (${waiting.map((o) => o.code).join(", ")}). Bấm "Đã mang ra bàn" ở Phục vụ và giao món trước.`
+}

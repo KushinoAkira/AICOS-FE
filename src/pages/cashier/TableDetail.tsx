@@ -741,7 +741,7 @@ function OrderRound({
   onServe: () => void
   onCancel: () => void
 }) {
-  const canServe = canTransition(order.status, order.channel === "takeaway" ? "PickedUp" : "Served", order.channel)
+  const canServe = !order.deliveredAtUtc && canTransition(order.status, order.channel === "takeaway" ? "PickedUp" : "Served", order.channel)
   const canCancel = canTransition(order.status, "Cancelled", order.channel)
   return (
     <li className="rounded-[16px] border border-border bg-surface p-4">
@@ -771,8 +771,11 @@ function OrderRound({
       <div className="mt-3 flex flex-wrap gap-2">
         {canServe && (
           <Button loading={serving} onClick={onServe}>
-            Giao món
+            {order.channel === "takeaway" ? "Giao cho khách" : "Mang ra bàn"}
           </Button>
+        )}
+        {order.deliveredAtUtc && order.channel !== "takeaway" && (
+          <span className="self-center text-sm font-medium text-state-success">Đã mang ra bàn lúc {formatTime(order.deliveredAtUtc)}</span>
         )}
         {canCancel && (
           <Button variant="danger" disabled={serving} onClick={onCancel}>

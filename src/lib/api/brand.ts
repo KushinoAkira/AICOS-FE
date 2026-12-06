@@ -86,8 +86,12 @@ export interface Voucher {
   hunt?: { orders: number; perOrder: number; from: string; claimed?: number }
   /** A personal code (claimed from a hunt, or bought with points): the member's name. */
   issuedTo?: string
+  /** The one branch where the code works; null or missing: every branch of the brand. */
+  branchId?: string | null
 }
-export type VoucherInput = Omit<Voucher, "id" | "used" | "active" | "issuedTo">
+export type VoucherInput = Omit<Voucher, "id" | "used" | "active" | "issuedTo" | "branchId">
+/** What can change on a code nobody has used yet. */
+export type VoucherEdit = Pick<Voucher, "kind" | "value" | "minOrder" | "expiresAt"> & { huntOrders?: number; huntPerOrder?: number }
 
 export interface BrandSubscription {
   /** From the server: renewal is open (an unpaid period, or the last days before the end); when it opens; what a renewal costs now. */
@@ -150,6 +154,9 @@ const mockBrandApi = {
   createVoucher: (v: VoucherInput) => http.post<Voucher>(`${B}/vouchers`, v),
   setVoucherActive: (id: string, active: boolean) => http.patch<Voucher>(`${B}/vouchers/${id}`, { active }),
   deleteVoucher: (id: string) => http.delete<void>(`${B}/vouchers/${id}`),
+  updateVoucher: (id: string, v: VoucherEdit) => http.put<Voucher>(`${B}/vouchers/${id}`, v),
+  setVoucherBranch: (id: string, branchId: string | null) => http.put<Voucher>(`${B}/vouchers/${id}/branch`, { branchId }),
+  vouchersAllBranches: () => http.post<{ changed: number }>(`${B}/vouchers/all-branches`, {}),
 
   subscription: () => http.get<BrandSubscription>(`${B}/subscription`),
   renew: () => http.post<BrandSubscription>(`${B}/subscription/renew`),

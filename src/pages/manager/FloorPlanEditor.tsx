@@ -35,7 +35,7 @@ const DECOR_TOOLS: EditorTool[] = ["wall", "door", "window", "restroom", "stairs
 
 const TOOLS: { id: EditorTool; label: string }[] = [
   { id: "select", label: "Chọn" },
-  { id: "pan", label: "Xoay khung" },
+  { id: "pan", label: "Kéo khung nhìn" },
   { id: "wall", label: "Tường" },
   { id: "door", label: "Cửa" },
   { id: "window", label: "Cửa sổ" },
@@ -48,11 +48,14 @@ const TOOLS: { id: EditorTool; label: string }[] = [
   { id: "zone", label: "Khu vực" },
 ]
 
+// The real server keeps only the tables of a floor: walls, doors, WC… would vanish after saving, so they are offered only in the demo.
+const VISIBLE_TOOLS = env.useMock ? TOOLS : TOOLS.filter((t) => !DECOR_TOOLS.includes(t.id))
+
 function toolHint(tool: EditorTool): string | null {
-  if (TABLE_TOOLS.includes(tool)) return "Bấm lên sơ đồ để đặt bàn. Sau đó kéo để chỉnh vị trí, rồi Lưu nháp."
+  if (TABLE_TOOLS.includes(tool)) return "Bấm vào chỗ trống để đặt bàn. Bấm giữ một bàn rồi kéo để đổi chỗ, xong bấm Lưu nháp."
   if (tool === "wall") return "Bấm từng điểm để vẽ tường · Enter hoặc double-click để kết thúc."
   if (DECOR_TOOLS.includes(tool)) return "Bấm lên sơ đồ để đặt. Trong chế độ thật chỉ vị trí bàn được lưu lên máy chủ."
-  if (tool === "pan") return "Kéo để xoay khung nhìn (hoặc giữ Alt + kéo)."
+  if (tool === "pan") return "Kéo để di chuyển khung nhìn (hoặc giữ Alt + kéo)."
   return null
 }
 
@@ -273,8 +276,12 @@ export default function FloorPlanEditor({ navigate }: { navigate: (p: Page) => v
     },
     onSuccess: (row) => {
       setWarnings(row.warnings ?? [])
-      showToast("Đã công bố sơ đồ", "success")
+      showToast("Đã công bố sơ đồ — bàn và mã QR đã có ở trang Bàn & QR.", "success")
+      // The same tables and floors are read by Bàn & QR, the cashier and the guest map: refresh them all.
       void qc.invalidateQueries({ queryKey: ["floor-layout", activeFloor?.id] })
+      void qc.invalidateQueries({ queryKey: ["floor-tables"] })
+      void qc.invalidateQueries({ queryKey: ["tables", branchId] })
+      void qc.invalidateQueries({ queryKey: ["table-areas", branchId] })
     },
     onError: (err: unknown) => {
       setServerErrors(err instanceof ApiError ? err.message : "Công bố thất bại")
@@ -443,7 +450,7 @@ export default function FloorPlanEditor({ navigate }: { navigate: (p: Page) => v
       </div>
 
       <div className="mb-3 flex flex-wrap gap-1">
-        {TOOLS.map((t) => (
+        {VISIBLE_TOOLS.map((t) => (
           <button
             key={t.id}
             type="button"

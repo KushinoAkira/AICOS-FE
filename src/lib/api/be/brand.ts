@@ -1,7 +1,7 @@
 import type {
   BrandProfile, BrandSubscription, CancelPolicy, CatalogTopping, CatalogToppingInput, LoyaltySettings,
   MenuCategory, MenuCategoryInput, MerchantSettings, OptionChoice, PayRules, PickupSettings, Product,
-  ProductBranchSetting, ProductInput, Topping, Voucher, VoucherInput,
+  ProductBranchSetting, ProductInput, Topping, Voucher, VoucherEdit, VoucherInput,
 } from "../brand"
 import { ApiError, http } from "../http"
 import { toppingKey, toppingLibrary } from "../../toppingCatalog"
@@ -346,6 +346,7 @@ const toVoucher = (v: Raw): Voucher => ({
   expiresAt: str(v.expiresAtUtc) || str(v.expiresAt), maxUses: 1, used: str(v.status) === "Redeemed" ? 1 : 0, active: str(v.status, "Active") === "Active",
   hunt: v.requiredOrders == null ? undefined : { orders: num(v.requiredOrders), perOrder: num(v.requiredOrderAmount), from: str(v.countOrdersFromUtc), claimed: num(v.claimedCount) },
   issuedTo: str(v.issuedToName) || undefined,
+  branchId: str(v.branchId) || null,
 })
 export const beVoucherApi = {
   vouchers: async () => recs(itemsOf(await http.get<Raw[]>("/customers/vouchers"))).map(toVoucher),
@@ -357,10 +358,19 @@ export const beVoucherApi = {
   /** For good. A code already used on an order is refused (409): it stays for the records. */
   deleteVoucher: (id: string) => http.delete<void>(`/customers/vouchers/${id}`),
   async setVoucherActive(id: string, active: boolean): Promise<Voucher> {
-    if (active) return unsupported("kích hoạt lại voucher đã thu hồi")
+    if (active) return toVoucher(rec(await http.post<Raw>(`/customers/vouchers/${id}/reactivate`, {})))
     await http.post<Raw>(`/customers/vouchers/${id}/revoke`, { reason: "Tắt trên trang Khuyến mãi" })
     return toVoucher({ ...rec(await http.get<Raw>(`/customers/vouchers/${id}`)) })
   },
+  /** Expiry, discount, minimum order, and for a hunt voucher the orders it needs. */
+  updateVoucher: async (id: string, v: VoucherEdit) =>
+    toVoucher(rec(await http.put<Raw>(`/customers/vouchers/${id}`, {
+      discountType: v.kind === "percent" ? "Percentage" : "FixedAmount", value: v.value, minOrderAmount: v.minOrder, expiresAt: v.expiresAt,
+      requiredOrders: v.huntOrders ?? null, requiredOrderAmount: v.huntOrders == null ? null : v.huntPerOrder ?? 0,
+    }))),
+  /** One branch, or every branch of the brand (null). */
+  setVoucherBranch: async (id: string, branchId: string | null) => toVoucher(rec(await http.put<Raw>(`/customers/vouchers/${id}/branch`, { branchId }))),
+  vouchersAllBranches: async () => ({ changed: num(rec(await http.post<Raw>("/customers/vouchers/all-branches", {})).changed) }),
 }
 
 // ---------- subscription (section 1) ----------

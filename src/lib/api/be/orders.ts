@@ -53,7 +53,9 @@ export function toOrder(o: Raw): Order {
     lines: recs(o.items).map((i) => ({ productId: str(i.productId), name: str(i.productName), size: "", sugar: "", ice: "", qty: num(i.quantity), unitPrice: num(i.unitPrice), note: str(i.note) })),
     createdAtUtc: str(o.createdAtUtc), source: "pos", paidAmount: paid ? num(o.finalAmount) : 0, refundedAmount: num(o.refundedAmount),
     paymentMethod: str(o.paymentProvider) ? (str(o.paymentProvider) === "Cash" ? "cash" : "online") : undefined,
+    sessionId: str(o.tableSessionId) || undefined,
     customerId: str(o.customerId) || undefined, completedAtUtc: str(o.completedAtUtc) || undefined,
+    deliveredAtUtc: str(o.deliveredAtUtc) || undefined,
     pickupSlot: str(o.pickupSlotStartUtc) || undefined,
     originalAmount: o.originalAmount === undefined ? undefined : num(o.originalAmount),
     promotionCode: str(o.promotionCode) || undefined,
@@ -115,14 +117,20 @@ export const beOrdersApi = {
       }
     })
   },
-  async addTable(b: { code: string; seats: number; floor: number }): Promise<TableRow> {
-    const first = (await floorTables())[0]
-    const areas = recs(itemsOf(await http.get<Raw[]>("/tables/areas")))
-    const areaId = first?.areaId || str(areas[0]?.id)
-    if (!areaId) return unsupported("thêm bàn: chưa có khu vực nào (tạo khu vực trước)")
-    const branchId = first?.branchId ?? tokenStore.get()?.user.branchId ?? ""
-    const t = rec(await http.post<Raw>("/tables/dining-tables", { branchId, areaId, tableCode: b.code, capacity: b.seats, positionX: 0, positionY: 0 }))
-    return { id: str(t.tableCode) || b.code, code: b.code, seats: b.seats, branchId, floor: b.floor || 1, qrToken: str(t.qrToken), billRequested: false, orders: [] }
+  /** Adds a table to the floor (area) the manager picked; with no area given, to the first floor of the branch. */
+  async addTable(b: { code: string; seats: number; floor: number; areaId?: string }): Promise<TableRow> {
+    const branchId = tokenStore.get()?.user.branchId ?? getActiveBranchId() ?? ""
+    const areas = recs(itemsOf(await http.get<Raw[]>("/tables/areas", { query: branchId ? { branchId } : undefined })))
+    const area = areas.find((a) => str(a.id) === b.areaId) ?? areas[0]
+    if (!area) return unsupported("chưa có tầng nào — tạo tầng trong Sơ đồ tầng trước")
+    // The new table goes below what is already on that floor of the plan, so it never sits on top of another table.
+    const onFloor = (await floorTables()).filter((x) => x.areaId === str(area.id)).map((x) => x.t)
+    const ys = onFloor.map((t) => (typeof t.positionY === "number" ? t.positionY : 0))
+    const cells = onFloor.length > 0 && onFloor.every((t) => num(t.positionX) < 40 && num(t.positionY) < 40)
+    const positionY = onFloor.length === 0 ? 0 : Math.max(...ys) + (cells ? 1 : 40)
+    const t = rec(await http.post<Raw>("/tables/dining-tables", { branchId, areaId: str(area.id), tableCode: b.code, capacity: b.seats, positionX: 0, positionY }))
+    const code = str(t.tableCode) || b.code
+    return { id: code, code, seats: b.seats, branchId, floor: b.floor || 1, areaId: str(area.id), floorId: str(area.id), areaName: str(area.name), qrToken: str(t.qrToken), billRequested: false, orders: [] }
   },
   orders: () => listOrders(),
   ordersBetween: (from: string, to: string) => listOrders({ from, to, includePaid: "true", limit: 200 }),
@@ -196,12 +204,26 @@ export const beOrdersApi = {
   },
   async payTable(tableId: string, b: { method: "cash"; received: number }): Promise<{ change: number }> {
     const orders = await openTableOrders(tableId)
-    const total = orders.reduce((s, o) => s + o.total, 0)
-    if (b.received < total) return unsupported("thu tiền: số tiền khách đưa chưa đủ")
-    for (const [i, o] of orders.entries()) {
-      const extra = i === orders.length - 1 ? b.received - total : 0
-      await http.post<Raw>("/payments/transactions/cash", { orderId: o.id, amount: o.total, amountTendered: o.total + extra, branchId: null })
+    // Orders a guest placed by QR are paid through their session's bill; an order rung up at the counter has no session and is paid on its own.
+    const charges: { amount: number; pay: (tendered: number) => Promise<unknown> }[] = []
+    for (const o of orders.filter((x) => !x.sessionId)) {
+      charges.push({ amount: o.total, pay: (tendered) => http.post<Raw>("/payments/transactions/cash", { orderId: o.id, amount: o.total, amountTendered: tendered, branchId: null }) })
     }
+    for (const sessionId of new Set(orders.flatMap((x) => (x.sessionId ? [x.sessionId] : [])))) {
+      const bill = rec(await http.get<Raw>("/payments/bills", { query: { sessionId } }))
+      const fingerprint = str(bill.fingerprint)
+      const status = str(bill.status).toUpperCase()
+      const due = status === "UNPAID" || status === "DRAFT" ? num(rec(bill.quote).total ?? bill.total) : 0
+      if (!str(bill.id) || !fingerprint || due <= 0) continue
+      charges.push({
+        amount: due,
+        pay: (tendered) => http.post<Raw>(`/payments/bills/${str(bill.id)}/payments/cash`, { sessionId, fingerprint, amountTendered: tendered, confirmReceived: true },
+          { headers: { "Idempotency-Key": `cash-${fingerprint.slice(0, 32)}-${tendered}` } }),
+      })
+    }
+    const total = charges.reduce((s, c) => s + c.amount, 0)
+    if (b.received < total) return unsupported("thu tiền: số tiền khách đưa chưa đủ")
+    for (const [i, c] of charges.entries()) await c.pay(c.amount + (i === charges.length - 1 ? b.received - total : 0))
     return { change: b.received - total }
   },
 

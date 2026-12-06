@@ -23,7 +23,7 @@ import { toAiMenuItems } from "../../lib/aiMenu"
  * table QR or counter): a guest signs in first and comes back here, the cart is kept in the tab
  * and the takeaway menu (`/menu`) opens with it, at the same branch, to choose the pickup time and pay.
  */
-export default function BrandMenu({ navigate }: { navigate: (p: Page) => void }) {
+export default function BrandMenu({ navigate }: { navigate: (p: Page, params?: Record<string, string>) => void }) {
   const { brandSlug = "" } = useParams()
   const slug = brandSlug.toLowerCase()
   const routerNavigate = useNavigate()

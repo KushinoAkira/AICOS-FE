@@ -51,6 +51,8 @@ export const PAGE_ACCESS: Record<Page, Access> = {
   "customer-for-you": CUSTOMER,
   "customer-notifications": CUSTOMER,
   "customer-profile": CUSTOMER,
+  "customer-floor-plan": CUSTOMER,
+  "brand-floor-plan": "public",
 
   "barista-queue": BARISTA,
 

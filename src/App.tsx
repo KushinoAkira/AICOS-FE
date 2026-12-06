@@ -53,6 +53,7 @@ const StaffSupport = lazy(() => import("./pages/brand/StaffSupport"))
 const CashierPayments = lazy(() => import("./pages/cashier/Payments"))
 const CustomerOrderTracking = lazy(() => import("./pages/customer/Orders"))
 const CustomerProfile = lazy(() => import("./pages/customer/Profile"))
+const BranchFloorPlan = lazy(() => import("./pages/customer/BranchFloorPlan"))
 
 const ManagerMenuManagement = lazy(() => import("./pages/brand/Menu"))
 const AdminUsers = lazy(() => import("./pages/brand/Accounts"))
@@ -216,6 +217,8 @@ export default function App() {
     "customer-for-you": <CustomerForYou navigate={navigate} />,
     "customer-notifications": <CustomerNotifications navigate={navigate} />,
     "customer-profile": <CustomerProfile navigate={navigate} />,
+    "customer-floor-plan": <BranchFloorPlan navigate={navigate} page="customer-floor-plan" />,
+    "brand-floor-plan": <BranchFloorPlan navigate={navigate} page="brand-floor-plan" />,
 
     "barista-queue": <BaristaQueue navigate={navigate} />,
 

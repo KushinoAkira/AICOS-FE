@@ -44,14 +44,28 @@ export default function CashierSessionBill({ navigate }: { navigate: (p: Page, p
     enabled: !!tableCode,
   })
   const sessionId = session.data?.id ?? `local-${tableCode}`
-  // A table pays once its drinks are on the table.
-  const notServed = table ? collectBlockedReason(table.orders) : null
+  const seatingGroup = seatingStore.groupOf(tableCode)
+  const combined = seatingGroup?.billMode === "combined"
+  const groupTables = useMemo(() => {
+    if (!combined || !seatingGroup) return table ? [table] : []
+    const rows = tables.data ?? []
+    return seatingGroup.members
+      .map((m) => rows.find((t) => t.code === m.tableCode))
+      .filter((t): t is NonNullable<typeof t> => !!t)
+  }, [combined, seatingGroup, tables.data, table])
+  const groupUnpaidOrders = useMemo(
+    () => groupTables.flatMap((t) => t.orders.filter((o) => o.paymentStatus === "Unpaid")),
+    [groupTables],
+  )
+  // Soft warning only — staff may still collect (QR / cash) before “Đã mang ra bàn”.
+  const notServed = collectBlockedReason(combined ? groupUnpaidOrders : (table?.orders ?? []))
 
   const bill = useQuery({
     queryKey: ["session-bill", sessionId, tableCode],
     queryFn: () => sessionOpsApi.bill(sessionId, table),
     enabled: !!table && (!!session.data || tables.isSuccess),
     refetchInterval: pollWhile(live, 8000),
+    retry: 1,
   })
 
   const eligibility = useQuery({
@@ -68,28 +82,32 @@ export default function CashierSessionBill({ navigate }: { navigate: (p: Page, p
   function receiptFromBill(methodLabel: string, paidAmount?: number, change?: number | null): ReceiptData | null {
     const view = bill.data
     if (!view) return null
+    const lines = (groupLines ?? view.lines).map((l) => ({
+      name: l.name,
+      qty: l.qty,
+      unitPrice: l.unitPrice,
+      total: l.total,
+      orderCode: l.orderCode,
+      size: l.size,
+      sugar: l.sugar,
+      ice: l.ice,
+      toppings: l.toppings,
+      note: l.note,
+    }))
+    const total = combined && groupDue != null ? groupDue : view.total
     return {
       brandName: "Cà phê Nhà",
       branchName: branch?.name,
       address: branch?.address,
       phone: branch?.phone,
-      tableCode: view.tableCode || tableCode,
-      lines: view.lines.map((l) => ({
-        name: l.name,
-        qty: l.qty,
-        unitPrice: l.unitPrice,
-        total: l.total,
-        orderCode: l.orderCode,
-        size: l.size,
-        sugar: l.sugar,
-        ice: l.ice,
-        toppings: l.toppings,
-        note: l.note,
-      })),
-      subtotal: view.subtotal,
+      tableCode: combined
+        ? `Nhóm ${seatingGroup?.members.map((m) => m.tableCode).join("·") || tableCode}`
+        : (view.tableCode || tableCode),
+      lines,
+      subtotal: combined ? total : view.subtotal,
       discount: view.discount,
-      total: view.total,
-      paid: paidAmount ?? (view.paid || view.total),
+      total,
+      paid: paidAmount ?? (view.paid || total),
       change: change ?? null,
       methodLabel,
       paidAtUtc: new Date().toISOString(),
@@ -106,15 +124,28 @@ export default function CashierSessionBill({ navigate }: { navigate: (p: Page, p
   }
 
   const payCash = useMutation({
-    mutationFn: () =>
-      sessionOpsApi.payCash(sessionId, {
+    mutationFn: async () => {
+      const tendered = Number(received)
+      if (combined) {
+        let left = tendered
+        for (const t of groupTables) {
+          const dueHere = t.orders.filter((o) => o.paymentStatus === "Unpaid").reduce((s, o) => s + o.total, 0)
+          if (dueHere <= 0) continue
+          if (left < dueHere) throw new Error(`Số tiền nhận chưa đủ cho cả nhóm (thiếu ${formatVND(dueHere - left)}).`)
+          await ordersApi.payTable(t.code, { method: "cash", received: left })
+          left -= dueHere
+        }
+        return
+      }
+      await sessionOpsApi.payCash(sessionId, {
         tableCode,
-        received: Number(received),
+        received: tendered,
         fingerprint: bill.data?.fingerprint,
         billId: bill.data?.billId,
-      }),
+      })
+    },
     onSuccess: () => {
-      const dueBefore = bill.data?.due ?? 0
+      const dueBefore = collectDue
       const tendered = Number(received)
       const change = tendered - dueBefore
       const slip = receiptFromBill("Tiền mặt", tendered, change > 0 ? change : 0)
@@ -142,23 +173,40 @@ export default function CashierSessionBill({ navigate }: { navigate: (p: Page, p
     onError: (e) => setError(e.message),
   })
 
-  const due = bill.data?.due ?? 0
-  const settled = table ? isTableSettled(table) || (due <= 0 && (bill.data?.paid ?? 0) > 0) : false
-  // Counter UX: "Kiểm tra món đã giao rồi đóng phiên" — staff click is the fulfilment check.
-  // BE close-eligibility stays advisory-false for unserved / verification_required while SessionBilling
-  // is partial; close mutation delivers Ready tickets then frees the seat / closes the session.
-  const canClose = settled
-  const seatingGroup = seatingStore.groupOf(tableCode)
   const groupPeers = seatingGroup?.members.filter((m) => m.tableCode !== tableCode) ?? []
   const groupDue = useMemo(() => {
-    if (!seatingGroup || seatingGroup.billMode !== "combined") return null
-    const rows = tables.data ?? []
-    return seatingGroup.members.reduce((sum, m) => {
-      const t = rows.find((x) => x.code === m.tableCode)
-      if (!t) return sum
-      return sum + t.orders.filter((o) => o.paymentStatus === "Unpaid").reduce((s, o) => s + o.total, 0)
-    }, 0)
-  }, [seatingGroup, tables.data])
+    if (!combined || !seatingGroup) return null
+    return groupUnpaidOrders.reduce((s, o) => s + o.total, 0)
+  }, [combined, seatingGroup, groupUnpaidOrders])
+  const collectDue = combined && groupDue != null ? groupDue : (bill.data?.due ?? 0)
+  const due = collectDue
+  const settled = table
+    ? (combined
+      ? groupTables.every((t) => t.orders.length === 0 || isTableSettled(t)) && collectDue <= 0
+      : isTableSettled(table) || (due <= 0 && (bill.data?.paid ?? 0) > 0))
+    : false
+  // Counter UX: "Kiểm tra món đã giao rồi đóng phiên" — staff click is the fulfilment check.
+  const canClose = settled
+  const groupLines = useMemo(() => {
+    if (!combined) return null
+    return groupTables.flatMap((t) =>
+      t.orders.flatMap((o) =>
+        o.lines.map((l) => ({
+          tableCode: t.code,
+          orderCode: o.code,
+          name: l.name,
+          qty: l.qty,
+          unitPrice: l.unitPrice,
+          total: l.unitPrice * l.qty,
+          size: l.size,
+          sugar: l.sugar,
+          ice: l.ice,
+          toppings: l.toppings,
+          note: l.note,
+        })),
+      ),
+    )
+  }, [combined, groupTables])
 
   return (
     <PageFrame
@@ -186,7 +234,10 @@ export default function CashierSessionBill({ navigate }: { navigate: (p: Page, p
           }
           return (
             <QueryBoundary query={bill}>
-              {(view) => (
+              {(view) => {
+                const lines = groupLines ?? view.lines
+                const showCollect = collectDue > 0 && (combined || view.canCollect)
+                return (
                 <div className="mx-auto grid max-w-3xl gap-5">
                   {view.unavailable && view.unavailableMessage && <Banner>{view.unavailableMessage}</Banner>}
                   {view.mode === "order-pay" && !view.unavailable && (
@@ -195,10 +246,10 @@ export default function CashierSessionBill({ navigate }: { navigate: (p: Page, p
                     </Banner>
                   )}
                   {groupPeers.length > 0 && (
-                    <Banner tone={seatingGroup?.billMode === "combined" ? "warn" : "success"}>
+                    <Banner tone={combined ? "warn" : "success"}>
                       <span>
                         Ghép chỗ với {groupPeers.map((m) => m.tableCode).join(", ")}
-                        {seatingGroup?.billMode === "combined"
+                        {combined
                           ? ` · tính gộp nhóm${groupDue != null ? ` · cả nhóm còn ${formatVND(groupDue)}` : ""}`
                           : " · tính riêng từng bàn"}
                         .
@@ -218,33 +269,41 @@ export default function CashierSessionBill({ navigate }: { navigate: (p: Page, p
                     </Banner>
                   )}
                   {error && <Banner>{error}</Banner>}
-                  {notServed && view.due > 0 && <Banner tone="warn">{notServed}</Banner>}
+                  {notServed && collectDue > 0 && <Banner tone="warn">{notServed}</Banner>}
 
                   <StaffPanel tone="warm">
                     <div className="flex flex-wrap items-start justify-between gap-3">
                       <div>
-                        <p className="type-eyebrow text-clay">Bàn {view.tableCode || tableCode}</p>
-                        <p className="mt-1 font-serif text-4xl tabular-nums text-ink">{formatVND(view.due > 0 ? view.due : view.total)}</p>
+                        <p className="type-eyebrow text-clay">
+                          {combined ? `Nhóm · bàn ${view.tableCode || tableCode}` : `Bàn ${view.tableCode || tableCode}`}
+                        </p>
+                        <p className="mt-1 font-serif text-4xl tabular-nums text-ink">
+                          {formatVND(collectDue > 0 ? collectDue : view.total)}
+                        </p>
                         <p className="mt-1 text-sm text-text-secondary">
                           Đã thu {formatVND(view.paid)}
                           {view.discount > 0 ? ` · Giảm ${formatVND(view.discount)}` : ""}
                         </p>
                       </div>
-                      <StatusPill tone={view.due <= 0 ? "success" : "danger"}>
-                        {view.status || (view.due <= 0 ? "PAID" : "UNPAID")}
+                      <StatusPill tone={collectDue <= 0 ? "success" : "danger"}>
+                        {collectDue <= 0 ? "PAID" : view.status || "UNPAID"}
                       </StatusPill>
                     </div>
 
                     <ul className="mt-5 divide-y divide-border/80 text-sm">
-                      {view.lines.length === 0 ? (
-                        <li className="py-3 text-text-secondary">Chưa có dòng trên bill.</li>
+                      {lines.length === 0 ? (
+                        <li className="py-3 text-text-secondary">
+                          {combined ? "Nhóm chưa đặt món — chưa có dòng trên bill." : "Chưa đặt món trên bàn — chưa có dòng trên bill."}
+                        </li>
                       ) : (
-                        view.lines.map((l, i) => {
+                        lines.map((l, i) => {
                           const options = drinkOptionsLabel(l)
                           const toppings = (l.toppings ?? []).filter(Boolean)
+                          const fromTable = "tableCode" in l ? String((l as { tableCode?: string }).tableCode ?? "") : ""
                           return (
-                            <li key={`${l.orderCode}-${i}`} className="flex justify-between gap-3 py-2.5">
+                            <li key={`${fromTable}-${l.orderCode}-${i}`} className="flex justify-between gap-3 py-2.5">
                               <span className="min-w-0">
+                                {fromTable && <span className="mb-0.5 block text-[11px] font-semibold uppercase tracking-wide text-clay">Bàn {fromTable}</span>}
                                 <b className="text-text-primary">{l.qty}× {l.name}</b>
                                 <span className="text-text-secondary"> · {l.orderCode}</span>
                                 {options && <span className="mt-0.5 block text-xs text-text-secondary">{options}</span>}
@@ -260,15 +319,15 @@ export default function CashierSessionBill({ navigate }: { navigate: (p: Page, p
                     </ul>
                   </StaffPanel>
 
-                  {view.due > 0 && view.canCollect && (
-                    <StaffPanel title="Thu tiền mặt" hint="Đếm tờ tiền hoặc chọn nhanh số khách đưa.">
+                  {showCollect && (
+                    <StaffPanel title="Thu tiền mặt" hint={combined ? "Thu gộp cả nhóm — đủ tổng rồi xác nhận." : "Đếm tờ tiền hoặc chọn nhanh số khách đưa."}>
                       <div className="space-y-4">
-                      <CashTendered key={sessionId} total={view.due} value={received} onChange={setReceived} />
+                      <CashTendered key={`${sessionId}-${collectDue}`} total={collectDue} value={received} onChange={setReceived} />
                       <Button
                         className="w-full min-h-11"
                         loading={payCash.isPending}
-                        disabled={Number(received) < view.due || !!notServed}
-                        disabledReason={notServed ? "Còn món chưa mang ra bàn" : "Số tiền nhận chưa đủ"}
+                        disabled={Number(received) < collectDue}
+                        disabledReason="Số tiền nhận chưa đủ"
                         onClick={() => payCash.mutate()}
                       >
                         Xác nhận đã nhận tiền
@@ -278,14 +337,14 @@ export default function CashierSessionBill({ navigate }: { navigate: (p: Page, p
                         hoặc
                         <span className="h-px flex-1 bg-border" />
                       </div>
-                      <Button variant="secondary" className="w-full min-h-11" disabled={!!notServed} disabledReason="Còn món chưa mang ra bàn" onClick={() => setDigital(true)}>
+                      <Button variant="secondary" className="w-full min-h-11" onClick={() => setDigital(true)}>
                         Khách chuyển khoản QR
                       </Button>
                       </div>
                     </StaffPanel>
                   )}
 
-                  {(settled || view.due <= 0) && (
+                  {(settled || collectDue <= 0) && lines.length > 0 && (
                     <StaffPanel title="Đóng phiên" hint="Kiểm tra món đã giao rồi hoàn thành bàn.">
                       <div className="space-y-3">
                       <Banner tone="success">Bàn đã thanh toán. Kiểm tra món đã giao rồi đóng phiên.</Banner>
@@ -321,7 +380,8 @@ export default function CashierSessionBill({ navigate }: { navigate: (p: Page, p
                     </StaffPanel>
                   )}
                 </div>
-              )}
+                )
+              }}
             </QueryBoundary>
           )
         }}
@@ -329,19 +389,30 @@ export default function CashierSessionBill({ navigate }: { navigate: (p: Page, p
 
       <CounterDigitalPay
         open={digital}
-        amount={due}
-        start={(provider) =>
-          sessionOpsApi.payQrStart(sessionId, {
+        amount={collectDue}
+        start={async (provider) => {
+          if (combined) {
+            const charges = []
+            for (const t of groupTables) {
+              const dueHere = t.orders.filter((o) => o.paymentStatus === "Unpaid").reduce((s, o) => s + o.total, 0)
+              if (dueHere <= 0) continue
+              const sid = (await sessionOpsApi.sessionByTable(t.code, branchId ?? undefined))?.id ?? `local-${t.code}`
+              charges.push(...(await sessionOpsApi.payQrStart(sid, { tableCode: t.code, provider, fingerprint: null, billId: null })))
+            }
+            if (charges.length === 0) throw new Error("Nhóm chưa có đơn cần thu.")
+            return charges
+          }
+          return sessionOpsApi.payQrStart(sessionId, {
             tableCode,
             provider,
             fingerprint: bill.data?.fingerprint,
             billId: bill.data?.billId,
           })
-        }
+        }}
         onClose={() => setDigital(false)}
         onSettled={() => {
           setDigital(false)
-          const slip = receiptFromBill("Chuyển khoản / QR", bill.data?.due ?? due, null)
+          const slip = receiptFromBill("Chuyển khoản / QR", collectDue, null)
           refresh()
           showToast("Cổng thanh toán đã xác nhận.", "success")
           if (slip) setReceipt(slip)

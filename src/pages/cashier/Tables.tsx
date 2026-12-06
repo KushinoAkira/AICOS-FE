@@ -61,15 +61,33 @@ export default function CashierTables({ navigate }: { navigate: (p: Page, params
           const sorted = [...rows].sort((a, b) => Number(b.billRequested) - Number(a.billRequested) || Number(isSettled(b)) - Number(isSettled(a)))
           const active = rows.filter((t) => t.orders.length > 0).length
           const waiting = rows.filter((t) => t.billRequested && !isSettled(t)).length
+          const groupDueOf = (g: NonNullable<ReturnType<typeof seatingByCode.get>>) =>
+            g.members.reduce((sum, m) => {
+              const row = rows.find((x) => x.code === m.tableCode)
+              return sum + (row ? billOf(row) : 0)
+            }, 0)
           const tiles: FloorTile[] = rows.map((t) => {
             const st = tableStateOf(t.orders.length || seatingByCode.has(t.code) ? { open: true, billRequested: t.billRequested } : null)
             const settled = isSettled(t)
             const tone: TileTone = settled ? "success" : st === "AwaitingPayment" ? "danger" : st === "InService" ? "pending" : "neutral"
             const g = seatingByCode.get(t.code)
             const peers = g?.members.filter((m) => m.tableCode !== t.code).map((m) => m.tableCode).join(" · ")
+            const combinedDue = g?.billMode === "combined" ? groupDueOf(g) : null
+            const amountLabel =
+              combinedDue != null && combinedDue > 0
+                ? formatVND(combinedDue)
+                : settled
+                  ? "Đã trả"
+                  : st === "Empty" && !g
+                    ? `${t.seats} chỗ`
+                    : st === "AwaitingPayment"
+                      ? "Gọi tính tiền"
+                      : st === "Empty" && g
+                        ? (combinedDue === 0 ? "Nhóm · chưa đặt món" : `${t.seats} chỗ`)
+                        : formatVND(billOf(t))
             return {
               id: t.code, code: t.code, areaId: t.areaId ?? t.floorId ?? "unknown", areaName: t.areaName ?? "Khu vực", positionX: t.positionX, positionY: t.positionY, tone, disabled: false,
-              sub: settled ? "Đã trả" : st === "Empty" && !g ? `${t.seats} chỗ` : st === "AwaitingPayment" ? "Gọi tính tiền" : st === "Empty" && g ? `${t.seats} chỗ` : formatVND(billOf(t)),
+              sub: amountLabel,
               groupId: g?.groupId ?? null,
               groupLabel: peers || null,
             }
@@ -137,6 +155,9 @@ export default function CashierTables({ navigate }: { navigate: (p: Page, params
                                     ? { open: true, billRequested: t.billRequested }
                                     : null,
                                 )
+                                const clusterDue = block.group.billMode === "combined"
+                                  ? block.tables.reduce((s, x) => s + billOf(x), 0)
+                                  : null
                                 return (
                                   <li key={t.id}>
                                     <button
@@ -148,7 +169,11 @@ export default function CashierTables({ navigate }: { navigate: (p: Page, params
                                         {isSettled(t) ? <StatusPill tone="success">Đã thanh toán</StatusPill> : <StatusPill tone={stateTone[st]}>{stateLabel[st]}</StatusPill>}
                                       </span>
                                       <span className="mt-1 block text-xs text-text-secondary">
-                                        {t.orders.length === 0 ? `${t.seats} chỗ` : `${t.orders.length} đơn · ${formatVND(billOf(t))}`}
+                                        {clusterDue != null
+                                          ? (clusterDue > 0 ? `Nhóm · ${formatVND(clusterDue)}` : "Nhóm · chưa đặt món")
+                                          : t.orders.length === 0
+                                            ? `${t.seats} chỗ`
+                                            : `${t.orders.length} đơn · ${formatVND(billOf(t))}`}
                                       </span>
                                     </button>
                                   </li>

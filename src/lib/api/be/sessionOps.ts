@@ -211,14 +211,81 @@ function fromPaymentsBill(raw: Raw): SessionBillView {
   }
 }
 
+function billFromTable(sessionId: string, table: TableRow): SessionBillView {
+  const unpaid = table.orders.filter((o) => o.paymentStatus === "Unpaid")
+  const paidOrders = table.orders.filter((o) => o.paymentStatus === "Paid" || o.paymentStatus === "Refunded")
+  const due = unpaid.reduce((s, o) => s + o.total, 0)
+  const paid = paidOrders.reduce((s, o) => s + o.total, 0)
+  return {
+    mode: "order-pay",
+    sessionId,
+    branchId: table.branchId,
+    tableCode: table.code,
+    billId: null,
+    fingerprint: null,
+    status: due <= 0 && paid > 0 ? "PAID" : "UNPAID",
+    subtotal: due + paid,
+    discount: 0,
+    total: due + paid,
+    paid,
+    due,
+    qrAvailable: true,
+    qrProviderCode: null,
+    canCollect: due > 0,
+    unavailable: false,
+    unavailableMessage: null,
+    payment: null,
+    lines: table.orders.flatMap((o) =>
+      o.lines.map((l) => ({
+        orderCode: o.code,
+        name: l.name,
+        qty: l.qty,
+        unitPrice: l.unitPrice,
+        total: l.unitPrice * l.qty,
+        size: l.size,
+        sugar: l.sugar,
+        ice: l.ice,
+        toppings: l.toppings,
+        note: l.note,
+      })),
+    ),
+  }
+}
+
 async function loadBill(sessionId: string, table?: TableRow | null): Promise<SessionBillView> {
+  // Soft-held / local seating seats have no BE bill resource yet — never surface "Không tải được dữ liệu".
+  if (sessionId.startsWith("local-") || sessionId.startsWith("mock-session-")) {
+    if (table) return billFromTable(sessionId, table)
+    return {
+      mode: "order-pay",
+      sessionId,
+      branchId: "",
+      tableCode: sessionId.replace(/^local-|^mock-session-/, ""),
+      billId: null,
+      fingerprint: null,
+      status: "UNPAID",
+      subtotal: 0,
+      discount: 0,
+      total: 0,
+      paid: 0,
+      due: 0,
+      qrAvailable: false,
+      qrProviderCode: null,
+      canCollect: false,
+      unavailable: false,
+      unavailableMessage: null,
+      payment: null,
+      lines: [],
+    }
+  }
+
   try {
     const raw = rec(await http.get<Raw>("/payments/bills", { query: { sessionId } }))
     if (str(raw.id)) return fromPaymentsBill(raw)
   } catch (e) {
     // Orders placed on the table outside a QR session (e.g. at the counter) cannot join a session bill:
     // collect them order by order instead of blocking the cashier.
-    if (!isUnavailable(e) && !isLegacyTable(e)) throw e
+    if (!isUnavailable(e) && !isLegacyTable(e) && !(e instanceof ApiError && (e.status === 404 || e.status === 400))) throw e
   }
 
   try {
@@ -230,44 +297,7 @@ async function loadBill(sessionId: string, table?: TableRow | null): Promise<Ses
 
   // Last resort: derive from the table row the cashier already has.
   if (table) {
-    const unpaid = table.orders.filter((o) => o.paymentStatus === "Unpaid")
-    const paidOrders = table.orders.filter((o) => o.paymentStatus === "Paid" || o.paymentStatus === "Refunded")
-    const due = unpaid.reduce((s, o) => s + o.total, 0)
-    const paid = paidOrders.reduce((s, o) => s + o.total, 0)
-    return {
-      mode: "order-pay",
-      sessionId,
-      branchId: table.branchId,
-      tableCode: table.code,
-      billId: null,
-      fingerprint: null,
-      status: due <= 0 && paid > 0 ? "PAID" : "UNPAID",
-      subtotal: due + paid,
-      discount: 0,
-      total: due + paid,
-      paid,
-      due,
-      qrAvailable: true,
-      qrProviderCode: null,
-      canCollect: due > 0,
-      unavailable: false,
-      unavailableMessage: null,
-      payment: null,
-      lines: table.orders.flatMap((o) =>
-        o.lines.map((l) => ({
-          orderCode: o.code,
-          name: l.name,
-          qty: l.qty,
-          unitPrice: l.unitPrice,
-          total: l.unitPrice * l.qty,
-          size: l.size,
-          sugar: l.sugar,
-          ice: l.ice,
-          toppings: l.toppings,
-          note: l.note,
-        })),
-      ),
-    }
+    return billFromTable(sessionId, table)
   }
 
   return {
@@ -572,6 +602,25 @@ export const beSessionOpsApi: SessionOpsApi = {
       if (code) seatingStore.unlink(code)
       return { sessionId, groupId: null, members: [], billMode: null, unavailable: false }
     }
+  },
+
+  async dissolveSeating(sessionId: string): Promise<SeatingLinkView> {
+    const g = seatingStore.groupBySession(sessionId)
+    const members = g?.members ?? []
+    // Best-effort: unlink each real session on BE when seating-link is on; always clear local group.
+    for (const m of members) {
+      if (m.sessionId.startsWith("local-") || m.sessionId.startsWith("mock-session-")) continue
+      try {
+        await http.delete(`/orders/qr/sessions/${m.sessionId}/seating-link`)
+      } catch (e) {
+        if (!isUnavailable(e) && !(e instanceof ApiError && (e.status === 404 || e.status === 409))) {
+          /* keep dissolving locally */
+        }
+      }
+    }
+    if (g?.members[0]) seatingStore.dissolve(g.members[0].tableCode)
+    else seatingStore.dissolve(sessionId.replace(/^local-/, ""))
+    return { sessionId, groupId: null, members: [], billMode: null, unavailable: false }
   },
 
   async discount(sessionId: string): Promise<SessionDiscountView> {

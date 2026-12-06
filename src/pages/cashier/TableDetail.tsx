@@ -205,7 +205,20 @@ export default function CashierTableDetail({ navigate }: { navigate: (p: Page, p
       seatingStore.unlink(tableCode)
       return { sessionId: id, groupId: null, members: [], billMode: null, unavailable: false }
     },
-    onSuccess: () => { refresh(); showToast("Đã tách khỏi nhóm chỗ.", "success") },
+    onSuccess: () => { refresh(); setSeatingOpen(false); showToast("Đã tách khỏi nhóm chỗ.", "success") },
+    onError: (e) => showToast(e.message, "error"),
+  })
+
+  const dissolve = useMutation({
+    mutationFn: async () => {
+      const id = session.data?.id ?? seatingSessionId
+      if (session.data?.id || seatingStore.groupOf(tableCode)) {
+        return sessionOpsApi.dissolveSeating(id)
+      }
+      seatingStore.dissolve(tableCode)
+      return { sessionId: id, groupId: null, members: [], billMode: null, unavailable: false }
+    },
+    onSuccess: () => { refresh(); setSeatingOpen(false); showToast("Đã tách toàn bộ bàn khỏi nhóm.", "success") },
     onError: (e) => showToast(e.message, "error"),
   })
 
@@ -265,9 +278,31 @@ export default function CashierTableDetail({ navigate }: { navigate: (p: Page, p
         ? { open: true, billRequested: table.billRequested }
         : null)
     : "Empty"
-  const due = table ? billOfOrders(table.orders) : 0
   const seatingMembers = seating.data?.members.filter((m) => m.tableCode !== tableCode) ?? []
   const groupBillMode = seating.data?.billMode ?? seatingStore.groupOf(tableCode)?.billMode ?? null
+  const seatingGroup = seatingStore.groupOf(tableCode)
+  const groupOrders = useMemo(() => {
+    if (!seatingGroup || groupBillMode !== "combined") return [] as { tableCode: string; order: Order }[]
+    const rows = tables.data ?? []
+    const out: { tableCode: string; order: Order }[] = []
+    for (const m of seatingGroup.members) {
+      const t = rows.find((x) => x.code === m.tableCode)
+      for (const o of t?.orders ?? []) out.push({ tableCode: m.tableCode, order: o })
+    }
+    return out.sort((a, b) => a.order.createdAtUtc.localeCompare(b.order.createdAtUtc))
+  }, [seatingGroup, groupBillMode, tables.data])
+  const due = useMemo(() => {
+    if (!table) return 0
+    if (groupBillMode === "combined" && seatingGroup) {
+      return seatingGroup.members.reduce((sum, m) => {
+        const t = (tables.data ?? []).find((x) => x.code === m.tableCode)
+        return sum + billOfOrders(t?.orders ?? [])
+      }, 0)
+    }
+    return billOfOrders(table.orders)
+  }, [table, groupBillMode, seatingGroup, tables.data])
+  const showLocalOrders = groupBillMode !== "combined"
+  const ordersEmpty = showLocalOrders ? (table?.orders.length ?? 0) === 0 : groupOrders.length === 0
 
   return (
     <PageFrame
@@ -325,13 +360,17 @@ export default function CashierTableDetail({ navigate }: { navigate: (p: Page, p
                   </div>
                 </StaffPanel>
 
-                {table.orders.length === 0 ? (
+                {ordersEmpty ? (
                   <EmptyState
-                    title="Chưa có đơn trên bàn"
-                    description="Tạo đơn tại quầy gắn với bàn này, hoặc chờ khách gọi món qua QR."
+                    title={groupBillMode === "combined" ? "Nhóm chưa đặt món" : "Chưa đặt món trên bàn"}
+                    description={
+                      groupBillMode === "combined"
+                        ? "Bill gộp: đơn đặt ở bất kỳ bàn nào trong nhóm sẽ hiện ở đây."
+                        : "Tạo đơn tại quầy gắn với bàn này, hoặc chờ khách gọi món qua QR."
+                    }
                     action={<Button onClick={() => navigate("cashier-pos")}>Tạo đơn</Button>}
                   />
-                ) : (
+                ) : showLocalOrders ? (
                   <ul className="space-y-3">
                     {[...table.orders].sort((a, b) => a.createdAtUtc.localeCompare(b.createdAtUtc)).map((o) => (
                       <OrderRound
@@ -343,6 +382,23 @@ export default function CashierTableDetail({ navigate }: { navigate: (p: Page, p
                       />
                     ))}
                   </ul>
+                ) : (
+                  <div className="space-y-3">
+                    <p className="text-sm text-text-secondary">Bill gộp — đơn của cả nhóm {seatingGroup?.members.map((m) => m.tableCode).join(", ")}.</p>
+                    <ul className="space-y-3">
+                      {groupOrders.map(({ tableCode: code, order: o }) => (
+                        <li key={`${code}-${o.id}`} className="space-y-1">
+                          <p className="text-xs font-medium uppercase tracking-wide text-clay">Bàn {code}</p>
+                          <OrderRound
+                            order={o}
+                            serving={serve.isPending && serve.variables?.id === o.id}
+                            onServe={() => serve.mutate(o)}
+                            onCancel={() => { setCanceling(o); setReason("") }}
+                          />
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
                 )}
               </section>
 
@@ -420,7 +476,7 @@ export default function CashierTableDetail({ navigate }: { navigate: (p: Page, p
                   <Banner tone="warn">Khách đã gọi tính tiền. Ưu tiên mở bill và thu.</Banner>
                 )}
                 {seatingMembers.length > 0 && groupBillMode === "combined" && (
-                  <Banner tone="warn">Nhóm đang chọn tính gộp — mở bill từng bàn hoặc cộng dồn khi thu.</Banner>
+                  <Banner tone="warn">Bill gộp: đơn của mọi bàn trong nhóm hiện chung ở đây. Thu tiền theo tổng nhóm.</Banner>
                 )}
               </aside>
             </div>
@@ -585,9 +641,14 @@ export default function CashierTableDetail({ navigate }: { navigate: (p: Page, p
             <div className="rounded-[12px] bg-sand px-3 py-2 text-sm">
               Đang ghép với: <b>{seatingMembers.map((m) => m.tableCode).join(", ")}</b>
               {groupBillMode ? ` · ${groupBillMode === "combined" ? "tính gộp" : "tính riêng"}` : ""}
-              <Button className="mt-2" variant="secondary" loading={unlink.isPending} onClick={() => unlink.mutate()}>
-                Tách khỏi nhóm
-              </Button>
+              <div className="mt-2 flex flex-wrap gap-2">
+                <Button variant="secondary" loading={unlink.isPending} disabled={dissolve.isPending} onClick={() => unlink.mutate()}>
+                  Tách khỏi nhóm
+                </Button>
+                <Button variant="danger" loading={dissolve.isPending} disabled={unlink.isPending} onClick={() => dissolve.mutate()}>
+                  Tách toàn bộ bàn
+                </Button>
+              </div>
             </div>
           )}
 

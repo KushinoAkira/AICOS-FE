@@ -54,6 +54,10 @@ export const PAGE_PATHS = {
   "customer-for-you": "/:tenantSlug/for-you",
   "customer-notifications": "/:tenantSlug/notifications",
   "customer-profile": "/:tenantSlug/profile",
+  /** Published floor plan of each branch (guest-facing). */
+  "customer-floor-plan": "/:tenantSlug/so-do",
+  /** Same map on the public brand menu surface. */
+  "brand-floor-plan": "/b/:brandSlug/so-do",
 
   // Barista
   "barista-queue": "/:tenantSlug/barista/queue",

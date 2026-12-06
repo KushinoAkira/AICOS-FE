@@ -408,6 +408,7 @@ export const beSessionOpsApi: SessionOpsApi = {
               bankName: str(payment.bankName) || null,
               accountName: str(payment.accountName) || null,
               accountNumber: str(payment.accountNumber) || null,
+              billId: b.billId,
             },
           ]
         }

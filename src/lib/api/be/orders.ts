@@ -300,8 +300,30 @@ export const beOrdersApi = {
   },
   counterPayMethods: async (): Promise<PayMethod[]> => toMethods(await http.get<Raw[]>("/payments/merchant-settings/available")),
   async tablePayStart(tableId: string, provider: string): Promise<DigitalCharge[]> {
+    const orders = await openTableOrders(tableId)
     const charges: DigitalCharge[] = []
-    for (const o of await openTableOrders(tableId)) charges.push(...(await beOrdersApi.orderPayStart(o, provider)))
+    // Counter-rung dine-in without a QR session can still settle order-by-order.
+    for (const o of orders.filter((x) => !x.sessionId)) {
+      charges.push(...(await beOrdersApi.orderPayStart(o, provider)))
+    }
+    // Session-attached orders must use the aggregate session bill (billing.session_required).
+    for (const sessionId of new Set(orders.flatMap((x) => (x.sessionId ? [x.sessionId] : [])))) {
+      const bill = rec(await http.get<Raw>("/payments/bills", { query: { sessionId } }))
+      const fingerprint = str(bill.fingerprint)
+      const billId = str(bill.id)
+      const status = str(bill.status).toUpperCase()
+      const due = status === "UNPAID" || status === "DRAFT" ? num(rec(bill.quote).total ?? bill.total) : 0
+      if (!billId || !fingerprint || due <= 0) continue
+      const raw = rec(
+        await http.post<Raw>(
+          `/payments/bills/${billId}/payments/qr`,
+          { sessionId, fingerprint, providerCode: provider },
+          { headers: { "Idempotency-Key": `qr-${fingerprint.slice(0, 32)}-${provider}`.slice(0, 80) } },
+        ),
+      )
+      const charge = billToCharge(billId, raw, str(rec(raw.quote).tableCode) || tableId)
+      if (charge) charges.push(charge)
+    }
     return charges
   },
   async orderPayStart(order: Order, provider: string): Promise<DigitalCharge[]> {
@@ -309,9 +331,17 @@ export const beOrdersApi = {
   },
   /** Asks the gateway again how a payment stands (after coming back from its page). */
   paymentState: async (paymentId: string): Promise<DigitalCharge["state"]> => toCharge(rec(await http.post<Raw>(`/payments/transactions/${paymentId}/query`, {})), "").state,
-  chargeCheck: async (c: DigitalCharge): Promise<DigitalCharge> => toCharge(rec(await http.post<Raw>(`/payments/transactions/${c.id}/query`, {})), c.orderCode),
-  chargeSimulate: async (c: DigitalCharge): Promise<DigitalCharge> =>
-    toCharge(rec(await http.post<Raw>(`/payments/transactions/${c.id}/simulate`, { outcome: "success", notify: true })), c.orderCode),
+  chargeCheck: async (c: DigitalCharge): Promise<DigitalCharge> => {
+    if (c.billId) {
+      const raw = rec(await http.post<Raw>(`/payments/bills/${c.billId}/payments/${c.id}/query`, {}))
+      return billToCharge(c.billId, raw, c.orderCode) ?? { ...c, state: "Pending" }
+    }
+    return toCharge(rec(await http.post<Raw>(`/payments/transactions/${c.id}/query`, {})), c.orderCode)
+  },
+  chargeSimulate: async (c: DigitalCharge): Promise<DigitalCharge> => {
+    if (c.billId) throw new ApiError(501, "Hóa đơn phiên không hỗ trợ giả lập thanh toán. Dùng «Kiểm tra giao dịch» sau khi khách chuyển khoản.", "not_implemented")
+    return toCharge(rec(await http.post<Raw>(`/payments/transactions/${c.id}/simulate`, { outcome: "success", notify: true })), c.orderCode)
+  },
   /** A walk-in at the counter: no table, paid before the bar starts. */
   async placeCounter(lines: LineInput[], promotionCode?: string): Promise<Order> {
     return toOrder(rec(await http.post<Raw>("/orders", orderBody("Takeaway", null, lines, promotionCode))))
@@ -504,6 +534,29 @@ function toCharge(t: Raw, orderCode: string): DigitalCharge {
     accountName: str(t.accountName || t.accountHolder) || null,
     accountNumber: str(t.accountNumber) || null,
     state: s === "Succeeded" || s === "PartiallyRefunded" || s === "Refunded" ? "Paid" : s === "Failed" || s === "Expired" || s === "Cancelled" ? "Failed" : "Pending",
+  }
+}
+
+/** Maps a session-bill Collect/Query answer onto the counter QR card. */
+function billToCharge(billId: string, raw: Raw, orderCode: string): DigitalCharge | null {
+  const payment = rec(raw.payment)
+  if (!str(payment.id)) return null
+  const bankQr = str(payment.bankQrPayload || raw.bankQrPayload || payment.qrCode)
+  const status = str(payment.status).toUpperCase()
+  return {
+    id: str(payment.id),
+    orderId: str(raw.sessionId),
+    orderCode,
+    amount: num(payment.amount ?? rec(raw.quote).total),
+    checkoutUrl: str(payment.checkoutUrl),
+    reference: str(payment.transactionRef),
+    bankQrPayload: bankQr || null,
+    bankQrFormat: bankQr ? "VietQR-EMV" : null,
+    bankName: str(payment.bankName) || null,
+    accountName: str(payment.accountName) || null,
+    accountNumber: str(payment.accountNumber) || null,
+    state: status === "SUCCEEDED" ? "Paid" : status === "FAILED" || status === "CANCELLED" || status === "EXPIRED" ? "Failed" : "Pending",
+    billId,
   }
 }
 

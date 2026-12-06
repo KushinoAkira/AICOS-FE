@@ -20,6 +20,7 @@ export function readDineInToken() {
 
 const LINKS: { page: Page; label: string }[] = [
   { page: "customer-menu", label: "Đặt mang đi" },
+  { page: "customer-floor-plan", label: "Sơ đồ quán" },
   { page: "customer-tracking", label: "Đơn của tôi" },
   { page: "customer-for-you", label: "Gợi ý" },
   { page: "customer-feedback", label: "Đánh giá" },

@@ -11,6 +11,13 @@ describe("canAccess", () => {
     expect(canAccess("landing", null)).toBe(true)
     expect(canAccess("login", CUSTOMER)).toBe(true)
     expect(canAccess("guest-menu", null)).toBe(true)
+    expect(canAccess("brand-floor-plan", null)).toBe(true)
+  })
+
+  it("lets customers open the branch floor plan", () => {
+    expect(canAccess("customer-floor-plan", CUSTOMER)).toBe(true)
+    expect(canAccess("customer-floor-plan", null)).toBe(false)
+    expect(canAccess("customer-floor-plan", "cashier")).toBe(false)
   })
 
   it("blocks anonymous users from protected pages", () => {

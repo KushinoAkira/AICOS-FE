@@ -175,6 +175,17 @@ export const seatingStore = {
     writeGroups(next)
   },
 
+  /** Break the whole seating group (every table) — not only the current seat. */
+  dissolve(tableCode: string): void {
+    const g = this.groupOf(tableCode)
+    if (!g) {
+      this.releaseTable(tableCode)
+      return
+    }
+    for (const m of g.members) this.releaseTable(m.tableCode)
+    writeGroups(readGroups().filter((x) => x.groupId !== g.groupId))
+  },
+
   setBillMode(tableCode: string, billMode: SeatingBillMode) {
     const rows = readGroups()
     const i = rows.findIndex((g) => g.members.some((m) => m.tableCode === tableCode))

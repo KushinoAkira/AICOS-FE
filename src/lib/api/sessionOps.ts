@@ -358,6 +358,14 @@ const mockSessionOpsApi = {
     return { sessionId, groupId: null, members: [], billMode: null, unavailable: false }
   },
 
+  async dissolveSeating(sessionId: string): Promise<SeatingLinkView> {
+    const code = sessionId.replace(/^mock-session-/, "").replace(/^local-/, "")
+    const g = seatingStore.groupBySession(sessionId) ?? seatingStore.groupOf(code)
+    if (g?.members[0]) seatingStore.dissolve(g.members[0].tableCode)
+    else if (code) seatingStore.dissolve(code)
+    return { sessionId, groupId: null, members: [], billMode: null, unavailable: false }
+  },
+
   async discount(sessionId: string): Promise<SessionDiscountView> {
     return {
       sessionId, branchId: "", tableCode: "", fingerprint: "mock", revision: 0,

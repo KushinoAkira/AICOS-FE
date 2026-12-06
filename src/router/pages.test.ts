@@ -21,6 +21,8 @@ describe("matchPage", () => {
     expect(matchPage("/t/abc123")?.page).toBe("guest-menu")
     expect(matchPage("/t/abc123/status")).toEqual({ page: "guest-order-status", params: { token: "abc123" } })
     expect(matchPage("/platform/tenants")?.page).toBe("platform-tenants")
+    expect(matchPage("/b/caphenha/so-do")).toEqual({ page: "brand-floor-plan", params: { brandSlug: "caphenha" } })
+    expect(matchPage("/caphenha/so-do")?.page).toBe("customer-floor-plan")
   })
 
   it("marks tenant-scoped pages", () => {

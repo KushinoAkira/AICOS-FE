@@ -23,7 +23,7 @@ import { toAiMenuItems } from "../../lib/aiMenu"
  * table QR or counter): a guest signs in first and comes back here, the cart is kept in the tab
  * and the takeaway menu (`/menu`) opens with it, at the same branch, to choose the pickup time and pay.
  */
-export default function BrandMenu({ navigate }: { navigate: (p: Page) => void }) {
+export default function BrandMenu({ navigate }: { navigate: (p: Page, params?: Record<string, string>) => void }) {
   const { brandSlug = "" } = useParams()
   const slug = brandSlug.toLowerCase()
   const routerNavigate = useNavigate()
@@ -117,6 +117,18 @@ export default function BrandMenu({ navigate }: { navigate: (p: Page) => void })
                 {list.length > 1 && <button type="button" onClick={() => setChanging(true)} className="text-sm text-clay underline">Chọn chi nhánh khác</button>}
               </div>
             ) : branch && <BranchPicker branches={list} value={branchId} onChange={pickBranch} />}
+            {branch && (
+              <p className="mb-5">
+                <button
+                  type="button"
+                  data-testid="brand-floor-plan-link"
+                  onClick={() => navigate("brand-floor-plan", { brandSlug: slug })}
+                  className="text-sm font-medium text-clay underline underline-offset-2"
+                >
+                  Xem sơ đồ quán · {branch.name}
+                </button>
+              </p>
+            )}
             {(branches.isPending || (!!branchId && menu.isPending)) && <LoadingState />}
             {menu.isError && <ErrorState description={menu.error.message} onRetry={() => void menu.refetch()} />}
             {menu.data && (

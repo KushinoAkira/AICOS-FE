@@ -93,7 +93,72 @@ function publishWouldBreakOpenSessions(floorId: string, nextLayout: FloorLayoutJ
   return null
 }
 
+function facilityTypeOf(elType: string): string | null {
+  switch (elType) {
+    case "restroom":
+      return "Wc"
+    case "counter":
+      return "Bar"
+    case "stairs":
+      return "Stairs"
+    case "door":
+      return "Entrance"
+    case "zone":
+      return "Outdoor"
+    default:
+      return null
+  }
+}
+
 export const floorHandlers = [
+  /** Guest map: areas + table places + facilities. No auth, no QR, no live status. */
+  http.get("*/api/v1/tables/public/branches/:branchId/floor-plan", ({ params }) => {
+    const branchId = String(params.branchId)
+    const floors = fdb.floors
+      .filter((f) => f.branchId === branchId)
+      .slice()
+      .sort((a, b) => a.sortOrder - b.sortOrder || a.level - b.level)
+    if (floors.length === 0) return problem(404, "Không tìm thấy sơ đồ", { code: "not_found" })
+
+    const areas = floors.map((floor) => {
+      const pub = fdb.ensurePublished(floor.id)
+      const elements = pub?.layout.elements ?? []
+      const tables = fdb.diningTables.filter((t) => t.floorId === floor.id && t.isActive)
+      return {
+        id: floor.id,
+        name: floor.name,
+        sortOrder: floor.sortOrder,
+        tables: tables.map((t) => {
+          const el = elements.find((e) => e.type === "table" && e.tableId === t.id)
+          return {
+            tableCode: t.code,
+            capacity: t.seats,
+            positionX: el && el.type === "table" ? el.x : null,
+            positionY: el && el.type === "table" ? el.y : null,
+          }
+        }),
+        facilities: elements.flatMap((el) => {
+          if (el.type === "table" || el.type === "wall") return []
+          const type = facilityTypeOf(el.type)
+          if (!type || !("x" in el)) return []
+          // Same layout units as table positions (not grid cells) so the customer converter keeps scale = 1.
+          return [
+            {
+              type,
+              positionX: Math.round(el.x),
+              positionY: Math.round(el.y),
+              width: Math.max(1, Math.round(el.w ?? 40)),
+              height: Math.max(1, Math.round(el.h ?? 40)),
+              note: "label" in el ? el.label ?? null : null,
+            },
+          ]
+        }),
+      }
+    })
+
+    return ok({ branchId, areas })
+  }),
+
   http.get("*/api/v1/floors", ({ request }) => {
     const denied = denyUnless(request, [...LAYOUT_READERS])
     if (denied) return denied

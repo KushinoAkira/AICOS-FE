@@ -1,3 +1,4 @@
+/* eslint-disable @typescript-eslint/no-explicit-any -- test reads untyped JSON bodies */
 import { setupServer } from "msw/node"
 import { afterAll, beforeAll, describe, expect, it } from "vitest"
 import { issueSession } from "./auth"
@@ -21,7 +22,7 @@ globalThis.sessionStorage ??= memoryStorage()
 globalThis.localStorage ??= memoryStorage()
 
 const server = setupServer(...publicHandlers, ...handlers, ...brandHandlers)
-beforeAll(() => server.listen({ onUnhandledRequest: "error" }))
+beforeAll(() => server.listen({ onUnhandledFrame: "error" }))
 afterAll(() => server.close())
 
 const BASE = "http://mock.test/api/v1"
@@ -40,7 +41,7 @@ async function call(method: string, path: string, o: Opts = {}) {
   if (o.body !== undefined) headers["Content-Type"] = "application/json"
   const res = await fetch(`${BASE}${path}`, { method, headers, body: o.body === undefined ? undefined : JSON.stringify(o.body) })
   const text = await res.text()
-  let json: any = null
+  let json: any
   try { json = text ? JSON.parse(text) : null } catch { json = text }
   return { status: res.status, json }
 }

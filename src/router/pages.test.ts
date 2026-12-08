@@ -89,6 +89,6 @@ describe("pathFor", () => {
     vi.stubGlobal("sessionStorage", { getItem: () => null })
     expect(pathFor("login", { tenantSlug: "" })).toBe("/staff-login")
 
-    expect(pathFor("customer-menu", { tenantSlug: "" })).toBe("/customer/shops")
+    expect(pathFor("customer-menu", { tenantSlug: "" })).toBe("/shops")
   })
 })

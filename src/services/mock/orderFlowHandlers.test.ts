@@ -1,3 +1,4 @@
+/* eslint-disable @typescript-eslint/no-explicit-any -- test reads untyped JSON bodies */
 import { setupServer } from "msw/node"
 import { afterAll, beforeAll, describe, expect, it } from "vitest"
 import { issueSession } from "./auth"
@@ -11,7 +12,7 @@ import { voucherHandlers } from "./voucherMock"
 Object.assign(globalThis, { window: globalThis.window ?? Object.assign(new EventTarget(), { location: { origin: "http://mock.test" } }) })
 
 const server = setupServer(...floorHandlers, ...orderHandlers, ...voucherHandlers)
-beforeAll(() => server.listen({ onUnhandledRequest: "error" }))
+beforeAll(() => server.listen({ onUnhandledFrame: "error" }))
 afterAll(() => server.close())
 
 const BASE = "http://mock.test/api/v1"

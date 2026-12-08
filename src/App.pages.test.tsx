@@ -32,7 +32,7 @@ await import("./i18n")
 const App = (await import("./App")).default
 
 const server = setupServer(...publicHandlers, ...handlers, ...brandHandlers, ...floorHandlers, ...orderHandlers, ...voucherHandlers)
-beforeAll(() => server.listen({ onUnhandledRequest: "bypass" }))
+beforeAll(() => server.listen({ onUnhandledFrame: "bypass" }))
 afterAll(() => server.close())
 afterEach(() => {
   cleanup()

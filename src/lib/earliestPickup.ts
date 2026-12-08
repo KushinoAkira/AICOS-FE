@@ -13,10 +13,12 @@ const pad = (n: number) => String(n).padStart(2, "0")
  * opening time, so the answer is always one of those starts. Past the last slot of the day it is the opening slot of tomorrow.
  */
 export function earliestPickup(now: Date, h: PickupHours): { day: "today" | "tomorrow"; time: string } {
-  const open = atTime(now, h.open)
-  const slotMs = h.slotMinutes * 60_000
+  // Broken settings fall back to the usual opening time and slot length instead of producing "NaN:NaN".
+  const opening = /^\d{2}:\d{2}$/.test(h.open) ? h.open : "07:00"
+  const open = atTime(now, opening)
+  const slotMs = (h.slotMinutes > 0 ? h.slotMinutes : 15) * 60_000
   const steps = Math.floor((now.getTime() + h.cutoffMinutes * 60_000 - open.getTime()) / slotMs) + 1
   const start = new Date(open.getTime() + Math.max(0, steps) * slotMs)
-  if (start.getTime() + slotMs > atTime(now, h.close).getTime()) return { day: "tomorrow", time: h.open }
+  if (start.getTime() + slotMs > atTime(now, h.close).getTime()) return { day: "tomorrow", time: opening }
   return { day: "today", time: `${pad(start.getHours())}:${pad(start.getMinutes())}` }
 }

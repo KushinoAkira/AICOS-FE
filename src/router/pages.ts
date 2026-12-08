@@ -197,6 +197,8 @@ export function pathFor(page: Page, params?: Record<string, string>): string {
   if (pattern.includes(":tenantSlug") && !merged.tenantSlug) {
     const slug = getActiveBrandSlug()
     if (slug) merged.tenantSlug = slug
+    // An empty slug would build "//login"; leave the placeholder so the fallback below applies.
+    else delete merged.tenantSlug
   }
   let path = pattern
   for (const [k, v] of Object.entries(merged)) {

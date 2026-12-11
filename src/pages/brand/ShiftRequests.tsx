@@ -33,13 +33,17 @@ export default function ShiftRequests({ navigate }: { navigate: (p: Page) => voi
     onError: (e) => { showToast(e.message, "error"); refresh() },
   })
 
-  const candidates = (r: Replacement) => staff.filter((u) => u.fullName !== r.shift.userName)
+  // Only somebody of the same role can cover: a barista's shift goes to a barista, a cashier's to a cashier.
+  const candidates = (r: Replacement) => {
+    const asker = staff.find((u) => u.id === r.shift.userId) ?? staff.find((u) => u.fullName === r.shift.userName)
+    return staff.filter((u) => u.fullName !== r.shift.userName && (!asker || normalizeRole(u) === normalizeRole(asker)))
+  }
   // Requests still waiting for a decision first, then the rest by date, newest first.
   const waitingFirst = (r: Replacement) => Number(r.status === "open" && !replacementOver(r))
   const sorted = (rows: Replacement[]) => [...rows].sort((a, b) => waitingFirst(b) - waitingFirst(a) || b.shift.date.localeCompare(a.shift.date))
 
   return (
-    <PageFrame page="branch-shift-requests" navigate={navigate} uc="UC-47" eyebrow="Nhân sự" title="Ca thay" subtitle="Nhân viên báo bận sẽ hiện ở đây. Bạn chọn người trong chi nhánh để thay ca." action={<Button variant="secondary" onClick={() => { setError(null); setOpen(true) }}>Mở ca cần người thay</Button>}>
+    <PageFrame page="branch-shift-requests" navigate={navigate} uc="UC-47" eyebrow="Nhân sự" title="Ca thay" action={<Button variant="secondary" onClick={() => { setError(null); setOpen(true) }}>Mở ca cần người thay</Button>}>
       <QueryBoundary query={reqs}>
         {(rows) => {
           const waiting = rows.filter((r) => r.status === "open" && !replacementOver(r)).length

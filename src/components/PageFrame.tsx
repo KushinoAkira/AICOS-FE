@@ -23,7 +23,6 @@ export function PageFrame({
   page,
   navigate,
   title,
-  subtitle,
   eyebrow,
   uc,
   action,
@@ -34,7 +33,7 @@ export function PageFrame({
   const body = (
     <div data-uc={uc}>
       {!bare && title && (
-        <StaffHero eyebrow={eyebrow} title={title} subtitle={subtitle} action={
+        <StaffHero eyebrow={eyebrow} title={title} action={
           <>
             {action}
             {env.showUcTags && <span className="rounded bg-sand px-2 py-0.5 text-xs text-clay">{uc}</span>}

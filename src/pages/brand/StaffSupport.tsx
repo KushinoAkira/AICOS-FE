@@ -167,7 +167,6 @@ export default function StaffSupport({ navigate }: { navigate: (p: Page) => void
       uc="Hỗ trợ"
       eyebrow="Nhân sự"
       title="Hỗ trợ cao điểm"
-      subtitle="Chi nhánh thiếu người tạo yêu cầu. Chi nhánh khác nhận và phân công nhân viên của mình. Hồ sơ nhân viên vẫn ở chi nhánh gốc; ca làm việc nằm ở chi nhánh cần hỗ trợ."
       action={<Button variant="secondary" onClick={() => { setError(null); setOpen(true) }}>Tạo yêu cầu hỗ trợ</Button>}
     >
       <QueryBoundary query={requests}>

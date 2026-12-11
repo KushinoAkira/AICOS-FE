@@ -24,6 +24,13 @@ function timesFromNow() {
   return { startTime: `${pad(now.getHours())}:${minutes}`, endTime: end > 23 ? "23:59" : `${pad(end)}:${minutes}` }
 }
 
+const ROLE_LABEL: Record<string, string> = { barista: "Pha chế", cashier: "Thu ngân" }
+const ROLE_CHIP: Record<string, string> = {
+  barista: "bg-amber-100 text-amber-900",
+  cashier: "bg-sky-100 text-sky-900",
+}
+const splitDay = (d: string) => { const [weekday, date] = dayLabel(d).split(", "); return { weekday, date: date ?? "" } }
+
 const minutesOf = (time: string) => Number(time.slice(0, 2)) * 60 + Number(time.slice(3, 5))
 
 /** The server's refusals in the words of the schedule screen. */
@@ -45,6 +52,7 @@ export default function BranchSchedule({ navigate }: { navigate: (p: Page) => vo
   const templates = useQuery({ queryKey: ["work-shifts"], queryFn: workShiftApi.list })
   const users = useQuery({ queryKey: ["users"], queryFn: () => usersApi.list({ pageSize: 200 }) })
   const staff = (users.data?.items ?? []).filter((u) => { const r = normalizeRole(u); return r === "barista" || r === "cashier" })
+  const roleOf = (userId: string) => { const u = (users.data?.items ?? []).find((x) => x.id === userId); return u ? normalizeRole(u) : null }
   const [cell, setCell] = useState<{ date: string; template: WorkShift } | null>(null)
   const [userId, setUserId] = useState("")
   const [error, setError] = useState<string | null>(null)
@@ -101,40 +109,79 @@ export default function BranchSchedule({ navigate }: { navigate: (p: Page) => vo
           <QueryBoundary query={shifts}>
             {(rows) => {
               const inWeek = (t: WorkShift) => rows.some((s) => s.workShiftId === t.id)
-              const shown = all.filter((t) => t.isActive || inWeek(t))
+              const shown = all.filter((t) => t.isActive || inWeek(t)).sort((a, b) => minutesOf(a.startTime) - minutesOf(b.startTime))
               const stopped = all.filter((t) => !t.isActive)
               return (
                 <>
                   {shown.length === 0 ? <EmptyState title="Chưa có ca mẫu" description="Tạo ca mẫu đầu tiên, ví dụ Ca sáng 06:00 đến 14:00, để bắt đầu xếp lịch." /> : (
-                    <div className="overflow-x-auto">
-                      <table className="w-full min-w-[920px] border-separate border-spacing-2 text-sm">
-                        <thead><tr><th className="w-40" />{days.map((d) => <th key={d} className={`rounded-[10px] py-2 font-medium ${d === todayKey() ? "bg-sand text-clay" : "text-text-secondary"}`}>{dayLabel(d)}</th>)}</tr></thead>
-                        <tbody>
-                          {shown.map((t) => (
-                            <tr key={t.id}>
-                              <th scope="row" className="text-left align-top font-normal">
-                                <p className="text-sm font-medium text-text-primary">{t.name}</p>
-                                <p className="text-xs text-text-secondary">{timeOf(t)}{!t.isActive && " · ngừng dùng"}</p>
-                                <p className="mt-1 flex gap-2 text-xs">
-                                  <button aria-label={`Sửa ca mẫu ${t.name}`} onClick={() => openTemplate(t)} className="text-clay hover:underline">Sửa</button>
-                                  {!t.isActive && <button aria-label={`Dùng lại ca mẫu ${t.name}`} onClick={() => setActive.mutate({ id: t.id, isActive: true })} className="text-clay hover:underline">Dùng lại</button>}
-                                  {t.isActive && <button aria-label={`Ngừng dùng ca mẫu ${t.name}`} onClick={() => setActive.mutate({ id: t.id, isActive: false })} className="text-text-secondary hover:underline">Ngừng dùng</button>}
-                                </p>
-                              </th>
-                              {days.map((d) => (
-                                <td key={d} className="h-24 rounded-[12px] border border-border bg-surface p-2 align-top">
-                                  {rows.filter((s) => s.date === d && s.workShiftId === t.id).map((s) => (
-                                    <p key={s.id} className="mb-1 flex items-center justify-between rounded-md bg-bg-warm px-2 py-1 text-xs text-text-primary">{s.userName}<button aria-label={`Bỏ ${s.userName} khỏi ca`} onClick={() => remove.mutate(s.id)} className="text-state-danger">✕</button></p>
-                                  ))}
-                                  {!t.isActive && d >= todayKey() && <p className="text-[11px] leading-tight text-text-secondary">Ca mẫu đang ngừng dùng. Bấm "Dùng lại" để xếp thêm.</p>}
-                                  {t.isActive && d >= todayKey() && <button onClick={() => { setCell({ date: d, template: t }); setUserId(""); setError(null) }} aria-label={`Thêm người vào ${dayLabel(d)} ${t.name}`} className="text-xs text-clay hover:underline">+ Thêm</button>}
-                                </td>
-                              ))}
+                    <>
+                      <div className="mb-3 flex flex-wrap items-center gap-2 text-xs text-text-secondary">
+                        <span>Vai trò:</span>
+                        {Object.entries(ROLE_LABEL).map(([k, v]) => <span key={k} className={`rounded-full px-2.5 py-0.5 font-medium ${ROLE_CHIP[k]}`}>{v}</span>)}
+                        <span className="ml-auto">Bấm “+” trong ô để xếp người, bấm ✕ để bỏ khỏi ca.</span>
+                      </div>
+                      <div className="overflow-x-auto rounded-[16px] border border-border bg-surface">
+                        <table className="w-full min-w-[960px] border-collapse text-sm">
+                          <thead>
+                            <tr className="border-b border-border">
+                              <th className="w-44 px-4 py-3 text-left text-xs font-medium text-text-secondary">Ca làm</th>
+                              {days.map((d) => {
+                                const { weekday, date } = splitDay(d)
+                                const isToday = d === todayKey()
+                                return (
+                                  <th key={d} className={`px-2 py-3 text-center font-normal ${isToday ? "bg-sand/60" : ""}`}>
+                                    <span className={`block text-xs ${isToday ? "font-semibold text-clay" : "text-text-secondary"}`}>{isToday ? "Hôm nay" : weekday}</span>
+                                    <span className={`block text-sm ${isToday ? "font-semibold text-text-primary" : "text-text-primary"}`}>{date}</span>
+                                  </th>
+                                )
+                              })}
                             </tr>
-                          ))}
-                        </tbody>
-                      </table>
-                    </div>
+                          </thead>
+                          <tbody>
+                            {shown.map((t) => (
+                              <tr key={t.id} className="group border-b border-border last:border-0">
+                                <th scope="row" className="px-4 py-3 text-left align-top font-normal">
+                                  <p className={`text-sm font-semibold ${t.isActive ? "text-text-primary" : "text-text-secondary"}`}>{t.name}</p>
+                                  <p className="text-xs text-text-secondary">{timeOf(t)}{!t.isActive && " · ngừng dùng"}</p>
+                                  <p className="mt-1.5 flex gap-3 text-xs opacity-60 transition-opacity group-hover:opacity-100 focus-within:opacity-100">
+                                    <button aria-label={`Sửa ca mẫu ${t.name}`} onClick={() => openTemplate(t)} className="text-clay hover:underline">Sửa</button>
+                                    {!t.isActive && <button aria-label={`Dùng lại ca mẫu ${t.name}`} onClick={() => setActive.mutate({ id: t.id, isActive: true })} className="text-clay hover:underline">Dùng lại</button>}
+                                    {t.isActive && <button aria-label={`Ngừng dùng ca mẫu ${t.name}`} onClick={() => setActive.mutate({ id: t.id, isActive: false })} className="text-text-secondary hover:underline">Ngừng dùng</button>}
+                                  </p>
+                                </th>
+                                {days.map((d) => {
+                                  const isToday = d === todayKey()
+                                  const past = d < todayKey()
+                                  const people = rows.filter((s) => s.date === d && s.workShiftId === t.id)
+                                  return (
+                                    <td key={d} className={`h-[88px] border-l border-border p-1.5 align-top ${isToday ? "bg-sand/30" : past ? "bg-bg-warm/40" : ""}`}>
+                                      <div className="flex min-h-full flex-col gap-1">
+                                        {people.map((s) => {
+                                          const role = roleOf(s.userId)
+                                          return (
+                                            <p key={s.id} className={`flex items-center justify-between gap-1 rounded-md px-2 py-1 text-xs font-medium ${role ? ROLE_CHIP[role] : "bg-bg-warm text-text-primary"}`}>
+                                              <span className="truncate" title={role ? `${s.userName} · ${ROLE_LABEL[role]}` : s.userName}>{s.userName}</span>
+                                              <button aria-label={`Bỏ ${s.userName} khỏi ca`} onClick={() => remove.mutate(s.id)} className="shrink-0 opacity-50 hover:opacity-100">✕</button>
+                                            </p>
+                                          )
+                                        })}
+                                        {t.isActive && !past && (
+                                          <button onClick={() => { setCell({ date: d, template: t }); setUserId(""); setError(null) }} aria-label={`Thêm người vào ${dayLabel(d)} ${t.name}`}
+                                            className={`rounded-md text-xs text-clay hover:bg-sand/70 ${people.length === 0 ? "flex flex-1 items-center justify-center border border-dashed border-border" : "py-0.5 text-left"}`}>
+                                            {people.length === 0 ? "＋" : "+ Thêm"}
+                                          </button>
+                                        )}
+                                        {!t.isActive && !past && people.length === 0 && <span className="text-[11px] leading-tight text-text-secondary">Đang ngừng dùng</span>}
+                                      </div>
+                                    </td>
+                                  )
+                                })}
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      </div>
+                    </>
                   )}
                   {stopped.length > 0 && (
                     <section aria-label="Ca mẫu đã ngừng dùng" className="mt-6">
@@ -165,7 +212,7 @@ export default function BranchSchedule({ navigate }: { navigate: (p: Page) => vo
             value={userId}
             onChange={setUserId}
             placeholder="Chọn nhân viên"
-            options={staff.map((u) => ({ value: u.id, label: u.fullName }))}
+            options={staff.map((u) => ({ value: u.id, label: `${u.fullName} · ${ROLE_LABEL[normalizeRole(u) ?? ""] ?? ""}` }))}
           />
         </div>
       </Modal>

@@ -12,6 +12,21 @@ import { formatSignedVND, formatTime, formatVND } from "../../lib/format"
 import { ordersApi } from "../../lib/api/orders"
 import { summarizeShift } from "../../lib/shiftSummary"
 
+/** Vietnamese for the attendance refusals of the Workforce service; anything else keeps the server's message. */
+const ATTENDANCE_ERRORS: Record<string, string> = {
+  "attendance.outside_window": "Chỉ vào ca được từ 15 phút trước giờ bắt đầu đến hết ca.",
+  "attendance.too_soon": "Hai lần chấm công phải cách nhau ít nhất 5 phút.",
+  "attendance.already_checked_in": "Bạn đã vào ca này rồi.",
+  "attendance.already_checked_out": "Bạn đã kết thúc ca này rồi.",
+  "attendance.not_checked_in": "Bạn chưa vào ca.",
+  "attendance.already_reviewed": "Quản lý đã duyệt ca này.",
+  "attendance.shift_not_active": "Ca này không còn hiệu lực để vào ca.",
+}
+const attendanceError = (e: { message: string; code?: string }) => (e.code && ATTENDANCE_ERRORS[e.code]) || e.message
+/** Check-in opens 15 minutes before the shift starts and closes when it ends (shop time, as the backend). */
+const checkInOpen = (s: Pick<Shift, "date" | "startTime" | "endTime">, now = new Date()) =>
+  !s.startTime || !s.endTime || (new Date(`${s.date}T${s.startTime.slice(0, 5)}:00`).getTime() - 15 * 60000 <= now.getTime() && now < new Date(`${s.date}T${s.endTime.slice(0, 5)}:00`))
+
 /**
  * "My shifts": attendance (Vào ca / Kết thúc ca), telling the manager you are busy for a coming shift (the manager arranges who replaces
  * you) and, for the cashier, taking the drawer over at the start of the shift and the shift summary. A shift appears here once the
@@ -27,7 +42,7 @@ export default function MyShifts({ navigate }: { navigate: (p: Page) => void }) 
   const att = useMutation({
     mutationFn: (v: { s: Shift; out: boolean }) => (v.out ? staffApi.checkOut(v.s.id) : staffApi.checkIn(v.s.id)),
     onSuccess: (_, v) => { refresh(); if (!v.out && role === "cashier") showToast("Đã vào ca. Đếm tiền trong két và xác nhận ở mục Nhận két đầu ca.", "success") },
-    onError: (e) => { refresh(); showToast(e.message, "error") },
+    onError: (e) => { refresh(); showToast(attendanceError(e), "error") },
   })
   const [asking, setAsking] = useState<Shift | null>(null)
   const [askReason, setAskReason] = useState("")
@@ -67,7 +82,7 @@ export default function MyShifts({ navigate }: { navigate: (p: Page) => void }) 
                           : <span className="flex flex-wrap gap-2">
                               {request && !over && <Button variant="secondary" loading={retract.isPending && retract.variables?.id === request.id} onClick={() => retract.mutate(request)}>Rút yêu cầu</Button>}
                               {!request && s.date >= todayKey() && <Button variant="secondary" onClick={() => { setAsking(s); setAskReason("") }}>Báo bận</Button>}
-                              <Button loading={att.isPending} disabled={s.date !== todayKey()} disabledReason="Chỉ vào ca đúng ngày" onClick={() => att.mutate({ s, out: false })}>Vào ca</Button>
+                              <Button loading={att.isPending} disabled={s.date !== todayKey() || !checkInOpen(s)} disabledReason={s.date !== todayKey() ? "Chỉ vào ca đúng ngày" : "Vào ca được từ 15 phút trước giờ bắt đầu đến hết ca"} onClick={() => att.mutate({ s, out: false })}>Vào ca</Button>
                             </span>}
                       </div>
                       {request && !s.replaced && !s.checkInAtUtc && (

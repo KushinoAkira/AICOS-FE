@@ -153,7 +153,7 @@ export interface PayrollLine {
 }
 export interface PayrollSummary {
   from: string; to: string
-  rules: { isConfigured: boolean }
+  rules: { isConfigured: boolean; fullTimeDayRate?: number | null; partTimeHourRate?: number | null; replacementHourRate?: number | null; overtimeAfterHours?: number | null; overtimeMultiplier?: number | null }
   lines: PayrollLine[]
   totals: { basePay: number; overtimePay: number; replacementPay: number; adjustments: number; totalPay: number; unreviewedRecords: number }
 }

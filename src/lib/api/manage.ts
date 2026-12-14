@@ -31,10 +31,16 @@ export const monthRange = (month: string) => {
 // ---------- reports
 export interface RevenueTotals { orders: number; paidOrders: number; grossRevenue: number; refunded: number; netRevenue: number; averageOrderValue: number }
 export interface BranchRevenue extends RevenueTotals { branchId: string; branchName: string; revenueShare: number }
-export interface ChainReport { from: string; to: string; totals: RevenueTotals; branches: BranchRevenue[] }
+export interface ChainReport { from: string; to: string; totals: RevenueTotals; branches: BranchRevenue[]; days: DayRevenue[] }
 export interface MethodRevenue { method: string; orders: number; grossRevenue: number; refunded: number; netRevenue: number; share: number }
 export interface HourCount { hour: number; orders: number }
 export interface DayRevenue { date: string; orders: number; grossRevenue: number }
+export interface ReportInsights {
+  products: { productId: string; name: string; category: string; qty: number; revenue: number }[]
+  categories: { category: string; qty: number; revenue: number; share: number }[]
+  discount: { orders: number; amount: number; byCode: { code: string; orders: number; amount: number }[] }
+  cancelled: { orders: number; rate: number; value: number; byReason: { reason: string; orders: number }[] }
+}
 export interface BranchReport {
   from: string; to: string; branchId: string; branchName: string; totals: RevenueTotals
   paymentMethods: MethodRevenue[]; orderTypes: { orderType: string; orders: number }[]; hours: HourCount[]; peakHours: HourCount[]; days: DayRevenue[]
@@ -45,6 +51,7 @@ export const PAYMENT_METHOD_LABEL: Record<string, string> = { Cash: "Tiền mặ
 export const reportApi = {
   chain: (q: { from: string; to: string }) => http.get<ChainReport>("/reporting/chain", { query: q }),
   branch: (q: { from: string; to: string; branchId?: string }) => http.get<BranchReport>("/reporting/branch", { query: q }),
+  insights: (q: { from: string; to: string; branchId?: string }) => http.get<ReportInsights>("/reporting/insights", { query: q }),
   exportChain: (q: { from: string; to: string }) => downloadFile("/reporting/chain/export", q, `bao-cao-chuoi-${q.from}-${q.to}.csv`),
   exportBranch: (q: { from: string; to: string; branchId?: string }) => downloadFile("/reporting/branch/export", q, `bao-cao-chi-nhanh-${q.from}-${q.to}.csv`),
 }

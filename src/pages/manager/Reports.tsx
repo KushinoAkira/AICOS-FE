@@ -7,11 +7,9 @@ import { Button, Card, Checkbox, DataTable, EmptyState, Field, KpiCard, QueryBou
 import { useAuth } from "../../context/AuthContext"
 import { useToast } from "../../context/ToastContext"
 import { branchesApi } from "../../lib/api/identity"
-import { brandApi } from "../../lib/api/brand"
-import { addDays, PAYMENT_METHOD_LABEL, reportApi, today, type BranchReport, type BranchRevenue, type ChainReport, type HourCount, type MethodRevenue } from "../../lib/api/manage"
-import { ordersApi } from "../../lib/api/orders"
+import { addDays, PAYMENT_METHOD_LABEL, reportApi, today, type BranchRevenue, type ChainReport, type DayRevenue, type HourCount, type MethodRevenue, type ReportInsights } from "../../lib/api/manage"
 import { formatVND, formatVNDShort } from "../../lib/format"
-import { bucketDays, changeText, orderStats, pctChange, previousRange, type Granularity, type OrderStats } from "../../lib/reportMath"
+import { bucketDays, changeText, pctChange, previousRange, type Granularity } from "../../lib/reportMath"
 import { downloadXlsx, type Cell as XCell, type Sheet } from "../../lib/xlsx"
 
 const PRESETS = [
@@ -84,10 +82,10 @@ function PeakHours({ rows, peak }: { rows: HourCount[]; peak: HourCount[] }) {
 }
 
 /** Revenue of each day, week or month; the previous period is drawn beside it when compared. */
-function RevenueTrend({ report, previous, from, to, granularity }: { report: BranchReport; previous?: BranchReport; from: string; to: string; granularity: Granularity }) {
-  const cur = bucketDays(report.days, from, to, granularity)
-  const range = previous ? previousRange(from, to) : undefined
-  const prev = previous && range ? bucketDays(previous.days, range.from, range.to, granularity) : undefined
+function RevenueTrend({ days, previousDays, from, to, granularity }: { days: DayRevenue[]; previousDays?: DayRevenue[]; from: string; to: string; granularity: Granularity }) {
+  const cur = bucketDays(days, from, to, granularity)
+  const range = previousDays ? previousRange(from, to) : undefined
+  const prev = previousDays && range ? bucketDays(previousDays, range.from, range.to, granularity) : undefined
   const data = cur.map((b, i) => ({ label: b.label, "Kỳ này": b.revenue, orders: b.orders, ...(prev ? { "Kỳ trước": prev[i]?.revenue ?? 0 } : {}) }))
   if (data.every((d) => d["Kỳ này"] === 0 && (!prev || d["Kỳ trước"] === 0))) return <EmptyState title="Chưa có doanh thu trong khoảng này" />
   return (
@@ -136,7 +134,7 @@ function OrderTypes({ rows }: { rows: { orderType: string; orders: number }[] })
   )
 }
 
-function TopProducts({ stats }: { stats: OrderStats }) {
+function TopProducts({ stats }: { stats: ReportInsights }) {
   const best = stats.products.slice(0, 8)
   const slow = stats.products.length > 8 ? [...stats.products].reverse().slice(0, 5) : []
   if (best.length === 0) return <EmptyState title="Chưa có món nào được bán" />
@@ -159,8 +157,8 @@ function TopProducts({ stats }: { stats: OrderStats }) {
   )
 }
 
-function Categories({ stats }: { stats: OrderStats }) {
-  const columns: Column<OrderStats["categories"][number]>[] = [
+function Categories({ stats }: { stats: ReportInsights }) {
+  const columns: Column<ReportInsights["categories"][number]>[] = [
     { key: "c", header: "Danh mục", sort: (c) => c.category, render: (c) => c.category },
     { key: "q", header: "Số ly", sort: (c) => c.qty, render: (c) => c.qty },
     { key: "r", header: "Doanh thu", sort: (c) => c.revenue, render: (c) => formatVND(c.revenue) },
@@ -169,7 +167,7 @@ function Categories({ stats }: { stats: OrderStats }) {
   return <DataTable rows={stats.categories} rowKey={(c) => c.category} columns={columns} emptyTitle="Chưa có món nào được bán" />
 }
 
-function DiscountAndCancel({ stats }: { stats: OrderStats }) {
+function DiscountAndCancel({ stats }: { stats: ReportInsights }) {
   const { discount, cancelled } = stats
   return (
     <div className="grid gap-6 lg:grid-cols-2">
@@ -218,12 +216,8 @@ export default function ManagerReports({ navigate }: { navigate: (p: Page) => vo
   const branch = useQuery({ queryKey: ["reports", "branch", from, to, branchId], queryFn: () => reportApi.branch({ from, to, branchId: branchId || undefined }), enabled: !showChain })
   const branchPrev = useQuery({ queryKey: ["reports", "branch", prevRange.from, prevRange.to, branchId], queryFn: () => reportApi.branch({ ...prevRange, branchId: branchId || undefined }), enabled: !showChain && compare })
 
-  const orders = useQuery({ queryKey: ["reports", "orders", from, to, branchId], queryFn: () => ordersApi.ordersInRange(from, to, branchId || undefined) })
-  const products = useQuery({ queryKey: ["reports", "products"], queryFn: () => brandApi.products().catch(() => []) })
-  const stats = useMemo(() => {
-    if (!orders.data) return undefined
-    return orderStats(orders.data, new Map((products.data ?? []).map((p) => [p.id, p.category])))
-  }, [orders.data, products.data])
+  const insights = useQuery({ queryKey: ["reports", "insights", from, to, branchId], queryFn: () => reportApi.insights({ from, to, branchId: branchId || undefined }) })
+  const stats = insights.data
 
   const totals = showChain ? chain.data?.totals : branch.data?.totals
   const prevTotals = compare ? (showChain ? chainPrev.data?.totals : branchPrev.data?.totals) : undefined
@@ -254,6 +248,7 @@ export default function ManagerReports({ navigate }: { navigate: (p: Page) => vo
     })
     if (showChain && chain.data) {
       sheets.push({ name: "Theo chi nhánh", rows: [["Chi nhánh", "Đơn", "Đơn đã trả", "Doanh thu", "TB/đơn", "Tỷ trọng (%)"], ...chain.data.branches.map((b): XCell[] => [b.branchName, b.orders, b.paidOrders, b.grossRevenue, b.averageOrderValue, b.revenueShare])] })
+      sheets.push({ name: "Theo ngày", rows: [["Ngày", "Số đơn", "Doanh thu"], ...(chain.data.days ?? []).map((d): XCell[] => [d.date, d.orders, d.grossRevenue])] })
     }
     if (!showChain && branch.data) {
       const r = branch.data
@@ -334,6 +329,15 @@ export default function ManagerReports({ navigate }: { navigate: (p: Page) => vo
         <QueryBoundary query={chain}>
           {(r: ChainReport) => (
             <div className="space-y-6">
+              <Card>
+                <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
+                  <h2 className="font-serif text-lg text-text-primary">Doanh thu {GRANULARITY.find((g) => g.value === granularity)?.label.toLowerCase()}</h2>
+                  <div className="flex gap-2 print:hidden">
+                    {GRANULARITY.map((g) => <Button key={g.value} variant={granularity === g.value ? "primary" : "secondary"} className="!px-3 !py-1.5" onClick={() => setGranularity(g.value)}>{g.label.replace("Theo ", "")}</Button>)}
+                  </div>
+                </div>
+                <RevenueTrend days={r.days ?? []} previousDays={compare ? chainPrev.data?.days : undefined} from={from} to={to} granularity={granularity} />
+              </Card>
               <Card><h2 className="mb-3 font-serif text-lg text-text-primary">Doanh thu theo chi nhánh</h2><BranchChart rows={r.branches} /></Card>
               <DataTable rows={r.branches} rowKey={(b) => b.branchId} columns={chainColumns} emptyTitle="Chưa có dữ liệu trong khoảng này" />
               <p className="text-xs text-text-secondary">Bấm tên chi nhánh để xem biểu đồ theo ngày, giờ cao điểm và hình thức thanh toán của chi nhánh đó.</p>
@@ -351,7 +355,7 @@ export default function ManagerReports({ navigate }: { navigate: (p: Page) => vo
                     {GRANULARITY.map((g) => <Button key={g.value} variant={granularity === g.value ? "primary" : "secondary"} className="!px-3 !py-1.5" onClick={() => setGranularity(g.value)}>{g.label.replace("Theo ", "")}</Button>)}
                   </div>
                 </div>
-                <RevenueTrend report={r} previous={compare ? branchPrev.data : undefined} from={from} to={to} granularity={granularity} />
+                <RevenueTrend days={r.days} previousDays={compare ? branchPrev.data?.days : undefined} from={from} to={to} granularity={granularity} />
               </Card>
               <div className="lg:col-span-2"><h2 className="mb-3 font-serif text-lg text-text-primary">Hình thức thanh toán</h2><Methods rows={r.paymentMethods} /></div>
               <Card><h2 className="mb-4 font-serif text-lg text-text-primary">Giờ cao điểm</h2><PeakHours rows={r.hours} peak={r.peakHours} /></Card>
@@ -362,7 +366,7 @@ export default function ManagerReports({ navigate }: { navigate: (p: Page) => vo
       )}
 
       <div className="mt-6 space-y-6">
-        <QueryBoundary query={orders}>
+        <QueryBoundary query={insights}>
           {() => stats && (
             <>
               <div className="grid gap-6 lg:grid-cols-2">

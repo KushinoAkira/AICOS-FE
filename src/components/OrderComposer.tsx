@@ -94,9 +94,9 @@ export function OrderComposer({ products, submitLabel, submitting, error, onSubm
   const strip = (title: string, rows: typeof forYou, hint: (quantity: number) => string) => rows.length > 0 && (
     <section aria-label={title} className="mb-5">
       <h2 className="mb-2 font-serif text-lg text-text-primary">{title}</h2>
-      <ul className="-mx-1 flex gap-3 overflow-x-auto px-1 pb-1">
+      <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
         {rows.map(({ product, quantity }) => (
-          <li key={product.id} className="w-40 shrink-0">
+          <li key={product.id} className="min-w-0">
             <button onClick={() => pick(product)} className="flex h-full w-full flex-col gap-2 rounded-[16px] border border-border bg-surface p-3 text-left">
               <ProductImage src={product.imageUrl} name={product.name} className="h-16 w-16" />
               <span className="font-medium leading-snug text-text-primary">{product.name}</span>
@@ -188,9 +188,9 @@ export function OrderComposer({ products, submitLabel, submitting, error, onSubm
   return (
     <div className="grid gap-6 pb-24 lg:grid-cols-[minmax(0,1fr)_360px] lg:pb-0">
       <div className="min-w-0">
-        <div className="sticky top-0 z-20 -mx-4 mb-3 flex gap-2 overflow-x-auto bg-bg-base px-4 py-2 sm:-mx-8 sm:px-8 lg:static lg:mx-0 lg:mb-4 lg:px-0 lg:py-0 lg:pb-1" role="tablist" aria-label="Danh mục">
+        <div className="mb-3 flex flex-wrap gap-2 py-2 lg:mb-4 lg:py-0 lg:pb-1" role="tablist" aria-label="Danh mục">
           {categories.map((c) => (
-            <button key={c} role="tab" aria-selected={c === category} onClick={() => setCategory(c)} className={`min-h-11 whitespace-nowrap rounded-full px-5 py-2 text-sm transition-colors ${c === category ? "bg-espresso text-white" : "bg-sand text-text-secondary hover:text-text-primary"}`}>{c}</button>
+            <button key={c} role="tab" aria-selected={c === category} onClick={() => setCategory(c)} className={`min-h-11 rounded-full px-4 py-2 text-sm transition-colors ${c === category ? "bg-espresso text-white" : "bg-sand text-text-secondary hover:text-text-primary"}`}>{c}</button>
           ))}
         </div>
         {category === "Tất cả" && <>

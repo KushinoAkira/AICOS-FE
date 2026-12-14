@@ -82,6 +82,10 @@ export interface PayRules {
   insuranceRatePercent?: number
   /** A fixed monthly allowance of every full-time employee that has a base salary. */
   fullTimeAllowance?: number
+  /** false: the allowance is paid in full; true: multiplied by paid days / standard working days. */
+  allowanceProrated?: boolean
+  /** Pay of one hour of an approved replacement shift (₫/giờ). */
+  replacementHourlyRate?: number
 }
 export interface MerchantSettings { merchantName: string; merchantId: string; bankCode?: string; accountNumber?: string; acceptCash: boolean; acceptQr: boolean }
 

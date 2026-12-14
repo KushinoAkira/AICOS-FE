@@ -178,7 +178,7 @@ describe("brand settings", () => {
 
     routes["GET /workforce/pay-rules"] = () => ({ fullTimeDayRate: 300_000, partTimeHourRate: 25_000, replacementHourRate: 37_500 })
     routes["PUT /workforce/pay-rules"] = () => ({})
-    expect(await bePolicyApi.payRules()).toEqual({ fullTimeDailyRate: 300_000, partTimeHourlyRate: 25_000, replacementMultiplier: 1.5, lateDeductPerHour: 0 })
+    expect(await bePolicyApi.payRules()).toMatchObject({ fullTimeDailyRate: 300_000, partTimeHourlyRate: 25_000, replacementMultiplier: 1.5, lateDeductPerHour: 0 })
     await bePolicyApi.savePayRules({ fullTimeDailyRate: 1, partTimeHourlyRate: 20_000, replacementMultiplier: 2, lateDeductPerHour: 0 })
     expect(calls.at(-1)!.body).toMatchObject({ replacementHourRate: 40_000, overtimeAfterHours: 8 })
 

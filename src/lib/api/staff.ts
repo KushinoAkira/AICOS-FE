@@ -7,7 +7,11 @@ export const PERIOD_LABEL: Record<Period, string> = { morning: "Ca sáng (07:00-
 
 export interface Shift { id: string; date: string; period: Period; workShiftId?: string; shiftName?: string; startTime?: string; endTime?: string; userId: string; userName: string; branchId: string; checkInAtUtc: string | null; checkOutAtUtc: string | null; reviewed?: boolean; absent?: boolean
   /** An approved colleague works it instead: it is no longer this person's to work. */
-  replaced?: boolean }
+  replaced?: boolean
+  /** Where the shift stands: "requested" is a registration waiting for the manager, "rejected" was turned down. */
+  status?: "requested" | "rejected" | "assigned" | "confirmed" | "declined" | "replaced"
+  /** Why the manager rejected the registration. */
+  rejectReason?: string }
 /** The name and hours of the template the shift came from. */
 export const shiftLabel = (s: Pick<Shift, "period" | "shiftName" | "startTime" | "endTime">) =>
   (s.shiftName ? `${s.shiftName} (${s.startTime}-${s.endTime})` : PERIOD_LABEL[s.period])
@@ -65,6 +69,16 @@ const mockStaffApi = {
   retract: (id: string) => http.post<Replacement>(`${S}/replacements/${id}/retract`, {}),
   /** The manager puts somebody of the branch on the shift (whether or not they registered for it). */
   approve: (id: string, userId: string) => http.post<Replacement>(`${S}/replacements/${id}/approve`, { userId }),
+  /** The employee registers for a shift template on a date; it waits for the manager to approve. */
+  registerShift: (b: { workShiftId: string; date: string }) => http.post<Shift>(`${S}/shifts/register`, b),
+  /** The employee takes back a registration that has not been decided. */
+  withdrawShift: (id: string) => http.delete<{ ok: true }>(`${S}/shifts/${id}/registration`),
+  /** Manager: registrations waiting for a decision, from the given date on. */
+  pendingShifts: (from: string) => http.get<Shift[]>(`${S}/shifts/pending?from=${from}`),
+  approveShift: (id: string) => http.post<Shift>(`${S}/shifts/${id}/approve`, {}),
+  rejectShift: (id: string, reason: string) => http.post<Shift>(`${S}/shifts/${id}/reject`, { reason }),
+  /** Manager: move a shift (or a registration) to another template and/or date. */
+  editShift: (id: string, b: { workShiftId: string; date: string }) => http.put<Shift>(`${S}/shifts/${id}`, b),
   cashExpected: () => http.get<CashExpected>(`${S}/cash/expected`),
   cashClosings: () => http.get<CashClosing[]>(`${S}/cash/closings`),
   closeCash: (b: { counted: number; reason: string }) => http.post<CashClosing>(`${S}/cash/close`, b),

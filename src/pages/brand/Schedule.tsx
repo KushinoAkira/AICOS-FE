@@ -8,7 +8,7 @@ import { useToast } from "../../context/ToastContext"
 import { ApiError } from "../../lib/api/http"
 import { usersApi } from "../../lib/api/identity"
 import { workShiftApi, type WorkShift } from "../../lib/api/manage"
-import { staffApi } from "../../lib/api/staff"
+import { shiftLabel, staffApi, type Shift } from "../../lib/api/staff"
 import { addDays, dayLabel, mondayOf, todayKey } from "../../lib/dates"
 import { normalizeRole } from "../../router/roles"
 
@@ -32,6 +32,10 @@ function scheduleError(e: Error): string {
   if (code === "shift.has_replacement") return "Ca này đã được duyệt cho người khác làm thay nên không bỏ được. Xem ở trang Ca thay."
   if (code === "shift.already_started") return "Nhân viên đã vào ca hoặc ca đã được duyệt chấm công nên không bỏ được."
   if (code === "work_shift.in_use") return "Còn ca sắp tới đang dùng ca mẫu này. Bỏ các ca đó khỏi lịch trước rồi xóa."
+  if (code === "shift.overlap") return "Nhân viên đã có ca trùng giờ trong ngày này."
+  if (code === "shift.weekly_hours_exceeded") return "Ca này làm nhân viên vượt số giờ tối đa trong tuần."
+  if (code === "shift.over") return "Ca này đã kết thúc nên không duyệt được."
+  if (code === "shift.invalid_status") return "Ca này đã được xử lý hoặc đã vào ca nên không thể thay đổi."
   if (code === "work_shift.active") return "Ngừng dùng ca mẫu trước rồi mới xóa."
   return e.message
 }
@@ -45,6 +49,12 @@ export default function BranchSchedule({ navigate }: { navigate: (p: Page) => vo
   const templates = useQuery({ queryKey: ["work-shifts"], queryFn: workShiftApi.list })
   const users = useQuery({ queryKey: ["users"], queryFn: () => usersApi.list({ pageSize: 200 }) })
   const staff = (users.data?.items ?? []).filter((u) => { const r = normalizeRole(u); return r === "barista" || r === "cashier" })
+  const pending = useQuery({ queryKey: ["shifts", "pending"], queryFn: () => staffApi.pendingShifts(todayKey()), refetchInterval: 15000 })
+  const [editShift, setEditShift] = useState<Shift | null>(null)
+  const [editDate, setEditDate] = useState("")
+  const [editTemplate, setEditTemplate] = useState("")
+  const [rejecting, setRejecting] = useState<Shift | null>(null)
+  const [rejectReason, setRejectReason] = useState("")
   const [cell, setCell] = useState<{ date: string; template: WorkShift } | null>(null)
   const [userId, setUserId] = useState("")
   const [error, setError] = useState<string | null>(null)
@@ -58,6 +68,22 @@ export default function BranchSchedule({ navigate }: { navigate: (p: Page) => vo
     onSuccess: () => { refresh(); setCell(null); showToast("Đã xếp ca", "success") },
     onError: (e) => setError(e.message),
   })
+  const approve = useMutation({
+    mutationFn: (s: Shift) => staffApi.approveShift(s.id),
+    onSuccess: (s) => { refresh(); showToast(`Đã duyệt ca của ${s.userName || "nhân viên"}`, "success") },
+    onError: (e) => { refresh(); showToast(scheduleError(e), "error") },
+  })
+  const reject = useMutation({
+    mutationFn: () => staffApi.rejectShift(rejecting!.id, rejectReason.trim()),
+    onSuccess: () => { refresh(); setRejecting(null); showToast("Đã từ chối đăng ký", "success") },
+    onError: (e) => { refresh(); setRejecting(null); showToast(scheduleError(e), "error") },
+  })
+  const edit = useMutation({
+    mutationFn: () => staffApi.editShift(editShift!.id, { workShiftId: editTemplate, date: editDate }),
+    onSuccess: () => { refresh(); setEditShift(null); showToast("Đã sửa ca", "success") },
+    onError: (e) => setError(scheduleError(e)),
+  })
+  function openEdit(s: Shift) { setEditShift(s); setEditDate(s.date); setEditTemplate(s.workShiftId ?? ""); setError(null) }
   // Taking someone off a shift also cancels an open "find a replacement" request for it (the server does that).
   const remove = useMutation({ mutationFn: staffApi.unassign, onSuccess: () => { refresh(); void qc.invalidateQueries({ queryKey: ["replacements"] }); showToast("Đã bỏ khỏi ca", "success") }, onError: (e) => showToast(scheduleError(e), "error") })
   const [deleting, setDeleting] = useState<WorkShift | null>(null)
@@ -96,6 +122,24 @@ export default function BranchSchedule({ navigate }: { navigate: (p: Page) => vo
   return (
     <PageFrame page="branch-schedule" navigate={navigate} uc="UC-45" eyebrow="Nhân sự" title="Lịch làm việc" subtitle="Tạo ca mẫu với giờ thực tế của quán, rồi xếp nhân viên theo tuần."
       action={<div className="flex flex-wrap items-center gap-2"><Button variant="secondary" aria-label="Tuần trước" onClick={() => setWeek(addDays(week, -7))}>‹</Button><span className="text-sm text-text-secondary">{dayLabel(week)} - {dayLabel(addDays(week, 6))}</span><Button variant="secondary" aria-label="Tuần sau" onClick={() => setWeek(addDays(week, 7))}>›</Button><Button onClick={() => openTemplate("new")}>Tạo ca mẫu</Button></div>}>
+      {(pending.data ?? []).length > 0 && (
+        <section aria-label="Đăng ký ca chờ duyệt" className="mb-6 rounded-[16px] border border-clay bg-surface p-4">
+          <h2 className="font-serif text-lg text-text-primary">Đăng ký chờ duyệt ({pending.data!.length})</h2>
+          <p className="mb-3 text-sm text-text-secondary">Nhân viên tự đăng ký ca. Bạn duyệt, từ chối hoặc đổi ca/ngày trước khi duyệt.</p>
+          <ul className="divide-y divide-border">
+            {pending.data!.map((s) => (
+              <li key={s.id} className="flex flex-wrap items-center justify-between gap-2 py-2">
+                <p className="text-sm text-text-primary"><b>{s.userName}</b> · {dayLabel(s.date)} · {shiftLabel(s)}</p>
+                <span className="flex flex-wrap gap-2">
+                  <Button loading={approve.isPending && approve.variables?.id === s.id} onClick={() => approve.mutate(s)}>Duyệt</Button>
+                  <Button variant="secondary" onClick={() => openEdit(s)}>Sửa</Button>
+                  <Button variant="secondary" onClick={() => { setRejecting(s); setRejectReason("") }}>Từ chối</Button>
+                </span>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
       <QueryBoundary query={templates}>
         {(all) => (
           <QueryBoundary query={shifts}>
@@ -124,7 +168,7 @@ export default function BranchSchedule({ navigate }: { navigate: (p: Page) => vo
                               {days.map((d) => (
                                 <td key={d} className="h-24 rounded-[12px] border border-border bg-surface p-2 align-top">
                                   {rows.filter((s) => s.date === d && s.workShiftId === t.id).map((s) => (
-                                    <p key={s.id} className="mb-1 flex items-center justify-between rounded-md bg-bg-warm px-2 py-1 text-xs text-text-primary">{s.userName}<button aria-label={`Bỏ ${s.userName} khỏi ca`} onClick={() => remove.mutate(s.id)} className="text-state-danger">✕</button></p>
+                                    <p key={s.id} className="mb-1 flex items-center justify-between rounded-md bg-bg-warm px-2 py-1 text-xs text-text-primary"><span>{s.userName}</span><span className="flex gap-1.5"><button aria-label={`Sửa ca của ${s.userName}`} onClick={() => openEdit(s)} className="text-clay">Sửa</button><button aria-label={`Bỏ ${s.userName} khỏi ca`} onClick={() => remove.mutate(s.id)} className="text-state-danger">✕</button></span></p>
                                   ))}
                                   {!t.isActive && d >= todayKey() && <p className="text-[11px] leading-tight text-text-secondary">Ca mẫu đang ngừng dùng. Bấm "Dùng lại" để xếp thêm.</p>}
                                   {t.isActive && d >= todayKey() && <button onClick={() => { setCell({ date: d, template: t }); setUserId(""); setError(null) }} aria-label={`Thêm người vào ${dayLabel(d)} ${t.name}`} className="text-xs text-clay hover:underline">+ Thêm</button>}
@@ -170,6 +214,21 @@ export default function BranchSchedule({ navigate }: { navigate: (p: Page) => vo
         </div>
       </Modal>
 
+      <Modal open={!!editShift} title={editShift ? `Sửa ca của ${editShift.userName}` : ""} onClose={() => setEditShift(null)}
+        footer={<><Button variant="secondary" onClick={() => setEditShift(null)}>Hủy</Button><Button loading={edit.isPending} disabled={!editDate || !editTemplate} disabledReason="Chọn ngày và ca" onClick={() => edit.mutate()}>Lưu</Button></>}>
+        <div className="space-y-3">
+          {error && <Banner>{error}</Banner>}
+          <Select label="Ngày" value={editDate} onChange={setEditDate} placeholder="Chọn ngày"
+            options={[...new Set([...(editShift ? [editShift.date] : []), ...Array.from({ length: 14 }, (_, i) => addDays(todayKey(), i))])].sort().map((d) => ({ value: d, label: dayLabel(d) }))} />
+          <Select label="Ca" value={editTemplate} onChange={setEditTemplate} placeholder="Chọn ca"
+            options={(templates.data ?? []).filter((t) => t.isActive || t.id === editShift?.workShiftId).map((t) => ({ value: t.id, label: `${t.name} (${timeOf(t)})` }))} />
+          <p className="text-xs text-text-secondary">Nhân viên được giữ nguyên, chỉ đổi ngày và ca. Hệ thống kiểm tra trùng giờ và giới hạn giờ trong tuần.</p>
+        </div>
+      </Modal>
+      <Modal open={!!rejecting} title={rejecting ? `Từ chối đăng ký của ${rejecting.userName}?` : ""} onClose={() => setRejecting(null)}
+        footer={<><Button variant="secondary" onClick={() => setRejecting(null)}>Hủy</Button><Button variant="danger" loading={reject.isPending} onClick={() => reject.mutate()}>Từ chối</Button></>}>
+        <Field label="Lý do (không bắt buộc)" value={rejectReason} maxLength={500} onChange={(e) => setRejectReason(e.target.value)} placeholder="Ví dụ: ca này đã đủ người" />
+      </Modal>
       <Modal open={!!editing} title={editing === "new" ? "Tạo ca mẫu" : `Sửa ca mẫu ${editing ? editing.name : ""}`} onClose={() => setEditing(null)} footer={<><Button variant="secondary" onClick={() => setEditing(null)}>Hủy</Button><Button loading={save.isPending} onClick={submitTemplate}>Lưu</Button></>}>
         <div className="space-y-4">
           {formError && <Banner>{formError}</Banner>}

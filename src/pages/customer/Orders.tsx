@@ -78,7 +78,7 @@ export default function CustomerOrders({ navigate }: { navigate: (p: Page) => vo
       {!!o.discountAmount && (
         <div className="mt-3 space-y-1 border-t border-border pt-3 text-sm text-text-secondary">
           <p className="flex justify-between">Tạm tính <span>{formatVND(o.originalAmount ?? o.total + o.discountAmount)}</span></p>
-          <p className="flex justify-between text-clay">Voucher{o.promotionCode ? ` ${o.promotionCode}` : ""}<span>-{formatVND(o.discountAmount)}</span></p>
+          <p className="flex justify-between text-clay">Mã giảm giá{o.promotionCode ? ` ${o.promotionCode}` : ""}<span>-{formatVND(o.discountAmount)}</span></p>
         </div>
       )}
       <p className="mt-3 flex items-baseline justify-between border-t border-border pt-3 text-sm text-text-secondary">Tổng <b className="text-base text-text-primary">{formatVND(o.total)}</b></p>

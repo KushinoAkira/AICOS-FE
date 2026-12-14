@@ -36,7 +36,7 @@ export interface VietQrDynamicInput {
 export const DEMO_VIETQR = {
   bin: "970422",
   account: "0123456789",
-  bankName: "MB Bank (demo)",
+  bankName: "MB Bank (mẫu)",
   accountName: "CA PHE NHA AICOS",
 } as const
 

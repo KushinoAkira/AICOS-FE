@@ -117,7 +117,7 @@ export default function CashierPOS({ navigate }: { navigate: (p: Page, params?: 
           <p className="text-sm font-medium text-clay">Bán hàng</p>
           <h1 className="mt-1 font-serif text-[2rem] font-normal text-ink sm:text-[2.35rem]">Tạo đơn tại quầy</h1>
           <p className="mt-1.5 text-sm text-text-secondary">
-            Chọn bàn hoặc khách tại quầy bên trái — menu và giỏ bên phải. Khách mang đi thu ngay sau khi đặt; bàn dùng nút Thu tiền trong khối «Món đã đặt».
+            Chọn bàn hoặc khách tại quầy bên trái — thực đơn và giỏ bên phải. Khách mang đi thu ngay sau khi đặt; bàn dùng nút Thu tiền trong khối «Món đã đặt».
           </p>
         </div>
         <span className="rounded-full border border-border bg-surface px-4 py-2 text-sm font-semibold text-text-primary">
@@ -129,8 +129,8 @@ export default function CashierPOS({ navigate }: { navigate: (p: Page, params?: 
         {() => (
           <>
             {(kiosk.data?.length ?? 0) > 0 && (
-              <section aria-label="Đơn từ kiosk chờ thu tiền" data-testid="kiosk-queue" className="mb-5 rounded-[14px] border border-border bg-surface p-4">
-                <h2 className="mb-2 font-medium text-text-primary">Đơn từ kiosk chờ thu tiền ({kiosk.data?.length})</h2>
+              <section aria-label="Đơn từ máy gọi món chờ thu tiền" data-testid="kiosk-queue" className="mb-5 rounded-[14px] border border-border bg-surface p-4">
+                <h2 className="mb-2 font-medium text-text-primary">Đơn từ máy gọi món chờ thu tiền ({kiosk.data?.length})</h2>
                 <ul className="divide-y divide-border">
                   {kiosk.data?.map((o) => (
                     <li key={o.id} className="flex flex-wrap items-center justify-between gap-3 py-2 text-sm">
@@ -192,7 +192,7 @@ export default function CashierPOS({ navigate }: { navigate: (p: Page, params?: 
                                       )}
                                       {(l.toppings?.length ?? 0) > 0 && (
                                         <span className="mt-0.5 block truncate text-[11px] text-text-secondary">
-                                          Topping: {l.toppings!.join(", ")}
+                                          Món thêm: {l.toppings!.join(", ")}
                                         </span>
                                       )}
                                     </span>
@@ -354,7 +354,7 @@ function TablePicker({
                   <p className="text-[11px] font-semibold uppercase tracking-wide text-clay">Cụm ghép chỗ</p>
                   <p className="text-sm font-extrabold text-text-primary">{block.label}</p>
                   <p className="text-xs text-text-secondary">
-                    {block.seats} chỗ · {block.group.billMode === "combined" ? "bill gộp" : "bill riêng"}
+                    {block.seats} chỗ · {block.group.billMode === "combined" ? "hóa đơn gộp" : "hóa đơn riêng"}
                     {busyCount > 0 ? ` · ${busyCount}/${block.tables.length} bàn có đơn` : ""}
                   </p>
                 </div>

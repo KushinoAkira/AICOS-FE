@@ -13,7 +13,7 @@ export type { AiMenuItem }
 
 interface Msg { role: "user" | "ai"; text: string; suggestions?: AiReply["suggestions"]; failed?: boolean }
 const QUICK = ["Món ít ngọt?", "Cà phê không đắng?", "Đồ uống mát?", "Có gì ăn kèm?"]
-const GREETING = "Xin chào! Mình gợi ý món theo menu chi nhánh bạn đang xem. Bạn muốn uống gì?"
+const GREETING = "Xin chào! Mình gợi ý món theo thực đơn chi nhánh bạn đang xem. Bạn muốn uống gì?"
 
 type Suggestion = NonNullable<AiReply["suggestions"]>[number]
 
@@ -35,7 +35,7 @@ function sideReason(name: string): string {
   if (/croissant|sừng|sung bo|bơ/.test(n)) return "Bánh bơ nhẹ — hợp latte / cappuccino"
   if (/mì que|mi que|pate|bánh mì|banh mi/.test(n)) return "Mặn nhẹ kiểu Việt — hợp cà phê sữa / bạc xỉu"
   if (/hạt|hat |điều|dieu/.test(n)) return "Snack giòn — hợp trà trái cây / cold brew"
-  return "Ăn kèm có trên menu chi nhánh này"
+  return "Ăn kèm có trên thực đơn chi nhánh này"
 }
 
 /** Local taste grounding — keeps FE correct even if an older AI service is still running. */
@@ -152,7 +152,7 @@ function localNamedProduct(q: string, menu: AiMenuItem[]): Suggestion[] {
     productId: m.id,
     name: m.name,
     price: m.price,
-    reason: "Đúng món bạn hỏi — có trên menu chi nhánh này",
+    reason: "Đúng món bạn hỏi — có trên thực đơn chi nhánh này",
   }))
 }
 
@@ -172,7 +172,7 @@ function localPriceExtreme(q: string, menu: AiMenuItem[]): { kind: "max" | "min"
       productId: m.id,
       name: m.name,
       price: m.price,
-      reason: wantMax ? "Giá cao nhất trên menu chi nhánh này" : "Giá thấp nhất trên menu chi nhánh này",
+      reason: wantMax ? "Giá cao nhất trên thực đơn chi nhánh này" : "Giá thấp nhất trên thực đơn chi nhánh này",
     }))
   return { kind: wantMax ? "max" : "min", picks }
 }
@@ -185,8 +185,8 @@ function groundReply(q: string, reply: string, suggestions: Suggestion[], menu: 
     const label = extreme.kind === "max" ? "giá cao nhất" : "giá thấp nhất"
     return {
       reply: desc
-        ? `Theo menu chi nhánh này, món ${label} là ${top.name} (${formatVND(top.price)}): ${desc}.`
-        : `Theo menu chi nhánh này, món ${label} là ${top.name} (${formatVND(top.price)}).`,
+        ? `Theo thực đơn chi nhánh này, món ${label} là ${top.name} (${formatVND(top.price)}): ${desc}.`
+        : `Theo thực đơn chi nhánh này, món ${label} là ${top.name} (${formatVND(top.price)}).`,
       suggestions: extreme.picks,
     }
   }
@@ -219,7 +219,7 @@ function groundReply(q: string, reply: string, suggestions: Suggestion[], menu: 
     if (leakedCaf || DENIAL.test(reply) || !suggestions.length || kept.length < suggestions.length) {
       const names = final.map((s) => `${s.name} (${formatVND(s.price)})`).join(", ")
       return {
-        reply: `Theo menu chi nhánh này, lựa chọn nhẹ / không caffeine phù hợp mẹ bầu: ${names}.`,
+        reply: `Theo thực đơn chi nhánh này, lựa chọn nhẹ / không caffeine phù hợp mẹ bầu: ${names}.`,
         suggestions: final,
       }
     }
@@ -235,7 +235,7 @@ function groundReply(q: string, reply: string, suggestions: Suggestion[], menu: 
     if (leakedDrink || DENIAL.test(reply) || !suggestions.length || kept.length < suggestions.length) {
       const names = final.map((s) => `${s.name} (${formatVND(s.price)})`).join(", ")
       return {
-        reply: `Theo menu chi nhánh này, món ăn kèm đang có: ${names}.`,
+        reply: `Theo thực đơn chi nhánh này, món ăn kèm đang có: ${names}.`,
         suggestions: final,
       }
     }
@@ -252,7 +252,7 @@ function groundReply(q: string, reply: string, suggestions: Suggestion[], menu: 
   if (DENIAL.test(reply) || !suggestions.length || kept.length < Math.min(2, suggestions.length)) {
     const names = final.map((s) => `${s.name} (${formatVND(s.price)})`).join(", ")
     return {
-      reply: `Theo menu chi nhánh này, những ly cà phê êm / ít đắng hơn là: ${names}.`,
+      reply: `Theo thực đơn chi nhánh này, những ly cà phê êm / ít đắng hơn là: ${names}.`,
       suggestions: final,
     }
   }
@@ -321,7 +321,7 @@ export function AiChat({ tenantCode, branchId, branchName, menuItems, history = 
   function send(q: string) {
     if (!q.trim() || ask.isPending || cooldown > 0) return
     if (!menuReady) {
-      setMsgs((m) => [...m, { role: "user", text: q.trim() }, { role: "ai", text: "Menu chi nhánh chưa sẵn sàng. Đợi món hiện ra rồi hỏi lại nhé — mình chỉ gợi ý đúng món đang bán tại đây.", failed: true }])
+      setMsgs((m) => [...m, { role: "user", text: q.trim() }, { role: "ai", text: "Thực đơn chi nhánh chưa sẵn sàng. Đợi món hiện ra rồi hỏi lại nhé — mình chỉ gợi ý đúng món đang bán tại đây.", failed: true }])
       setText("")
       return
     }
@@ -357,11 +357,11 @@ export function AiChat({ tenantCode, branchId, branchName, menuItems, history = 
         <div ref={end} />
       </div>
       <div className="border-t border-border p-3">
-        {!menuReady && <p className="mb-2 text-xs text-state-danger">Đang tải menu chi nhánh — trợ lý chỉ trả lời khi đã có món tại đây.</p>}
+        {!menuReady && <p className="mb-2 text-xs text-state-danger">Đang tải thực đơn chi nhánh — trợ lý chỉ trả lời khi đã có món tại đây.</p>}
         <div className="mb-2 flex flex-wrap gap-1.5">{QUICK.map((q) => <button key={q} disabled={!menuReady || ask.isPending || cooldown > 0} onClick={() => send(q)} className="rounded-full bg-sand px-3 py-1 text-xs text-text-secondary disabled:opacity-50">{q}</button>)}</div>
         <form onSubmit={(e) => { e.preventDefault(); send(text) }} className="flex gap-2">
           <input aria-label="Câu hỏi" value={text} maxLength={200} onChange={(e) => setText(e.target.value)} className="min-w-0 flex-1 rounded-[10px] border border-border px-3 py-2 text-sm" placeholder="Hỏi về món..." />
-          <Button type="submit" disabled={!menuReady || ask.isPending || cooldown > 0 || !text.trim()} disabledReason={!menuReady ? "Đợi menu chi nhánh" : cooldown > 0 ? `Thử lại sau ${cooldown}s` : undefined}>{cooldown > 0 ? `${cooldown}s` : "Gửi"}</Button>
+          <Button type="submit" disabled={!menuReady || ask.isPending || cooldown > 0 || !text.trim()} disabledReason={!menuReady ? "Đợi thực đơn chi nhánh" : cooldown > 0 ? `Thử lại sau ${cooldown}s` : undefined}>{cooldown > 0 ? `${cooldown}s` : "Gửi"}</Button>
         </form>
         <p className="mt-2 text-[11px] text-text-secondary">Chỉ gợi ý món của chi nhánh đang xem. Giá cuối do hệ thống tính.</p>
       </div>

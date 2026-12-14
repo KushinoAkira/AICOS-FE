@@ -19,7 +19,7 @@ export type AspectCode =
 
 export const ASPECT_NAME: Record<AspectCode, string> = {
   PRODUCT_QUALITY: "Chất lượng đồ uống",
-  PRODUCT_VARIETY: "Đa dạng menu",
+  PRODUCT_VARIETY: "Đa dạng thực đơn",
   PRICE_VALUE: "Giá & giá trị",
   SERVICE_QUALITY: "Chất lượng dịch vụ",
   STAFF_ATTITUDE: "Thái độ nhân viên",

@@ -116,7 +116,7 @@ export function findUserByEmailInTenant(email: string, tenantSlug: string | null
 
 export const users: UserDto[] = [
   user("u1", "Quản trị nền tảng", "admin@aicos.local", "SystemAdmin", null),
-  user("u2", "Chủ chuỗi Demo", "brand@aicos.local", "BrandAdmin", null),
+  user("u2", "Chủ chuỗi mẫu", "brand@aicos.local", "BrandAdmin", null),
   user("u3", "Quản lý Quận 1", "manager@aicos.local", "BranchManager", BRANCH_Q1),
   user("u4", "Pha chế Minh", "warehouse@aicos.local", "Barista", BRANCH_Q1),
   user("u5", "Thu ngân Lan", "cashier@aicos.local", "Cashier", BRANCH_Q1),
@@ -133,7 +133,7 @@ export const users: UserDto[] = [
   user("u19", "Thu ngân Quận 3", "cashier.q3@caphenha.local", "Cashier", BRANCH_Q3),
   user("u2b", "Chủ Trà Sữa Mây", "brand@aicos.local", "BrandAdmin", null),
   user("u3b", "QL Chi nhánh Mây", "manager@aicos.local", "BranchManager", BRANCH_MAY),
-  user("u6", "Khách hàng Demo", "customer@aicos.local", "Customer", null),
+  user("u6", "Khách hàng mẫu", "customer@aicos.local", "Customer", null),
   user("u7", "Nguyễn Văn Khách", "khach@demo.local", "Customer", null),
 ]
 
@@ -227,8 +227,8 @@ export const subscriptions: Subscription[] = [
 ]
 
 export const providers: PaymentProvider[] = [
-  { id: "pp1", code: "Mock", name: "Mock Pay", mode: "mock", enabled: true, hasApiKey: false, hasSecretKey: false },
-  { id: "pp2", code: "VietQR", name: "VietQR Sandbox", mode: "sandbox", enabled: false, hasApiKey: true, apiKeyHint: "a91f", hasSecretKey: true },
+  { id: "pp1", code: "Mock", name: "Cổng giả lập", mode: "mock", enabled: true, hasApiKey: false, hasSecretKey: false },
+  { id: "pp2", code: "VietQR", name: "VietQR thử nghiệm", mode: "sandbox", enabled: false, hasApiKey: true, apiKeyHint: "a91f", hasSecretKey: true },
 ]
 
 export const health = (): HealthItem[] => {
@@ -238,16 +238,16 @@ export const health = (): HealthItem[] => {
     { name: "PostgreSQL", status: "Up", latencyMs: 8, checkedAtUtc: at },
     { name: "Redis", status: "Up", latencyMs: 2, checkedAtUtc: at },
     { name: "SignalR", status: "Up", latencyMs: 31, checkedAtUtc: at },
-    { name: "AI provider", status: "Degraded", latencyMs: 1850, checkedAtUtc: at },
-    { name: "Payment provider", status: "Up", latencyMs: 210, checkedAtUtc: at },
+    { name: "Nhà cung cấp AI", status: "Degraded", latencyMs: 1850, checkedAtUtc: at },
+    { name: "Nhà cung cấp thanh toán", status: "Up", latencyMs: 210, checkedAtUtc: at },
   ]
 }
 
 export const revenue: RevenuePoint[] = ["T5", "T6", "T7", "T8", "T9", "T10"].map((month, i) => ({ month, revenue: [4.2, 5.1, 5.9, 6.4, 7.8, 8.2][i] * 1_000_000 }))
 
 export const audit: PlatformAuditEntry[] = [
-  { id: "a1", at: iso(0.1), actor: "admin@aicos.local", action: "Tạm ngưng tenant", target: "Highland Demo" },
+  { id: "a1", at: iso(0.1), actor: "admin@aicos.local", action: "Tạm ngưng thương hiệu", target: "Highland Demo" },
   { id: "a2", at: iso(1), actor: "admin@aicos.local", action: "Đổi gói", target: "Trà Sữa Mây: Starter" },
-  { id: "a3", at: iso(3), actor: "admin@aicos.local", action: "Tạo tenant", target: "Trà Sữa Mây" },
-  { id: "a4", at: iso(6), actor: "admin@aicos.local", action: "Bật cổng thanh toán", target: "Mock Pay" },
+  { id: "a3", at: iso(3), actor: "admin@aicos.local", action: "Tạo thương hiệu", target: "Trà Sữa Mây" },
+  { id: "a4", at: iso(6), actor: "admin@aicos.local", action: "Bật cổng thanh toán", target: "Cổng giả lập" },
 ]

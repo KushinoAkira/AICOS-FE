@@ -10,7 +10,7 @@
     "wrongCredentials": "Email hoặc mật khẩu không đúng.",
     "locked": "Tài khoản bị khóa tạm do đăng nhập sai nhiều lần. Thử lại sau {{time}}.",
     "network": "Không thể kết nối máy chủ. Kiểm tra mạng rồi thử lại.",
-    "demo": "Đăng nhập nhanh tài khoản demo"
+    "demo": "Đăng nhập nhanh tài khoản mẫu"
   },
   "errors": { "forbiddenTitle": "Bạn không có quyền truy cập", "forbiddenBody": "Trang này dành cho vai trò khác.", "notFoundTitle": "Không tìm thấy trang", "notFoundBody": "Đường dẫn không tồn tại hoặc đã bị di chuyển.", "home": "Về trang chủ" }
 }

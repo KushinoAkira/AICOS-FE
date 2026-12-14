@@ -317,7 +317,7 @@ export default function CashierTableDetail({ navigate }: { navigate: (p: Page, p
           <Button variant="secondary" onClick={() => navigate("cashier-tables")}>Sơ đồ bàn</Button>
           {table && state !== "Empty" && (
             <Button onClick={() => navigate("cashier-session-bill", { tableCode })}>
-              {state === "settled" ? "Đóng phiên" : "Thu tiền / Bill"}
+              {state === "settled" ? "Đóng phiên" : "Thu tiền / hóa đơn"}
             </Button>
           )}
         </div>
@@ -352,7 +352,7 @@ export default function CashierTableDetail({ navigate }: { navigate: (p: Page, p
                       {seatingMembers.length > 0 && (
                         <StatusPill tone="info">
                           Ghép chỗ với {seatingMembers.map((m) => m.tableCode).join(", ")}
-                          {groupBillMode === "combined" ? " · bill gộp" : " · bill riêng"}
+                          {groupBillMode === "combined" ? " · hóa đơn gộp" : " · hóa đơn riêng"}
                         </StatusPill>
                       )}
                     </div>
@@ -365,7 +365,7 @@ export default function CashierTableDetail({ navigate }: { navigate: (p: Page, p
                     title={groupBillMode === "combined" ? "Nhóm chưa đặt món" : "Chưa đặt món trên bàn"}
                     description={
                       groupBillMode === "combined"
-                        ? "Bill gộp: đơn đặt ở bất kỳ bàn nào trong nhóm sẽ hiện ở đây."
+                        ? "Hóa đơn gộp: đơn đặt ở bất kỳ bàn nào trong nhóm sẽ hiện ở đây."
                         : "Tạo đơn tại quầy gắn với bàn này, hoặc chờ khách gọi món qua QR."
                     }
                     action={<Button onClick={() => navigate("cashier-pos")}>Tạo đơn</Button>}
@@ -384,7 +384,7 @@ export default function CashierTableDetail({ navigate }: { navigate: (p: Page, p
                   </ul>
                 ) : (
                   <div className="space-y-3">
-                    <p className="text-sm text-text-secondary">Bill gộp — đơn của cả nhóm {seatingGroup?.members.map((m) => m.tableCode).join(", ")}.</p>
+                    <p className="text-sm text-text-secondary">Hóa đơn gộp — đơn của cả nhóm {seatingGroup?.members.map((m) => m.tableCode).join(", ")}.</p>
                     <ul className="space-y-3">
                       {groupOrders.map(({ tableCode: code, order: o }) => (
                         <li key={`${code}-${o.id}`} className="space-y-1">
@@ -446,7 +446,7 @@ export default function CashierTableDetail({ navigate }: { navigate: (p: Page, p
                       disabledReason="Cần phiên QR"
                       onClick={() => navigate("cashier-split-draft", { tableCode })}
                     >
-                      Tách bill nháp
+                      Tách hóa đơn nháp
                     </Button>
                     <Button
                       variant="secondary"
@@ -467,16 +467,16 @@ export default function CashierTableDetail({ navigate }: { navigate: (p: Page, p
                       disabledReason="Bàn trống"
                       onClick={() => navigate("cashier-session-bill", { tableCode })}
                     >
-                      {state === "settled" ? "Hoàn thành / đóng phiên" : "Mở bill & thu tiền"}
+                      {state === "settled" ? "Hoàn thành / đóng phiên" : "Mở hóa đơn & thu tiền"}
                     </Button>
                   </div>
                 </StaffPanel>
 
                 {table.billRequested && state !== "settled" && (
-                  <Banner tone="warn">Khách đã gọi tính tiền. Ưu tiên mở bill và thu.</Banner>
+                  <Banner tone="warn">Khách đã gọi tính tiền. Ưu tiên mở hóa đơn và thu.</Banner>
                 )}
                 {seatingMembers.length > 0 && groupBillMode === "combined" && (
-                  <Banner tone="warn">Bill gộp: đơn của mọi bàn trong nhóm hiện chung ở đây. Thu tiền theo tổng nhóm.</Banner>
+                  <Banner tone="warn">Hóa đơn gộp: đơn của mọi bàn trong nhóm hiện chung ở đây. Thu tiền theo tổng nhóm.</Banner>
                 )}
               </aside>
             </div>
@@ -503,7 +503,7 @@ export default function CashierTableDetail({ navigate }: { navigate: (p: Page, p
           </>
         }
       >
-        <p className="mb-3 text-sm text-text-secondary">Chỉ hủy khi đơn chưa vào pha chế sâu hoặc Backend cho phép. Lý do được ghi nhật ký.</p>
+        <p className="mb-3 text-sm text-text-secondary">Chỉ hủy khi đơn chưa vào pha chế sâu hoặc máy chủ cho phép. Lý do được ghi nhật ký.</p>
         <textarea
           className="min-h-24 w-full rounded-[12px] border border-border bg-bg-base px-3 py-2 text-sm"
           value={reason}
@@ -599,7 +599,7 @@ export default function CashierTableDetail({ navigate }: { navigate: (p: Page, p
         <QueryBoundary query={history}>
           {(rows) =>
             rows.length === 0 ? (
-              <p className="text-sm text-text-secondary">Chưa có lần chuyển nào, hoặc Backend chưa bật lịch sử.</p>
+              <p className="text-sm text-text-secondary">Chưa có lần chuyển nào, hoặc máy chủ chưa bật lịch sử.</p>
             ) : (
               <ul className="space-y-2 text-sm">
                 {rows.map((r) => (
@@ -634,7 +634,7 @@ export default function CashierTableDetail({ navigate }: { navigate: (p: Page, p
       >
         <div className="space-y-4">
           <p className="text-sm text-text-secondary">
-            Đoàn đông hơn sức chứa bàn: chọn thêm bàn trống hoặc đang phục vụ (tối đa 6). Bill gộp hoặc riêng tùy khách.
+            Đoàn đông hơn sức chứa bàn: chọn thêm bàn trống hoặc đang phục vụ (tối đa 6). Hóa đơn gộp hoặc riêng tùy khách.
           </p>
 
           {seatingMembers.length > 0 && (
@@ -676,7 +676,7 @@ export default function CashierTableDetail({ navigate }: { navigate: (p: Page, p
           </div>
 
           <div>
-            <p className="mb-2 text-xs font-medium uppercase tracking-wide text-text-secondary">Cách tính bill</p>
+            <p className="mb-2 text-xs font-medium uppercase tracking-wide text-text-secondary">Cách tính hóa đơn</p>
             <div className="grid gap-2 sm:grid-cols-2">
               {(
                 [

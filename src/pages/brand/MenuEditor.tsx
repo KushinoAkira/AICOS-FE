@@ -254,14 +254,14 @@ export function MenuEditor({ product, branches, saving, serverError, onSave, onC
         <Field label="Mức đá (cách nhau bằng dấu phẩy)" value={ice} onChange={(e) => setIce(e.target.value)} />
 
         <fieldset>
-          <legend className="mb-1 text-sm font-medium text-text-primary">Topping</legend>
-          <p className="mb-2 text-xs text-text-secondary">Chọn topping có sẵn. Khách chọn thêm khi gọi món; giá topping cộng vào giá ly.</p>
+          <legend className="mb-1 text-sm font-medium text-text-primary">Món thêm</legend>
+          <p className="mb-2 text-xs text-text-secondary">Chọn món thêm có sẵn. Khách chọn thêm khi gọi món; giá món thêm cộng vào giá ly.</p>
           {toppingsCatalog.length === 0 ? (
             <p className="text-sm text-text-secondary">
-              Chưa có topping.{" "}
+              Chưa có món thêm.{" "}
               {onManageToppings
-                ? <button type="button" onClick={onManageToppings} className="text-clay underline">Tạo topping</button>
-                : "Tạo trong Quản lý topping."}
+                ? <button type="button" onClick={onManageToppings} className="text-clay underline">Tạo món thêm</button>
+                : "Tạo trong Quản lý món thêm."}
             </p>
           ) : (
             <ul className="space-y-2">
@@ -279,7 +279,7 @@ export function MenuEditor({ product, branches, saving, serverError, onSave, onC
             </ul>
           )}
           {onManageToppings && toppingsCatalog.length > 0 && (
-            <button type="button" onClick={onManageToppings} className="mt-2 text-sm text-clay hover:underline">Quản lý topping</button>
+            <button type="button" onClick={onManageToppings} className="mt-2 text-sm text-clay hover:underline">Quản lý món thêm</button>
           )}
         </fieldset>
 

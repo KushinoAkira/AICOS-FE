@@ -33,8 +33,8 @@ const ic = (d: string, size = 20) => (
 type Quick = { label: string; sub: string; icon: string; page?: Page; primary?: boolean; disabledReason?: string }
 
 const QUICK: Quick[] = [
-  { label: "Đơn tại bàn", sub: "Sơ đồ bàn và bill phiên", icon: "M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h3v3h-3z", page: "cashier-tables", primary: true },
-  { label: "Đơn mang về", sub: "Takeaway / mang đi", icon: "M5 8h11v6a5 5 0 01-5 5h-1a5 5 0 01-5-5zM16 10h2a2 2 0 010 4h-2M8 3v2M11 3v2", page: "staff-orders" },
+  { label: "Đơn tại bàn", sub: "Sơ đồ bàn và hóa đơn phiên", icon: "M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h3v3h-3z", page: "cashier-tables", primary: true },
+  { label: "Đơn mang về", sub: "Mang đi", icon: "M5 8h11v6a5 5 0 01-5 5h-1a5 5 0 01-5-5zM16 10h2a2 2 0 010 4h-2M8 3v2M11 3v2", page: "staff-orders" },
   { label: "Bán tại quầy", sub: "POS tạo đơn nhanh", icon: "M4 6h16v12H4zM8 10h8M8 14h5", page: "cashier-pos" },
   { label: "Tra cứu hóa đơn", sub: "Lịch sử đơn tại chi nhánh", icon: "M4 6h16M4 12h16M4 18h10", page: "staff-orders" },
   { label: "Lịch sử giao dịch", sub: "Khoản thu đã xác nhận", icon: "M3 12a9 9 0 109-9 9 9 0 00-7 3.4M3 4v4h4M12 8v4l3 2", page: "cashier-overview" },
@@ -306,7 +306,7 @@ export default function CashierHome({ navigate }: { navigate: (p: Page, params?:
               </span>
             </div>
             {dash.shiftsUnavailable ? (
-              <Banner>Backend chưa bật ca thu ngân (CashierShifts) — số liệu két tạm ẩn.</Banner>
+              <Banner>Máy chủ chưa bật ca thu ngân (CashierShifts) — số liệu két tạm ẩn.</Banner>
             ) : money ? (
               <div className="space-y-4">
                 <div className="flex items-center gap-3 rounded-[18px] bg-[#F1E6D6] px-4 py-3.5">
@@ -323,8 +323,8 @@ export default function CashierHome({ navigate }: { navigate: (p: Page, params?:
                   {(
                     [
                       ["Két đầu ca", formatVND(money.openingCash)],
-                      ["Cash trong ca", formatVND(money.cashCollected)],
-                      ["Bill trong ca", String(money.paidBills)],
+                      ["Tiền mặt trong ca", formatVND(money.cashCollected)],
+                      ["Hóa đơn trong ca", String(money.paidBills)],
                     ] as const
                   ).map(([k, v]) => (
                     <div key={k} className="rounded-[14px] bg-bg-warm/70 px-3 py-2.5">
@@ -371,7 +371,7 @@ export default function CashierHome({ navigate }: { navigate: (p: Page, params?:
               </div>
             ) : (
               <p className="text-sm text-text-secondary">
-                Mở ca để theo dõi tiền mặt và kiểm đếm. Điều kiện thu Cash do Backend xác nhận; không tự mở ca khi vào trang.
+                Mở ca để theo dõi tiền mặt và kiểm đếm. Điều kiện thu tiền mặt do máy chủ xác nhận; không tự mở ca khi vào trang.
               </p>
             )}
           </section>
@@ -392,7 +392,7 @@ export default function CashierHome({ navigate }: { navigate: (p: Page, params?:
                   {(
                     [
                       { label: "TIỀN MẶT", value: formatVND(dash.cashTotal), icon: "M3 7h18v10H3zM12 14a2 2 0 100-4 2 2 0 000 4z" },
-                      { label: "QR / ONLINE", value: formatVND(dash.qrTotal), icon: "M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h3v3h-3z" },
+                      { label: "QR / TRỰC TUYẾN", value: formatVND(dash.qrTotal), icon: "M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h3v3h-3z" },
                       { label: "TỔNG", value: formatVND(totalToday), icon: "M5 20V10M12 20V4M19 20v-7" },
                     ] as const
                   ).map((k, i) => (
@@ -430,7 +430,7 @@ export default function CashierHome({ navigate }: { navigate: (p: Page, params?:
           <section className="flex min-w-0 flex-[1.3_1_28rem] flex-col gap-4 rounded-[28px] border border-border bg-surface p-7 motion-safe:animate-[rise-in_0.55s_ease_both] [animation-delay:220ms]">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div className="flex items-center gap-3">
-                <h2 className="font-serif text-2xl font-normal text-text-primary">Bill cần xử lý</h2>
+                <h2 className="font-serif text-2xl font-normal text-text-primary">Hóa đơn cần xử lý</h2>
                 {pendingCount > 0 && (
                   <span className="inline-flex min-w-[26px] items-center justify-center rounded-full bg-[#FBE3CF] px-2 py-0.5 text-[13px] font-semibold text-clay">
                     {pendingCount}
@@ -450,7 +450,7 @@ export default function CashierHome({ navigate }: { navigate: (p: Page, params?:
             <QueryBoundary query={pending}>
               {(rows) =>
                 rows.length === 0 ? (
-                  <EmptyState title="Không còn bill chờ" description="Các bàn đang trống hoặc đã thanh toán." />
+                  <EmptyState title="Không còn hóa đơn chờ" description="Các bàn đang trống hoặc đã thanh toán." />
                 ) : (
                   <ul className="space-y-3">
                     {[...rows]
@@ -484,7 +484,7 @@ export default function CashierHome({ navigate }: { navigate: (p: Page, params?:
                               onClick={() => navigate("cashier-session-bill", { tableCode: b.tableCode })}
                               className="inline-flex min-h-11 items-center rounded-full border-[1.5px] border-border-strong px-[18px] text-[14.5px] font-medium"
                             >
-                              Xem bill
+                              Xem hóa đơn
                             </button>
                             <button
                               type="button"
@@ -526,8 +526,8 @@ export default function CashierHome({ navigate }: { navigate: (p: Page, params?:
         <div className="flex items-start gap-3.5 rounded-[20px] border border-[#F3D9B8] bg-[#FFF1E0] px-5 py-4 text-[14.5px] leading-relaxed text-[#5E4636] motion-safe:animate-[rise-in_0.55s_ease_both] [animation-delay:220ms]">
           {ic("M20 11a8 8 0 00-14-4M4 4v4h4M4 13a8 8 0 0014 4M20 20v-4h-4", 22)}
           <span>
-            Hub thu ngân đồng bộ với Mobile: ca thu ngân, cơ cấu khoản thu, bill chờ, hoạt động gần đây và lối vào chi tiết bàn / bill phiên. Khi
-            Reporting, Session Bill hoặc CashierShifts tắt, màn vẫn dùng thu theo đơn.
+            Trung tâm thu ngân đồng bộ với ứng dụng di động: ca thu ngân, cơ cấu khoản thu, hóa đơn chờ, hoạt động gần đây và lối vào chi tiết bàn / hóa đơn phiên. Khi
+            Reporting, Session hóa đơn hoặc CashierShifts tắt, màn vẫn dùng thu theo đơn.
           </span>
         </div>
       </div>

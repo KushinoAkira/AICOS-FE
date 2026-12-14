@@ -84,7 +84,7 @@ export default function AdminLogin({ navigate }: Props) {
         if (!admin) return null
         return (
           <div className="mt-8 border-t border-border pt-5">
-            <p className="mb-3 text-xs font-medium uppercase tracking-wide text-text-secondary">Tài khoản demo</p>
+            <p className="mb-3 text-xs font-medium uppercase tracking-wide text-text-secondary">Tài khoản mẫu</p>
             <Button
               type="button"
               variant="secondary"

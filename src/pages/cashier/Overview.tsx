@@ -143,7 +143,7 @@ export default function CashierOverview({ navigate }: { navigate: (p: Page) => v
           )}
           {!fits && (
             <div className="mt-3">
-              <Banner tone="warn">Khoảng ngày không được quá {MAX_RANGE_DAYS} ngày — backend từ chối phạm vi này.</Banner>
+              <Banner tone="warn">Khoảng ngày không được quá {MAX_RANGE_DAYS} ngày — máy chủ từ chối phạm vi này.</Banner>
             </div>
           )}
         </div>
@@ -179,7 +179,7 @@ export default function CashierOverview({ navigate }: { navigate: (p: Page) => v
               ))}
             </dl>
             {dash.capabilitiesUnavailable && (
-              <p className="mt-3 text-xs text-text-secondary">Backend chưa xác nhận được tính năng của quầy — một số thao tác bị ẩn.</p>
+              <p className="mt-3 text-xs text-text-secondary">Máy chủ chưa xác nhận được tính năng của quầy — một số thao tác bị ẩn.</p>
             )}
           </section>
         </div>

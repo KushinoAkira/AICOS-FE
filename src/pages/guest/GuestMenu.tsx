@@ -141,7 +141,7 @@ export default function GuestMenu({ navigate }: { navigate: (p: Page, params?: R
               <div className="rounded-[14px] bg-sand p-3">
                 <label className="flex cursor-pointer items-start gap-3 text-sm font-medium text-text-primary">
                   <Checkbox className="mt-0.5" checked={takeaway} onChange={(next) => { setTakeaway(next); setError(null) }} />
-                  <span>Đặt mang đi<span className="block text-xs font-normal text-text-secondary">{takeaway ? "Chọn giờ nhận bên dưới, thanh toán online khi đặt." : `Không tick: món dùng tại bàn ${menu.data.tableCode}.`}</span></span>
+                  <span>Đặt mang đi<span className="block text-xs font-normal text-text-secondary">{takeaway ? "Chọn giờ nhận bên dưới, thanh toán trực tuyến khi đặt." : `Không tick: món dùng tại bàn ${menu.data.tableCode}.`}</span></span>
                 </label>
                 {takeaway && <div className="mt-3">{pickup.picker(`Giờ nhận hàng · ${menu.data.branchName}`, true)}</div>}
               </div>
@@ -154,7 +154,7 @@ export default function GuestMenu({ navigate }: { navigate: (p: Page, params?: R
             }}
           />
         )}
-        <p className="mt-6 text-center text-sm text-text-secondary">{isTakeaway ? "Đơn mang đi được thanh toán online ngay khi đặt, quầy pha theo giờ nhận bạn chọn." : "Món được pha sau khi bạn thanh toán: quét QR ngay trên điện thoại, hoặc gọi nhân viên."}</p>
+        <p className="mt-6 text-center text-sm text-text-secondary">{isTakeaway ? "Đơn mang đi được thanh toán trực tuyến ngay khi đặt, quầy pha theo giờ nhận bạn chọn." : "Món được pha sau khi bạn thanh toán: quét QR ngay trên điện thoại, hoặc gọi nhân viên."}</p>
         {paying > 0 && due > 0 && <GuestPay key={paying} token={token} due={due} startOpen bare />}
         <PayGateway open={!!payingTakeaway} amount={payingTakeaway?.total ?? 0} code={payingTakeaway ? shortOrderCode(payingTakeaway.code) : ""} busy={payTakeaway.isPending} onOutcome={(o) => payTakeaway.mutate(o)} onClose={() => { setPayingTakeaway(null); navigate("customer-tracking") }} />
         <PaymentRedirecting pay={startPay} />

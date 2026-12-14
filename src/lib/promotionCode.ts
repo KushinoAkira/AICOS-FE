@@ -31,7 +31,7 @@ const VOUCHER_MESSAGES: Record<string, string> = {
   "voucher.min_order_not_met": "Đơn chưa đạt giá trị tối thiểu để dùng mã này.",
   "voucher.wrong_branch": "Mã này không dùng được ở chi nhánh này.",
   "voucher.sign_in_required": "Đăng nhập để dùng mã giảm giá tại bàn.",
-  "voucher.not_yours": "Mã này thuộc tài khoản khác. Hãy đăng nhập đúng tài khoản đã nhận voucher.",
+  "voucher.not_yours": "Mã này thuộc tài khoản khác. Hãy đăng nhập đúng tài khoản đã nhận mã giảm giá.",
 }
 
 /** True when the server refused the order because of its voucher. */
@@ -54,7 +54,7 @@ export function orderErrorMessage(e: ErrorLike, sentCode = ""): string {
     return "Bàn chưa có phiên phục vụ hợp lệ. Thử đặt lại — hệ thống sẽ mở phiên qua mã QR bàn."
   }
   if (e.code === "qr.session_changed") return "Phiên bàn đã đổi hoặc đóng. Tải lại và đặt món lại."
-  if (e.code === "billing.session_frozen") return "Bill phiên đang khóa thu tiền — không thêm/sửa đơn được."
+  if (e.code === "billing.session_frozen") return "Hóa đơn phiên đang khóa thu tiền — không thêm/sửa đơn được."
   return e.message
 }
 
@@ -68,9 +68,9 @@ export function voucherCheckMessage(e: ErrorLike): string {
 
 /** What a voucher takes off an order. Mirrors the server rule for previews and the demo data only; the server's number wins. */
 export function voucherDiscount(v: { kind: "percent" | "amount"; value: number; minOrder: number }, amount: number): number {
-  if (amount <= 0 || amount < v.minOrder) return 0
+  if (!(amount > 0) || amount < v.minOrder) return 0
   const raw = v.kind === "percent" ? Math.round((amount * v.value) / 100) : v.value
-  return Math.max(0, Math.min(amount, raw))
+  return Number.isNaN(raw) ? 0 : Math.max(0, Math.min(amount, raw))
 }
 
 /** One line for the toast after an order: "Đã giảm 10.000 ₫ (mã SAVE10)." or "" when nothing was taken off. */

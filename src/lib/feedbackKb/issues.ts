@@ -84,7 +84,7 @@ export const ISSUES: IssueDef[] = [
     name: "Sai hoặc thiếu món",
     aspects: ["ORDER_ACCURACY"],
     defaultSeverity: "HIGH",
-    recommendation: "Kiểm tra quy trình xác nhận đơn và chuyển bếp / pha chế (size, topping, đường, đá).",
+    recommendation: "Kiểm tra quy trình xác nhận đơn và chuyển bếp / pha chế (size, món thêm, đường, đá).",
     cues: ["nham mon", "sai mon", "thieu mon", "sai topping", "sai size"],
   },
   {
@@ -124,8 +124,8 @@ export const ISSUES: IssueDef[] = [
 /** Fallback recommendation by aspect when no OP cue matched. */
 export const ASPECT_RECOMMENDATION: Partial<Record<AspectCode, string>> = {
   PRODUCT_QUALITY: "Kiểm tra định lượng đường và quy trình pha chế các món khách nhắc.",
-  PRODUCT_VARIETY: "Đối chiếu menu / sold-out với góp ý khách về thiếu món.",
-  PRICE_VALUE: "Đánh giá tương quan giá bán và chất lượng; giải thích giá trị (size, topping) khi trả lời.",
+  PRODUCT_VARIETY: "Đối chiếu thực đơn / sold-out với góp ý khách về thiếu món.",
+  PRICE_VALUE: "Đánh giá tương quan giá bán và chất lượng; giải thích giá trị (size, món thêm) khi trả lời.",
   SERVICE_QUALITY: "Rà soát quy trình phục vụ và tốc độ phản hồi tại quầy.",
   STAFF_ATTITUDE: "Đào tạo thái độ phục vụ; trả lời trực tiếp góp ý liên quan nhân viên.",
   WAITING_TIME: "Kiểm tra thời gian pha chế và điều phối ca giờ cao điểm.",

@@ -46,7 +46,7 @@ export default function CashierSplitDraft({ navigate }: { navigate: (p: Page, pa
 
   const save = useMutation({
     mutationFn: async () => {
-      if (!bill.data?.billId || !session.data?.id || !plan.data) throw new Error("Chưa tải được plan.")
+      if (!bill.data?.billId || !session.data?.id || !plan.data) throw new Error("Chưa tải được kế hoạch tách.")
       return sessionOpsApi.saveSplitPlan(bill.data.billId, {
         sessionId: session.data.id,
         version: plan.data.version,
@@ -92,13 +92,13 @@ export default function CashierSplitDraft({ navigate }: { navigate: (p: Page, pa
       page="cashier-split-draft"
       navigate={navigate}
       uc="UC-28"
-      title={`Tách bill · Bàn ${tableCode}`}
+      title={`Tách hóa đơn · Bàn ${tableCode}`}
       subtitle="Nhóm phân bổ nháp — chưa thu tiền theo nhóm."
       action={<Button variant="secondary" onClick={() => navigate("cashier-table-detail", { tableCode })}>Chi tiết bàn</Button>}
     >
       {!session.data && <EmptyState title="Chưa có phiên" description="Mở bàn có đơn trước." />}
       {session.data && !bill.data?.billId && bill.isFetched && (
-        <Banner>Cần hóa đơn phiên (Payments) để tách nháp. Thu theo đơn vẫn dùng được ở màn Bill.</Banner>
+        <Banner>Cần hóa đơn phiên (Payments) để tách nháp. Thu theo đơn vẫn dùng được ở màn hóa đơn.</Banner>
       )}
       <QueryBoundary query={plan}>
         {(view) => {
@@ -108,7 +108,7 @@ export default function CashierSplitDraft({ navigate }: { navigate: (p: Page, pa
           return (
             <div className="grid gap-6 lg:grid-cols-2">
               <section className="rounded-[16px] border border-border bg-surface p-5">
-                <h2 className="font-serif text-lg text-text-primary">Dòng trên bill</h2>
+                <h2 className="font-serif text-lg text-text-primary">Dòng trên hóa đơn</h2>
                 {view.paymentBlockedReason && <p className="mt-2 text-sm text-text-secondary">{view.paymentBlockedReason}</p>}
                 <ul className="mt-4 space-y-3">
                   {view.lines.map((l) => (

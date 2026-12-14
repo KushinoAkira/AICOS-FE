@@ -232,7 +232,7 @@ export default function BranchSchedule({ navigate }: { navigate: (p: Page) => vo
       <Modal open={!!editing} title={editing === "new" ? "Tạo ca mẫu" : `Sửa ca mẫu ${editing ? editing.name : ""}`} onClose={() => setEditing(null)} footer={<><Button variant="secondary" onClick={() => setEditing(null)}>Hủy</Button><Button loading={save.isPending} onClick={submitTemplate}>Lưu</Button></>}>
         <div className="space-y-4">
           {formError && <Banner>{formError}</Banner>}
-          <Field label="Tên ca" placeholder="Ca demo" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
+          <Field label="Tên ca" placeholder="Ca mẫu" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
           <div className="grid grid-cols-2 gap-3">
             <TimeField24 label="Giờ bắt đầu" value={form.startTime} onChange={(v) => setForm({ ...form, startTime: v })} />
             <TimeField24 label="Giờ kết thúc" value={form.endTime} onChange={(v) => setForm({ ...form, endTime: v })} />

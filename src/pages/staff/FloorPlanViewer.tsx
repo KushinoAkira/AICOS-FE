@@ -154,7 +154,7 @@ export default function FloorPlanViewer({ navigate }: { navigate: (p: Page) => v
       title="Sơ đồ tầng"
       subtitle={
         branch
-          ? `${branch.name} — xem sơ đồ đã công bố${canBill ? ", bấm bàn để mở bill" : ""}.`
+          ? `${branch.name} — xem sơ đồ đã công bố${canBill ? ", bấm bàn để mở hóa đơn" : ""}.`
           : "Sơ đồ mặt bằng chi nhánh (chỉ xem)."
       }
     >
@@ -245,7 +245,7 @@ export default function FloorPlanViewer({ navigate }: { navigate: (p: Page) => v
                   })}
                 </ul>
                 {!canBill && (
-                  <p className="mt-4 text-xs text-text-secondary">Chỉ thu ngân mới mở được bill từ sơ đồ.</p>
+                  <p className="mt-4 text-xs text-text-secondary">Chỉ thu ngân mới mở được hóa đơn từ sơ đồ.</p>
                 )}
               </aside>
             </div>
@@ -255,7 +255,7 @@ export default function FloorPlanViewer({ navigate }: { navigate: (p: Page) => v
 
       <Modal
         open={canBill && !!current && liveStatusOf(current) !== "Free"}
-        title={`Bill bàn ${current?.code ?? ""}`}
+        title={`Hóa đơn bàn ${current?.code ?? ""}`}
         onClose={() => setSelectedTableId(null)}
         footer={
           current && (

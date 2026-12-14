@@ -29,7 +29,7 @@ const MARQUEE = ["Demo Coffee", "Trà Xanh House", "Brand mẫu C", "Gọi món 
 const FAQS = [
   {
     q: protectOrphans("Tôi có cần tài khoản riêng cho từng thương hiệu không?"),
-    a: protectOrphans("Không. Bạn chỉ cần một tài khoản AICOS, sau khi đăng nhập hãy chọn thương hiệu muốn dùng. Điểm và voucher được tính riêng theo từng thương hiệu."),
+    a: protectOrphans("Không. Bạn chỉ cần một tài khoản AICOS, sau khi đăng nhập hãy chọn thương hiệu muốn dùng. Điểm và mã giảm giá được tính riêng theo từng thương hiệu."),
   },
   {
     q: protectOrphans("Nếu tôi đặt mà không đến nhận thì sao?"),
@@ -210,7 +210,7 @@ export default function OrderStart({ navigate }: { navigate: (p: Page) => void }
                 {protectOrphans("Khám phá thương hiệu")}
               </a>
             </div>
-            <p className="m-0 text-[15px] text-on-dark-soft">{protectOrphans("Chưa đăng nhập vẫn xem được menu và chi nhánh.")}</p>
+            <p className="m-0 text-[15px] text-on-dark-soft">{protectOrphans("Chưa đăng nhập vẫn xem được thực đơn và chi nhánh.")}</p>
           </div>
 
           <div className="relative flex min-w-0 flex-[1_1_440px] items-center justify-center" style={{ height: 540 }}>
@@ -230,7 +230,7 @@ export default function OrderStart({ navigate }: { navigate: (p: Page) => void }
             <div className="ch-float-3 absolute bottom-[30px] left-[30px] flex items-center gap-3 rounded-[20px] bg-surface/96 px-4 py-3.5 text-text-primary shadow-[0_16px_40px_rgba(0,0,0,0.35)]">
               <div className="flex h-10 w-10 items-center justify-center rounded-full bg-state-success font-semibold text-white">D</div>
               <div>
-                <div className="font-semibold">Demo Coffee</div>
+                <div className="font-semibold">Mẫu Coffee</div>
                 <div className="text-[13px] text-text-secondary">Đã tích điểm</div>
               </div>
             </div>
@@ -256,7 +256,7 @@ export default function OrderStart({ navigate }: { navigate: (p: Page) => void }
           <div className="flex max-w-[760px] flex-col gap-3.5">
             <span className="type-eyebrow text-clay">Thương hiệu</span>
             <h2 className="type-title m-0 text-4xl text-text-primary sm:text-5xl lg:text-[3.4rem]">
-              Chạm vào một quán, xem ngay menu của quán
+              Chạm vào một quán, xem ngay thực đơn của quán
             </h2>
           </div>
 
@@ -347,7 +347,7 @@ export default function OrderStart({ navigate }: { navigate: (p: Page) => void }
                 <p className="m-0 mt-2 text-[15px]" style={{ color: C.mute }}>
                   {usingFallback
                     ? protectOrphans("Thương hiệu minh hoạ — dữ liệu thật do từng Brand Admin cập nhật.")
-                    : protectOrphans("Chọn một quán để xem menu công khai. Đặt mang đi cần tài khoản khách hàng.")}
+                    : protectOrphans("Chọn một quán để xem thực đơn công khai. Đặt mang đi cần tài khoản khách hàng.")}
                 </p>
               </div>
 
@@ -380,7 +380,7 @@ export default function OrderStart({ navigate }: { navigate: (p: Page) => void }
                           </div>
                           <div className="min-w-0 flex-1">
                             <div className="text-[15px] font-semibold">{d}</div>
-                            <div className="text-xs text-text-secondary">Size · đường · đá · topping</div>
+                            <div className="text-xs text-text-secondary">Size · đường · đá · món thêm</div>
                           </div>
                           {!usingFallback ? (
                             <Link
@@ -493,7 +493,7 @@ export default function OrderStart({ navigate }: { navigate: (p: Page) => void }
             </div>
 
             <div className="flex min-w-0 flex-[1_1_400px] flex-col gap-[18px] rounded-[32px] bg-clay p-9 text-white">
-              <div className="type-title text-[1.7rem] leading-snug">Hỏi Smart Barista, chọn nhanh món hợp gu</div>
+              <div className="type-title text-[1.7rem] leading-snug">Hỏi trợ lý pha chế, chọn nhanh món hợp gu</div>
               <div className="max-w-[85%] self-end rounded-[20px_20px_4px_20px] bg-white px-[18px] py-3.5 text-base text-text-primary">
                 Mình muốn món lạnh, không quá ngọt
               </div>
@@ -501,18 +501,18 @@ export default function OrderStart({ navigate }: { navigate: (p: Page) => void }
                 {protectOrphans("Bạn thử Cold brew ít đường nhé. Món còn hàng ở chi nhánh bạn chọn.")}
               </div>
               <p className="m-0 text-[15px] leading-relaxed opacity-95">
-                {protectOrphans("Gợi ý dựa trên những món bạn từng chọn và sở thích bạn khai báo, chỉ trong menu hiện tại của quán.")}
+                {protectOrphans("Gợi ý dựa trên những món bạn từng chọn và sở thích bạn khai báo, chỉ trong thực đơn hiện tại của quán.")}
               </p>
             </div>
 
             <div className="flex min-w-0 flex-[1_1_360px] flex-col gap-5 rounded-[32px] bg-white p-9">
-              <div className="type-title text-[1.7rem] leading-snug">{protectOrphans("Điểm và voucher của từng quán")}</div>
+              <div className="type-title text-[1.7rem] leading-snug">{protectOrphans("Điểm và mã giảm giá của từng quán")}</div>
               <p className="m-0 text-base leading-relaxed" style={{ color: C.mute }}>
                 {protectOrphans("Một tài khoản, nhưng điểm tính riêng theo mỗi thương hiệu.")}
               </p>
               <div className="flex flex-col gap-3.5">
                 <div className="flex flex-col gap-1.5">
-                  <div className="flex justify-between text-[15px] font-semibold"><span>Demo Coffee</span><span style={{ color: C.green }}>Điểm</span></div>
+                  <div className="flex justify-between text-[15px] font-semibold"><span>Mẫu Coffee</span><span style={{ color: C.green }}>Điểm</span></div>
                   <div className="h-2.5 rounded-full bg-sand"><div className="h-full w-[72%] rounded-full" style={{ background: C.green }} /></div>
                 </div>
                 <div className="flex flex-col gap-1.5">

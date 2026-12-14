@@ -2,7 +2,7 @@ import { expect, test } from "@playwright/test"
 
 /**
  * Kiosk tự gọi món tại quầy (/kiosk): máy tính bảng đăng nhập tài khoản thu ngân, khách vãng lai xác nhận chi nhánh, tự chọn món uống tại quán,
- * nhận mã đơn; thu ngân thấy đơn đó ở mục "Đơn từ kiosk chờ thu tiền" trên POS và thu tiền.
+ * nhận mã đơn; thu ngân thấy đơn đó ở mục "Đơn từ máy gọi món chờ thu tiền" trên POS và thu tiền.
  * Cần: BE ở E2E_API, FE chạy `npm run dev` có nút đăng nhập nhanh "Thu ngân". Tạo một đơn thật và thu tiền đơn đó.
  */
 test("Khách vãng lai gọi món ở kiosk, thu ngân thu tiền đơn kiosk trên POS", async ({ page }) => {

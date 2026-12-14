@@ -42,7 +42,7 @@ export function OrderTicket() {
         </ul>
 
         <dl className="mt-4 space-y-1 border-t border-dashed border-border pt-3 text-sm tabular-nums">
-          <div className="flex justify-between text-state-success"><dt>Voucher SAVE10</dt><dd>−{formatVND(discount)}</dd></div>
+          <div className="flex justify-between text-state-success"><dt>Mã giảm giá SAVE10</dt><dd>−{formatVND(discount)}</dd></div>
           <div className="flex justify-between font-medium"><dt>Tổng</dt><dd>{formatVND(subtotal - discount)}</dd></div>
         </dl>
 

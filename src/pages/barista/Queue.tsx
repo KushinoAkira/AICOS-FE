@@ -250,10 +250,10 @@ export default function BaristaQueue({ navigate }: { navigate: (p: Page) => void
           </label>
           <span
             className={`inline-flex items-center gap-2 rounded-full border border-border bg-surface px-3 py-2 text-xs font-medium ${live ? "text-state-success" : "text-text-secondary"}`}
-            title={live ? "Realtime đang kết nối" : "Đang dùng làm mới định kỳ"}
+            title={live ? "Đang kết nối thời gian thực" : "Đang dùng làm mới định kỳ"}
           >
             <span className={`h-2 w-2 rounded-full ${live ? "bg-state-success" : "bg-state-warning"}`} aria-hidden />
-            {live ? "Realtime" : "Polling"}
+            {live ? "Thời gian thực" : "Làm mới định kỳ"}
           </span>
           <Button variant="secondary" loading={tickets.isFetching} onClick={refresh}>
             Tải lại
@@ -263,7 +263,7 @@ export default function BaristaQueue({ navigate }: { navigate: (p: Page) => void
 
       {s?.unavailable && (
         <div className="mb-4 rounded-[14px] border border-[#F3D9B8] bg-[#FFF1E0] px-4 py-3 text-sm leading-relaxed text-[#5E4636]">
-          Backend chưa bật luồng tiếp nhận/in của Barista. Danh sách phiếu vẫn dùng được khi backend trả về.
+          Máy chủ chưa bật luồng tiếp nhận/in của bộ phận pha chế. Danh sách phiếu vẫn dùng được khi máy chủ trả về.
         </div>
       )}
 

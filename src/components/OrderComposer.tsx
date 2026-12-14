@@ -248,7 +248,7 @@ export function OrderComposer({ products, submitLabel, submitting, error, onSubm
               {chips(picking.sizes.map((s) => s.label), size, setSize, "Kích cỡ", (v) => picking.sizes.find((s) => s.label === v)?.priceDelta ?? 0)}
               {picking.toppings.length > 0 && (
                 <fieldset className="mt-5">
-                  <legend className="mb-2 text-sm font-medium text-text-primary">Topping <span className="font-normal text-text-secondary">(chọn thêm, không bắt buộc)</span></legend>
+                  <legend className="mb-2 text-sm font-medium text-text-primary">Món thêm <span className="font-normal text-text-secondary">(chọn thêm, không bắt buộc)</span></legend>
                   <div className="flex flex-wrap gap-2">
                     {picking.toppings.map((t) => {
                       const on = tops.includes(t.label)

@@ -14,12 +14,12 @@ export default function CustomerLoyalty({ navigate }: { navigate: (p: Page) => v
   const hunts = useQuery({ queryKey: ["loyalty", "hunts"], queryFn: loyaltyApi.hunts })
   const claim = useMutation({
     mutationFn: (h: HuntVoucher) => loyaltyApi.claim(h.id),
-    onSuccess: (r) => { void qc.invalidateQueries({ queryKey: ["loyalty"] }); void qc.invalidateQueries({ queryKey: ["customer", "vouchers"] }); showToast(`Đã lấy voucher ${r.code}. Xem trong "Voucher của bạn".`, "success") },
+    onSuccess: (r) => { void qc.invalidateQueries({ queryKey: ["loyalty"] }); void qc.invalidateQueries({ queryKey: ["customer", "vouchers"] }); showToast(`Đã lấy mã giảm giá ${r.code}. Xem trong "Mã giảm giá của bạn".`, "success") },
     onError: (e) => showToast(e.message, "error"),
   })
-  const redeem = useMutation({ mutationFn: loyaltyApi.redeem, onSuccess: (d) => { qc.setQueryData(["loyalty"], d); showToast("Đã đổi voucher", "success") }, onError: (e) => showToast(e.message, "error") })
+  const redeem = useMutation({ mutationFn: loyaltyApi.redeem, onSuccess: (d) => { qc.setQueryData(["loyalty"], d); showToast("Đã đổi mã giảm giá", "success") }, onError: (e) => showToast(e.message, "error") })
   return (
-    <CustomerFrame page="customer-loyalty" navigate={navigate} uc="UC-56" title="Tích điểm và voucher">
+    <CustomerFrame page="customer-loyalty" navigate={navigate} uc="UC-56" title="Tích điểm và mã giảm giá">
       <QueryBoundary query={me}>
         {(d) => {
           const goal = d.nextTierAt ?? (d.nextTier ? d.points + d.pointsToNext : 0)
@@ -39,15 +39,15 @@ export default function CustomerLoyalty({ navigate }: { navigate: (p: Page) => v
                   </div>
                 </div>
                 <div className="md:text-right">
-                  <Button variant="secondary" className="min-h-11" loading={redeem.isPending} disabled={short > 0} disabledReason={`Cần ${d.redeemPoints} điểm`} onClick={() => redeem.mutate()}>Đổi {d.redeemPoints} điểm lấy voucher</Button>
+                  <Button variant="secondary" className="min-h-11" loading={redeem.isPending} disabled={short > 0} disabledReason={`Cần ${d.redeemPoints} điểm`} onClick={() => redeem.mutate()}>Đổi {d.redeemPoints} điểm lấy mã giảm giá</Button>
                   {short > 0 && <p className="mt-2 text-xs text-bg-base/70">Tích thêm {short} điểm để đổi.</p>}
                 </div>
               </section>
 
               <section aria-labelledby="my-vouchers">
-                <h2 id="my-vouchers" className="mb-3 font-serif text-xl text-text-primary">Voucher dùng được</h2>
+                <h2 id="my-vouchers" className="mb-3 font-serif text-xl text-text-primary">Mã giảm giá dùng được</h2>
                 {d.vouchers.length === 0 ? (
-                  <p className="rounded-[16px] border border-dashed border-border p-6 text-center text-sm text-text-secondary">Bạn chưa có voucher nào. Đổi điểm ở trên để nhận voucher.</p>
+                  <p className="rounded-[16px] border border-dashed border-border p-6 text-center text-sm text-text-secondary">Bạn chưa có mã giảm giá nào. Đổi điểm ở trên để nhận mã giảm giá.</p>
                 ) : (
                   <ul className="grid gap-3 sm:grid-cols-2">
                     {d.vouchers.map((v) => (
@@ -64,14 +64,14 @@ export default function CustomerLoyalty({ navigate }: { navigate: (p: Page) => v
                     ))}
                   </ul>
                 )}
-                {d.vouchers.length > 0 && <p className="mt-3 text-sm text-text-secondary">Chọn voucher ở bước thanh toán khi <button type="button" onClick={() => navigate("customer-menu")} className="font-medium text-clay underline underline-offset-2">đặt mang đi</button>.</p>}
+                {d.vouchers.length > 0 && <p className="mt-3 text-sm text-text-secondary">Chọn mã giảm giá ở bước thanh toán khi <button type="button" onClick={() => navigate("customer-menu")} className="font-medium text-clay underline underline-offset-2">đặt mang đi</button>.</p>}
               </section>
 
               <section aria-labelledby="hunt-vouchers">
-                <h2 id="hunt-vouchers" className="font-serif text-xl text-text-primary">Săn voucher</h2>
-                <p className="mb-3 text-sm text-text-secondary">Mua đủ số đơn để mở khóa, rồi bấm "Lấy voucher". Chỉ tính đơn đã thanh toán, không bị hủy.</p>
+                <h2 id="hunt-vouchers" className="font-serif text-xl text-text-primary">Săn mã giảm giá</h2>
+                <p className="mb-3 text-sm text-text-secondary">Mua đủ số đơn để mở khóa, rồi bấm "Lấy mã giảm giá". Chỉ tính đơn đã thanh toán, không bị hủy.</p>
                 <QueryBoundary query={hunts}>
-                  {(list) => list.length === 0 ? <p className="text-sm text-text-secondary">Quán chưa có voucher nào để săn.</p> : (
+                  {(list) => list.length === 0 ? <p className="text-sm text-text-secondary">Quán chưa có mã giảm giá nào để săn.</p> : (
                     <ul className="grid gap-3 sm:grid-cols-2">
                       {list.map((h) => {
                         const done = Math.min(h.counted, h.requiredOrders)
@@ -86,7 +86,7 @@ export default function CustomerLoyalty({ navigate }: { navigate: (p: Page) => v
                               <span className="text-xs text-text-secondary">Đã có {done}/{h.requiredOrders} đơn · HSD {formatDate(h.expiresAtUtc)}</span>
                               {h.claimed
                                 ? <span className="text-xs font-medium text-state-success">Đã lấy · mã {h.claimedCode}</span>
-                                : <Button className="px-3 py-1.5 text-xs" disabled={!h.canClaim} disabledReason={`Còn thiếu ${h.requiredOrders - done} đơn`} loading={claim.isPending && claim.variables?.id === h.id} onClick={() => claim.mutate(h)}>Lấy voucher</Button>}
+                                : <Button className="px-3 py-1.5 text-xs" disabled={!h.canClaim} disabledReason={`Còn thiếu ${h.requiredOrders - done} đơn`} loading={claim.isPending && claim.variables?.id === h.id} onClick={() => claim.mutate(h)}>Lấy mã giảm giá</Button>}
                             </div>
                           </li>
                         )

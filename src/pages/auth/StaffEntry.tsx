@@ -88,11 +88,11 @@ function PosCounterShell({
         <div aria-hidden className="pointer-events-none absolute -bottom-24 left-8 h-56 w-56 rounded-full bg-white/[0.06]" />
         <div className="relative flex flex-col items-center text-center">
           <PlatformLogo tone="light" className="h-28 w-auto object-contain sm:h-36" />
-          <p className="mt-6 font-serif text-[1.85rem] font-semibold tracking-[-0.02em] text-[#F6EBDF]">AICOS Quầy</p>
+          <p className="mt-6 font-serif text-[1.85rem] font-semibold tracking-[-0.02em] text-[#F6EBDF]">Đăng nhập nhân viên</p>
           <p className="mt-1.5 text-base text-[#CDB8A8]">Thu ngân · Pha chế</p>
           {env.demo && (
             <span className="mt-5 rounded-full bg-[#F0AA6E]/25 px-3.5 py-1.5 text-[12px] font-extrabold tracking-wide text-[#F6EBDF]">
-              CHẾ ĐỘ DEMO
+              CHẾ ĐỘ DÙNG THỬ
             </span>
           )}
         </div>
@@ -102,11 +102,11 @@ function PosCounterShell({
         <div className="w-full max-w-[26rem]">
           <div className="mb-8 flex flex-col items-center lg:hidden">
             <PlatformLogo layout="horizontal" />
-            <p className="mt-3 font-serif text-xl text-espresso">AICOS Quầy</p>
+            <p className="mt-3 font-serif text-xl text-espresso">Đăng nhập nhân viên</p>
             <p className="text-sm text-text-secondary">Thu ngân · Pha chế</p>
             {env.demo && (
               <span className="mt-3 rounded-full bg-[#FBE3CF] px-3 py-1 text-[11px] font-extrabold tracking-wide text-[#8A5A2B]">
-                CHẾ ĐỘ DEMO
+                CHẾ ĐỘ DÙNG THỬ
               </span>
             )}
           </div>
@@ -205,7 +205,7 @@ export default function StaffEntry({ navigate }: Props) {
       if (normalizeRole(user) === "superAdmin") {
         await logout()
         setBranchSelectionPending(false)
-        setFailure({ kind: "unknown", message: "Tài khoản quản trị nền tảng vui lòng dùng /admin/login." })
+        setFailure({ kind: "unknown", message: "Tài khoản quản trị nền tảng vui lòng đăng nhập tại trang /admin/login." })
         return
       }
 
@@ -343,10 +343,10 @@ export default function StaffEntry({ navigate }: Props) {
   // ------------------------------------------------------------------ step 1: credentials only (no branch picker)
   return (
     <PosCounterShell
-      title={protectOrphans("Đăng nhập máy quầy")}
+      title={protectOrphans("Đăng nhập nhân viên")}
       subtitle={
         env.demo
-          ? protectOrphans("Chế độ Demo: dữ liệu mẫu. Đăng nhập trước — chi nhánh chọn sau theo tài khoản.")
+          ? protectOrphans("Chế độ dùng thử: dữ liệu mẫu. Đăng nhập trước — chi nhánh chọn sau theo tài khoản.")
           : protectOrphans("Đăng nhập bằng tài khoản nhân viên. Chi nhánh chọn sau khi hệ thống biết quán của bạn.")
       }
     >
@@ -407,7 +407,7 @@ export default function StaffEntry({ navigate }: Props) {
 
       {env.demo && DEMO_STAFF().length > 0 && (
         <div className="mt-8 border-t border-border pt-5">
-          <p className="mb-3 text-xs font-medium uppercase tracking-wide text-text-secondary">Tài khoản demo</p>
+          <p className="mb-3 text-xs font-medium uppercase tracking-wide text-text-secondary">Tài khoản mẫu</p>
           <p className="mb-3 text-xs text-text-secondary">
             Đồng bộ máy quầy Windows — mật khẩu {env.demoPassword || "Brand@12345"}. Cũng đăng nhập được bằng mã:{" "}
             <span className="font-medium text-text-primary">NV1024</span> thu ngân ·{" "}

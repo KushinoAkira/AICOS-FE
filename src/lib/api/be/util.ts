@@ -6,7 +6,7 @@ import { ApiError, type PagedResponse } from "../http"
 
 /** The backend has no endpoint for this screen action. The message is shown to the user as-is. */
 export function unsupported(what: string): never {
-  throw new ApiError(501, `Backend chưa có API cho: ${what}.`, "not_implemented")
+  throw new ApiError(501, `Máy chủ chưa có API cho: ${what}.`, "not_implemented")
 }
 
 /** Lists come back either as a bare array or as `{ items }` (paged). */

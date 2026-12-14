@@ -113,7 +113,7 @@ export const bePlatformApi = {
   },
 }
 
-const TOPIC_LABEL: Record<ContactInput["topic"], string> = { consult: "Tư vấn chọn gói", demo: "Xem demo", pricing: "Bảng giá", support: "Hỗ trợ", other: "Khác" }
+const TOPIC_LABEL: Record<ContactInput["topic"], string> = { consult: "Tư vấn chọn gói", demo: "Xem bản giới thiệu", pricing: "Bảng giá", support: "Hỗ trợ", other: "Khác" }
 
 /** Anonymous endpoints. */
 export const bePublicApi = {

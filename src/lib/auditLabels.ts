@@ -51,9 +51,9 @@ const ACTIONS: Record<string, string> = {
   "user.password_changed": "Đổi mật khẩu",
   "user.password_reset": "Đặt lại mật khẩu",
   "user.updated": "Sửa tài khoản",
-  "voucher.created": "Tạo voucher",
-  "voucher.redeemed": "Dùng voucher",
-  "voucher.revoked": "Thu hồi voucher",
+  "voucher.created": "Tạo mã giảm giá",
+  "voucher.redeemed": "Dùng mã giảm giá",
+  "voucher.revoked": "Thu hồi mã giảm giá",
 }
 
 const ENTITIES: Record<string, string> = {

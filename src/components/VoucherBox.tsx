@@ -108,7 +108,7 @@ export function VoucherBox({ options, state, setState, total }: {
 function SuggestionChips({ list, total, onPick }: { list: VoucherSuggestion[]; total: number; onPick: (code: string) => void }) {
   return (
     <div className="mt-2">
-      <p className="mb-1 text-xs text-text-secondary">Voucher của bạn</p>
+      <p className="mb-1 text-xs text-text-secondary">Mã giảm giá của bạn</p>
       <div className="flex flex-wrap gap-2">
         {list.map((s) => {
           const short = total < s.minOrderAmount

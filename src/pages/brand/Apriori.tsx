@@ -15,7 +15,7 @@ export default function BrandApriori({ navigate }: { navigate: (p: Page) => void
     mutationFn: aprioriApi.run,
     onSuccess: (r) => {
       void qc.invalidateQueries({ queryKey: ["brand", "apriori-rules"] })
-      showToast(`Đã chạy Apriori: ${r.ruleCount} luật, ${r.promotedCount} voucher combo mới`, "success")
+      showToast(`Đã chạy Apriori: ${r.ruleCount} luật, ${r.promotedCount} mã giảm giá theo combo mới`, "success")
     },
     onError: (e) => showToast(e.message, "error"),
   })
@@ -23,11 +23,11 @@ export default function BrandApriori({ navigate }: { navigate: (p: Page) => void
   const columns: Column<AssociationRule>[] = [
     { key: "a", header: "Món A", render: (r) => <span className="font-medium text-text-primary">{r.antecedentNames}</span> },
     { key: "b", header: "Thường mua kèm", render: (r) => <span className="text-text-primary">{r.consequentNames}</span> },
-    { key: "sup", header: "Support", sort: (r) => r.support, render: (r) => `${(r.support * 100).toFixed(1)}%` },
-    { key: "conf", header: "Confidence", sort: (r) => r.confidence, render: (r) => `${(r.confidence * 100).toFixed(1)}%` },
-    { key: "lift", header: "Lift", sort: (r) => r.lift, render: (r) => r.lift.toFixed(2) },
+    { key: "sup", header: "Độ hỗ trợ", sort: (r) => r.support, render: (r) => `${(r.support * 100).toFixed(1)}%` },
+    { key: "conf", header: "Độ tin cậy", sort: (r) => r.confidence, render: (r) => `${(r.confidence * 100).toFixed(1)}%` },
+    { key: "lift", header: "Độ nâng", sort: (r) => r.lift, render: (r) => r.lift.toFixed(2) },
     { key: "n", header: "Giỏ", sort: (r) => r.transactionCount, render: (r) => String(r.transactionCount) },
-    { key: "voucher", header: "Voucher", render: (r) => <StatusPill tone={r.voucherCreated ? "success" : "pending"}>{r.voucherCreated ? "Đã tạo" : "Chưa"}</StatusPill> },
+    { key: "voucher", header: "Mã giảm giá", render: (r) => <StatusPill tone={r.voucherCreated ? "success" : "pending"}>{r.voucherCreated ? "Đã tạo" : "Chưa"}</StatusPill> },
     { key: "at", header: "Mine lúc", sort: (r) => r.minedAtUtc, render: (r) => formatDateTime(r.minedAtUtc) },
   ]
 
@@ -37,7 +37,7 @@ export default function BrandApriori({ navigate }: { navigate: (p: Page) => void
       navigate={navigate}
       uc="UC-AI"
       title="Mua kèm (Apriori)"
-      subtitle="Luật kết hợp từ đơn đã thanh toán: nếu khách hay gọi A thì thường gọi B — đủ mạnh sẽ tự tạo voucher combo."
+      subtitle="Luật kết hợp từ đơn đã thanh toán: nếu khách hay gọi A thì thường gọi B — đủ mạnh sẽ tự tạo mã giảm giá theo combo."
       action={<Button loading={run.isPending} onClick={() => run.mutate()}>Chạy Apriori</Button>}
     >
       <QueryBoundary query={rules}>

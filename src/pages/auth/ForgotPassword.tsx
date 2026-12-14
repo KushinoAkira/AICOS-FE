@@ -49,7 +49,7 @@ export default function ForgotPassword({ navigate }: Props) {
           )}
           {env.demo && sent.devToken && (
             <Button variant="secondary" className="w-full" onClick={() => routerNavigate(`/reset-password/${sent.devToken}`)}>
-              Mở liên kết (chỉ hiện ở chế độ demo)
+              Mở liên kết (chỉ hiện ở chế độ dùng thử)
             </Button>
           )}
           <Button variant="ghost" className="w-full" disabled={cooldown > 0} disabledReason={`Gửi lại sau ${cooldown}s`} onClick={() => void submit()} loading={loading}>

@@ -10,11 +10,11 @@ export const voucherProblem = (code: string, title: string) => HttpResponse.json
 export function quoteDemoVoucher(raw: string, amount: number): VoucherQuote | { code: string; message: string } {
   const code = normalizePromotionCode(raw)
   const v = bdb.vouchers.find((x) => x.code === code)
-  if (!v) return { code: "voucher.invalid", message: "Voucher not found." }
-  if (!v.active) return { code: "voucher.revoked", message: "Voucher revoked." }
-  if (new Date(v.expiresAt).getTime() < Date.now()) return { code: "voucher.expired", message: "Voucher expired." }
-  if (v.maxUses > 0 && v.used >= v.maxUses) return { code: "voucher.redeemed", message: "Voucher used up." }
-  if (amount < v.minOrder) return { code: "voucher.min_order_not_met", message: "Minimum order not met." }
+  if (!v) return { code: "voucher.invalid", message: "Không tìm thấy mã giảm giá." }
+  if (!v.active) return { code: "voucher.revoked", message: "Mã giảm giá đã bị thu hồi." }
+  if (new Date(v.expiresAt).getTime() < Date.now()) return { code: "voucher.expired", message: "Mã giảm giá đã hết hạn." }
+  if (v.maxUses > 0 && v.used >= v.maxUses) return { code: "voucher.redeemed", message: "Mã giảm giá đã hết lượt dùng." }
+  if (amount < v.minOrder) return { code: "voucher.min_order_not_met", message: "Đơn chưa đạt giá trị tối thiểu." }
   const discount = voucherDiscount(v, amount)
   return { code: v.code, orderAmount: amount, discount, amountToPay: amount - discount }
 }

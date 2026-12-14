@@ -132,7 +132,7 @@ export function denyUnless(request: Request, gate: MockRoleGate): HttpResponse<D
     && user.role !== "SystemAdmin"
     && user.role !== "SuperAdmin"
   ) {
-    return problem(403, "Tenant trên URL không khớp phiên đăng nhập", { code: "tenant_mismatch" })
+    return problem(403, "Thương hiệu trên URL không khớp phiên đăng nhập", { code: "tenant_mismatch" })
   }
 
   const branchDenied = denyBranchViolation(request, user)

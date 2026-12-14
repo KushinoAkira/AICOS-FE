@@ -10,7 +10,7 @@ import { CONTACT } from "../../lib/siteInfo"
 
 const TOPICS: { id: ContactInput["topic"]; label: string }[] = [
   { id: "consult", label: "Cần tư vấn chọn gói" },
-  { id: "demo", label: "Đặt lịch xem demo" },
+  { id: "demo", label: "Đặt lịch xem bản giới thiệu" },
   { id: "pricing", label: "Hỏi về bảng giá" },
   { id: "support", label: "Cần hỗ trợ kỹ thuật" },
   { id: "other", label: "Khác" },
@@ -48,7 +48,7 @@ export default function Contact({ navigate }: { navigate: (p: Page) => void }) {
     <PublicPage navigate={navigate} uc="UC-05">
       <div className="mx-auto max-w-6xl px-4 py-12 sm:px-8">
         <h1 className="type-title text-4xl text-text-primary">Liên hệ AICOS</h1>
-        <p className="type-lead mt-4 max-w-2xl text-text-secondary">Muốn xem demo, hỏi về bảng giá hay cần hỗ trợ? Gửi lời nhắn cho chúng tôi. {CONTACT.responseTime}</p>
+        <p className="type-lead mt-4 max-w-2xl text-text-secondary">Muốn xem bản giới thiệu, hỏi về bảng giá hay cần hỗ trợ? Gửi lời nhắn cho chúng tôi. {CONTACT.responseTime}</p>
 
         <div className="mt-10 grid gap-8 lg:grid-cols-[1fr_340px]">
           <section aria-label="Biểu mẫu liên hệ" className="rounded-[16px] border border-border bg-surface p-6">

@@ -3,6 +3,7 @@ import { rulesAnalyzeFeedback } from "../../feedbackRules"
 import { currentBrandSlug } from "../../brand"
 import type { AiReply, AiSuggestion } from "../engage"
 import { ApiError } from "../http"
+import { beOrdersApi } from "./orders"
 import { tokenStore } from "../tokenStore"
 
 export interface AiRecommendation extends AiSuggestion { score?: number }
@@ -88,9 +89,21 @@ function scope(ctx: AiContext = {}) {
   }
 }
 
+/** Real sales ranking of the branch, so the chatbot can name what people actually buy when a question is off topic. A failure just means no ranking. */
+async function branchBestSellers(branchId?: string | null): Promise<{ productId: string; quantity: number }[]> {
+  if (!branchId) return []
+  try {
+    return (await beOrdersApi.recommendations(branchId)).bestSellers
+  } catch {
+    return []
+  }
+}
+
 export const beAiService = {
-  chat: (message: string, ctx: AiContext = {}) =>
-    post<AiReply>("/chat", { message, history: ctx.history ?? [], ...scope(ctx) }),
+  chat: async (message: string, ctx: AiContext = {}) => {
+    const bestSellers = await branchBestSellers(ctx.branchId)
+    return post<AiReply>("/chat", { message, history: ctx.history ?? [], ...scope(ctx), ...(bestSellers.length ? { bestSellers } : {}) })
+  },
   recommend: async (history: string[], k = 5, ctx: AiContext = {}) =>
     (await post<{ items: AiRecommendation[] }>("/recommendations", { history, k: ctx.k ?? k, ...scope(ctx) })).items,
   analyzeFeedback: async (texts: string[]): Promise<FeedbackAnalysis> => {

@@ -210,13 +210,13 @@ describe("staff shifts, replacements and cash closing", () => {
     const r = (await call("POST", "/staff/replacements", { as: BARISTA, body: { shiftId: shift.id, reason: "ốm" } })).json
     expect((await call("POST", "/staff/replacements", { as: BARISTA, body: { shiftId: shift.id, reason: "ốm" } })).status).toBe(409)
     expect((await call("POST", `/staff/replacements/${r.id}/apply`, { as: BARISTA })).json.title).toBe("Đây là ca của bạn")
-    expect((await call("POST", `/staff/replacements/${r.id}/apply`, { as: "u13" })).json.applied).toBe(true)
-    expect((await call("POST", `/staff/replacements/${r.id}/apply`, { as: "u13" })).status).toBe(409)
-    expect((await call("GET", "/staff/replacements", { as: "u13" })).json[0].applicants).toHaveLength(1)
-    expect((await call("POST", `/staff/replacements/${r.id}/approve`, { as: MANAGER, body: { userId: "u4" } })).status).toBe(422)
-    expect((await call("POST", `/staff/replacements/${r.id}/approve`, { as: MANAGER, body: { userId: "u13" } })).json.status).toBe("filled")
-    expect((await call("POST", `/staff/replacements/${r.id}/approve`, { as: MANAGER, body: { userId: "u13" } })).status).toBe(409)
+    expect((await call("POST", `/staff/replacements/${r.id}/apply`, { as: "u12" })).json.applied).toBe(true)
     expect((await call("POST", `/staff/replacements/${r.id}/apply`, { as: "u12" })).status).toBe(409)
+    expect((await call("GET", "/staff/replacements", { as: "u12" })).json[0].applicants).toHaveLength(1)
+    expect((await call("POST", `/staff/replacements/${r.id}/approve`, { as: MANAGER, body: { userId: "u4" } })).status).toBe(422)
+    expect((await call("POST", `/staff/replacements/${r.id}/approve`, { as: MANAGER, body: { userId: "u12" } })).json.status).toBe("filled")
+    expect((await call("POST", `/staff/replacements/${r.id}/approve`, { as: MANAGER, body: { userId: "u12" } })).status).toBe(409)
+    expect((await call("POST", `/staff/replacements/${r.id}/apply`, { as: "u13" })).status).toBe(409)
   })
 
   it("closes cash once a day and requires a reason for a variance", async () => {

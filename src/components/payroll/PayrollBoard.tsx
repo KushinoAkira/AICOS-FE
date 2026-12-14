@@ -5,7 +5,7 @@ import { Banner, Button, Checkbox, Field, Modal } from "../ui"
 import { useToast } from "../../context/ToastContext"
 import { payrollErrorMessage, payrollPeriodApi, type BankAccount, type PayoutMethod, type PayrollPeriod, type PayrollPeriodLine } from "../../lib/api/manage"
 import { formatDate, formatDateTime, formatSignedVND, formatVND } from "../../lib/format"
-import { monthLabel, type MonthPayState } from "../../lib/payrollPeriod"
+import { deductionsOf, incomeOf, MONTH_STATE_LABEL, monthLabel, payParts, type MonthPayState, type PayPart } from "../../lib/payrollPeriod"
 
 /** One person of the month, before or after the month is finalized. */
 export interface PayRow {
@@ -19,6 +19,11 @@ export interface PayRow {
   adjustments: number
   gross: number
   net: number
+  /** Staff: what the person earns (base, overtime, replacement, allowance, bonus) and what is deducted (insurance, penalty, advance). */
+  income?: number
+  deductions?: number
+  /** The parts of the pay, listed when the row is opened. */
+  parts?: PayPart[]
   /** Only once the month is finalized. */
   line?: PayrollPeriodLine
   /** Shifts still waiting for review (before finalizing). */
@@ -29,8 +34,7 @@ export interface PayRow {
 
 export interface MonthTile { month: string; state: MonthPayState }
 
-const STATE_TEXT: Record<MonthPayState, string> = { open: "Chưa chốt", finalized: "Đang trả", paid: "Đã trả xong" }
-const STATE_DOT: Record<MonthPayState, string> = { open: "border border-current bg-transparent", finalized: "bg-state-warning", paid: "bg-olive" }
+const STATE_DOT: Record<MonthPayState, string> = { open: "border border-current bg-transparent", finalized: "bg-state-warning", paid: "bg-olive", reopened: "bg-terracotta" }
 const METHOD_TEXT: Record<PayoutMethod, string> = { BankTransfer: "Chuyển khoản", Cash: "Tiền mặt" }
 const REFERENCE_MAX = 100
 const REASON_MAX = 500
@@ -146,7 +150,7 @@ export function PayrollBoard({
                   <span className="font-serif text-base leading-tight">{monthLabel(t.month)}</span>
                   <span className={`mt-1 flex items-center gap-1.5 text-xs ${active ? "text-bg-base/80" : "text-text-secondary"}`}>
                     <span aria-hidden className={`h-2 w-2 rounded-full ${STATE_DOT[t.state]}`} />
-                    {STATE_TEXT[t.state]}
+                    {MONTH_STATE_LABEL[t.state].short}
                   </span>
                 </button>
               </li>
@@ -158,7 +162,7 @@ export function PayrollBoard({
       <section aria-label={`Lương ${monthLabel(month).toLowerCase()}`} className="overflow-hidden rounded-[20px] border border-border bg-surface">
         <div className="grid gap-6 p-6 sm:p-8 lg:grid-cols-[1fr_auto] lg:items-end">
           <div>
-            <p className="text-sm text-text-secondary">{period ? (period.status === "Paid" ? "Đã trả" : "Phải trả") : "Tạm tính"} · {monthLabel(month)}</p>
+            <p className="text-sm text-text-secondary">{period ? (period.status === "Paid" ? "Đã trả" : "Đã chốt · phải trả") : `${reopened ? MONTH_STATE_LABEL.reopened.long : MONTH_STATE_LABEL.open.long} · tạm tính`} · {monthLabel(month)}</p>
             <p className="mt-1 font-serif text-4xl tabular-nums text-text-primary sm:text-5xl">{formatVND(total)}</p>
             <p className="mt-2 text-sm text-text-secondary">
               {rows.length} {who}
@@ -230,11 +234,17 @@ export function PayrollBoard({
                     </div>
                   </div>
 
-                  <dl className={`grid gap-3 text-xs text-text-secondary md:text-right ${showExtra ? "grid-cols-3" : "grid-cols-2"}`}>
-                    <div><dt>Lương</dt><dd className="mt-0.5 text-sm tabular-nums text-text-primary">{formatVND(r.base)}</dd></div>
-                    {showExtra && <div><dt>Tăng ca</dt><dd className="mt-0.5 text-sm tabular-nums text-text-primary">{r.extra ? formatVND(r.extra) : "—"}</dd></div>}
-                    <div><dt>Thưởng/trừ</dt><dd className={`mt-0.5 text-sm tabular-nums ${r.adjustments < 0 ? "text-state-danger" : r.adjustments > 0 ? "text-state-success" : "text-text-primary"}`}>{r.adjustments ? formatSignedVND(r.adjustments) : "—"}</dd></div>
-                  </dl>
+                  {showExtra ? (
+                    <dl className="grid grid-cols-2 gap-3 text-xs text-text-secondary md:text-right">
+                      <div><dt>Thu nhập</dt><dd className="mt-0.5 text-sm tabular-nums text-text-primary">{formatVND(r.income ?? r.base + r.extra + Math.max(0, r.adjustments))}</dd></div>
+                      <div><dt>Khấu trừ</dt><dd className="mt-0.5 text-sm tabular-nums text-state-danger">{(r.deductions ?? Math.max(0, -r.adjustments)) ? formatVND(r.deductions ?? Math.max(0, -r.adjustments)) : <span className="text-text-primary">—</span>}</dd></div>
+                    </dl>
+                  ) : (
+                    <dl className="grid grid-cols-2 gap-3 text-xs text-text-secondary md:text-right">
+                      <div><dt>Lương</dt><dd className="mt-0.5 text-sm tabular-nums text-text-primary">{formatVND(r.base)}</dd></div>
+                      <div><dt>Thưởng/trừ</dt><dd className={`mt-0.5 text-sm tabular-nums ${r.adjustments < 0 ? "text-state-danger" : r.adjustments > 0 ? "text-state-success" : "text-text-primary"}`}>{r.adjustments ? formatSignedVND(r.adjustments) : "—"}</dd></div>
+                    </dl>
+                  )}
 
                   <div className="flex items-center justify-between gap-4 md:min-w-[15rem] md:justify-end">
                     <div className="md:text-right">
@@ -254,6 +264,19 @@ export function PayrollBoard({
                       </div>
                     )}
                   </div>
+                  {r.parts && r.parts.length > 0 && (
+                    <details className="md:col-span-3">
+                      <summary className="cursor-pointer text-xs text-clay hover:underline">Chi tiết các khoản</summary>
+                      <dl className="mt-2 grid grid-cols-2 gap-x-6 gap-y-1 text-xs sm:grid-cols-4">
+                        {r.parts.map((p) => (
+                          <div key={p.key} className="flex justify-between gap-2 border-b border-border/60 py-1">
+                            <dt className="text-text-secondary">{p.label}</dt>
+                            <dd className={`tabular-nums ${p.kind === "deduction" ? "text-state-danger" : "text-text-primary"}`}>{p.kind === "deduction" ? "−" : ""}{formatVND(p.amount)}</dd>
+                          </div>
+                        ))}
+                      </dl>
+                    </details>
+                  )}
                 </li>
               )
             })}
@@ -347,6 +370,7 @@ export function PayrollBoard({
 export function rowsOfPeriod(p: PayrollPeriod, meta: (l: PayrollPeriodLine) => string, open?: (l: PayrollPeriodLine) => (() => void) | undefined): PayRow[] {
   return (p.lines ?? []).map((l) => ({
     id: l.employeeId, name: l.employeeName, meta: meta(l), base: l.basePay, extra: l.overtimePay + l.replacementPay, adjustments: l.adjustments,
+    income: incomeOf(l), deductions: deductionsOf(l), parts: payParts(l),
     gross: l.grossPay, net: l.netPay, line: l, onOpen: open?.(l),
   }))
 }

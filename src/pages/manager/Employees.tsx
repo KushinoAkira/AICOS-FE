@@ -7,16 +7,29 @@ import { useAuth } from "../../context/AuthContext"
 import { useToast } from "../../context/ToastContext"
 import { usersApi, type ApiRole, type UserDto } from "../../lib/api/identity"
 import { employeeApi, type ContractType, type Employee } from "../../lib/api/manage"
-import { formatDate } from "../../lib/format"
+import { formatDate, formatVND } from "../../lib/format"
+import { parseEmployeePay } from "../../lib/payrollPeriod"
 
 const ROLE_TEXT: Record<string, string> = { Barista: "Pha chế", Cashier: "Thu ngân" }
 const CONTRACT_TEXT: Record<ContractType, string> = { FullTime: "Toàn thời gian", PartTime: "Bán thời gian" }
 
+const payOf = (e: Employee | null | undefined) => {
+  const v = e?.contractType === "PartTime" ? e.hourlyRate : e?.baseSalary
+  return v ? String(Math.round(v)) : ""
+}
+
+/** The employee's own rate, or a note that the brand pay rules apply. */
+function PayCell({ employee }: { employee: Employee | null }) {
+  if (!employee) return <>-</>
+  if (employee.contractType === "FullTime") return employee.baseSalary ? <>{formatVND(employee.baseSalary)}/tháng</> : <span className="text-text-secondary">Theo quy tắc chung</span>
+  return employee.hourlyRate ? <>{formatVND(employee.hourlyRate)}/giờ</> : <span className="text-text-secondary">Theo quy tắc chung</span>
+}
+
 /** One person of the branch: the login account, and the HR record once it exists. */
 interface Row { user: UserDto; employee: Employee | null }
 
-interface Form { fullName: string; email: string; phone: string; password: string; role: ApiRole; position: string; hireDate: string; contractType: ContractType }
-const EMPTY: Form = { fullName: "", email: "", phone: "", password: "", role: "Barista", position: "", hireDate: "", contractType: "FullTime" }
+interface Form { fullName: string; email: string; phone: string; password: string; role: ApiRole; position: string; hireDate: string; contractType: ContractType; pay: string }
+const EMPTY: Form = { fullName: "", email: "", phone: "", password: "", role: "Barista", position: "", hireDate: "", contractType: "FullTime", pay: "" }
 
 /** UC-27 Manage Branch Staff: the manager creates, edits, locks and removes the baristas and cashiers of their own branch. */
 export default function ManagerEmployees({ navigate }: { navigate: (p: Page) => void }) {
@@ -37,10 +50,18 @@ export default function ManagerEmployees({ navigate }: { navigate: (p: Page) => 
     setForm(row === "new" ? EMPTY : {
       fullName: row.employee?.fullName ?? row.user.fullName, email: row.user.email, phone: row.user.phone ?? "", password: "", role: row.user.role,
       position: row.employee?.position ?? "", hireDate: row.employee?.hireDate ?? "", contractType: row.employee?.contractType ?? "FullTime",
+      pay: payOf(row.employee),
     })
   }
 
-  const profile = () => ({ fullName: form.fullName.trim(), position: form.position.trim() || null, hireDate: form.hireDate || null, contractType: form.contractType })
+  const profile = () => {
+    const pay = parseEmployeePay(form.contractType, form.pay)
+    const value = "value" in pay ? pay.value : null
+    return {
+      fullName: form.fullName.trim(), position: form.position.trim() || null, hireDate: form.hireDate || null, contractType: form.contractType,
+      baseSalary: form.contractType === "FullTime" ? value : null, hourlyRate: form.contractType === "PartTime" ? value : null,
+    }
+  }
 
   const save = useMutation({
     mutationFn: async () => {
@@ -76,6 +97,8 @@ export default function ManagerEmployees({ navigate }: { navigate: (p: Page) => 
     if (!/^\S+@\S+\.\S+$/.test(form.email.trim())) return setError("Email không hợp lệ")
     if (form.phone.trim() && !/^0\d{9}$/.test(form.phone.trim())) return setError("Số điện thoại gồm 10 số, bắt đầu bằng 0")
     if (editing === "new" && (form.password.length < 8 || !/[A-Za-z]/.test(form.password) || !/\d/.test(form.password))) return setError("Mật khẩu tạm từ 8 ký tự, có chữ cái và chữ số")
+    const pay = parseEmployeePay(form.contractType, form.pay)
+    if ("error" in pay) return setError(pay.error)
     setError(null)
     save.mutate()
   }
@@ -86,6 +109,7 @@ export default function ManagerEmployees({ navigate }: { navigate: (p: Page) => 
     { key: "r", header: "Vai trò", render: (r) => ROLE_TEXT[r.user.role] ?? r.user.role },
     { key: "p", header: "Vị trí", render: (r) => r.employee?.position ?? "-" },
     { key: "c", header: "Hợp đồng", render: (r) => (r.employee ? CONTRACT_TEXT[r.employee.contractType] : <span className="text-state-warning">Chưa có hồ sơ</span>) },
+    { key: "m", header: "Mức lương", render: (r) => <PayCell employee={r.employee} /> },
     { key: "h", header: "Ngày vào làm", sort: (r) => r.employee?.hireDate ?? "", render: (r) => (r.employee?.hireDate ? formatDate(r.employee.hireDate) : "-") },
     { key: "s", header: "Trạng thái", render: (r) => <StatusPill tone={r.user.status === "Active" ? "success" : "danger"}>{r.user.status === "Active" ? "Hoạt động" : "Đã khóa"}</StatusPill> },
     {
@@ -132,6 +156,11 @@ export default function ManagerEmployees({ navigate }: { navigate: (p: Page) => 
               ]}
             />
           </div>
+          <Field
+            label={form.contractType === "FullTime" ? "Lương cơ bản (₫/tháng)" : "Đơn giá giờ (₫/giờ)"}
+            hint={form.contractType === "FullTime" ? "Lương tháng chia cho số ngày công chuẩn, nhân số ngày công hưởng lương. Để trống thì tính theo lương ngày chung của thương hiệu." : "Để trống thì tính theo đơn giá giờ chung của thương hiệu."}
+            inputMode="numeric" value={form.pay} onChange={(e) => setForm({ ...form, pay: e.target.value.replace(/[^\d.]/g, "") })}
+          />
           <div className="grid gap-3 sm:grid-cols-2">
             <Field label="Vị trí" value={form.position} onChange={(e) => setForm({ ...form, position: e.target.value })} />
             <Field label="Ngày vào làm" type="date" value={form.hireDate} onChange={(e) => setForm({ ...form, hireDate: e.target.value })} />

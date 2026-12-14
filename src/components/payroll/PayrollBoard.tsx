@@ -137,8 +137,8 @@ export function PayrollBoard({
 
   return (
     <div className="space-y-6">
-      <nav aria-label="Chọn tháng" className="-mx-1 overflow-x-auto px-1 pb-1">
-        <ol className="flex min-w-max gap-2">
+      <nav aria-label="Chọn tháng">
+        <ol className="flex flex-wrap gap-2">
           {months.map((t) => {
             const active = t.month === month
             return (

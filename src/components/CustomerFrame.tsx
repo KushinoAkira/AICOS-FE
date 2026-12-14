@@ -137,7 +137,7 @@ export function CustomerFrame({
           <button type="button" onClick={goCustomerHome} aria-label="Về khu khách của quán" className="shrink-0">
             <Logo />
           </button>
-          <nav aria-label="Khách hàng" className="flex min-w-0 flex-1 justify-center gap-1 overflow-x-auto">
+          <nav aria-label="Khách hàng" className="flex min-w-0 flex-1 flex-wrap justify-center gap-1">
             {links.map((l) => {
               const current = l.page === page || (l.page === "guest-menu" && onDineIn)
               return (

@@ -52,7 +52,7 @@ export interface BrandCard {
   branchCount: number
 }
 
-/** Legacy self-serve payload (API still exists). Public UI now uses contact/consult leads instead. */
+/** Self-serve registration of a brand: the owner picks a plan, pays its fee by bank transfer and then registers. */
 export interface RegisterBrandInput {
   brandName: string
   code: string
@@ -178,6 +178,25 @@ export interface ContactInput {
   message: string
 }
 
+/** A bank-transfer (payOS) link for the fee of a plan, created before the brand registers. */
+export interface PlanPayment {
+  /** The payOS order code, as text; sent back as `paymentReference` when registering. */
+  reference: string
+  amount: number
+  checkoutUrl: string
+  /** VietQR payload a banking app can scan; may be missing, then the checkout link is the way to pay. */
+  qrPayload?: string
+  expiresAtUtc: string
+}
+
+export type PlanPaymentState = "pending" | "paid" | "failed"
+
+export interface PlanPaymentStatus {
+  reference: string
+  status: PlanPaymentState
+  amount: number
+}
+
 const mockPublicApi = {
   plans: () => http.get<Plan[]>(`${PUB}/plans`, { anonymous: true }),
   brands: () => http.get<BrandCard[]>(`${PUB}/brands`, { anonymous: true }),
@@ -185,6 +204,9 @@ const mockPublicApi = {
   qrBrand: (token: string) => http.get<{ token: string; tenantSlug: string; brandName: string; branchId: string }>(`${PUB}/qr/${token}`, { anonymous: true }),
   contact: (body: ContactInput) => http.post<{ received: true }>(`${PUB}/contact`, body, { anonymous: true }),
   registerBrand: (body: RegisterBrandInput) => http.post<{ code: string; message: string }>(`${PUB}/register-brand`, body, { anonymous: true }),
+  createPlanPayment: (planId: string) => http.post<PlanPayment>("/payments/plan-payments", { planId }, { anonymous: true }),
+  planPaymentStatus: (reference: string, planId: string) =>
+    http.get<PlanPaymentStatus>(`/payments/plan-payments/${encodeURIComponent(reference)}`, { query: { planId }, anonymous: true }),
 }
 
 const mockPlatformApi = {

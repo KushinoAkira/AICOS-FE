@@ -1,0 +1,300 @@
+import { useEffect, useRef, useState } from "react"
+import { useMutation, useQuery } from "@tanstack/react-query"
+import { QRCodeSVG } from "qrcode.react"
+import type { Page } from "../../App"
+import { PublicPage } from "../../components/PublicChrome"
+import { PasswordMeter } from "../../components/PasswordStrength"
+import { Banner, Button, Field, PasswordField } from "../../components/ui"
+import { ApiError } from "../../lib/api/http"
+import { publicApi, type Plan, type PlanPayment } from "../../lib/api/platform"
+import { formatVND } from "../../lib/format"
+import { EMPTY_FORM, forgetPayment, readSavedPayment, savePayment, slugify, validateInfo, type Errors, type Form } from "../../lib/registerBrand"
+
+type Step = "plan" | "info" | "pay" | "done"
+
+const errorText = (e: unknown, fallback: string) => (e instanceof ApiError ? e.message : fallback)
+
+function StepBar({ step, paid }: { step: Step; paid: boolean }) {
+  const steps: { id: Step; label: string }[] = [
+    { id: "plan", label: "Chọn gói" },
+    { id: "info", label: "Thông tin quán" },
+    ...(paid ? [{ id: "pay" as const, label: "Thanh toán" }] : []),
+  ]
+  const at = steps.findIndex((s) => s.id === step)
+  return (
+    <ol className="flex flex-wrap items-center gap-2 text-sm" aria-label="Các bước đăng ký">
+      {steps.map((s, i) => (
+        <li
+          key={s.id}
+          aria-current={s.id === step ? "step" : undefined}
+          className={`rounded-full px-3 py-1 ${i === at ? "bg-terracotta text-white" : i < at || step === "done" ? "bg-sand text-text-primary" : "bg-sand/60 text-text-secondary"}`}
+        >
+          {i + 1}. {s.label}
+        </li>
+      ))}
+    </ol>
+  )
+}
+
+/** Self-serve registration: pick a plan, fill in the brand, pay the plan fee by bank transfer (payOS), and wait for AICOS to approve. */
+export default function RegisterBrandWizard({ navigate, onConsult, initialPlanId }: { navigate: (p: Page) => void; onConsult: () => void; initialPlanId?: string }) {
+  const [step, setStep] = useState<Step>("plan")
+  const [planId, setPlanId] = useState<string | undefined>(initialPlanId)
+  const [form, setForm] = useState<Form>(EMPTY_FORM)
+  const [codeTouched, setCodeTouched] = useState(false)
+  const [errors, setErrors] = useState<Errors>({})
+  const [payment, setPayment] = useState<PlanPayment | null>(null)
+  const plans = useQuery({ queryKey: ["public", "plans"], queryFn: publicApi.plans, retry: 1 })
+  const plan: Plan | undefined = plans.data?.find((p) => p.id === planId)
+  const needsPayment = (plan?.monthlyFee ?? 0) > 0
+
+  useEffect(() => { window.scrollTo(0, 0) }, [step])
+
+  const set = <K extends keyof Form>(k: K, v: Form[K]) => setForm((f) => ({ ...f, [k]: v }))
+  const setBrandName = (name: string) => setForm((f) => ({ ...f, brandName: name, code: codeTouched ? f.code : slugify(name) }))
+
+  const register = useMutation({
+    mutationFn: (paymentReference?: string) =>
+      publicApi.registerBrand({
+        brandName: form.brandName.trim(), code: form.code, ownerFullName: form.ownerFullName.trim(), email: form.email.trim(), phone: form.phone,
+        password: form.password, confirmPassword: form.confirmPassword, description: form.description.trim(), planId, paymentReference,
+      }),
+    onSuccess: () => { forgetPayment(); setStep("done") },
+  })
+
+  const createPayment = useMutation({
+    mutationFn: (id: string) => publicApi.createPlanPayment(id),
+    onSuccess: (p, id) => { savePayment(id, p); setPayment(p) },
+  })
+
+  const status = useQuery({
+    queryKey: ["public", "plan-payment", payment?.reference, planId],
+    queryFn: () => publicApi.planPaymentStatus(payment!.reference, planId!),
+    enabled: step === "pay" && !!payment && !!planId,
+    refetchInterval: (q) => (q.state.data === undefined || q.state.data.status === "pending" ? 3000 : false),
+    retry: 2,
+  })
+  const state = status.data?.status
+
+  // Once the bank transfer arrived the registration is sent by itself, once.
+  const sent = useRef(false)
+  const { mutate: sendRegistration } = register
+  useEffect(() => {
+    if (step === "pay" && state === "paid" && payment && !sent.current) {
+      sent.current = true
+      sendRegistration(payment.reference)
+    }
+  }, [step, state, payment, sendRegistration])
+
+  const submitInfo = () => {
+    const found = validateInfo(form)
+    setErrors(found)
+    if (Object.keys(found).length > 0 || !planId) return
+    if (!needsPayment) {
+      register.mutate(undefined)
+      return
+    }
+    sent.current = false
+    register.reset()
+    const saved = readSavedPayment(planId)
+    if (saved) setPayment(saved)
+    else { setPayment(null); createPayment.mutate(planId) }
+    setStep("pay")
+  }
+
+  const newPaymentLink = () => {
+    if (!planId) return
+    forgetPayment()
+    sent.current = false
+    register.reset()
+    setPayment(null)
+    createPayment.mutate(planId)
+  }
+
+  return (
+    <PublicPage navigate={navigate} uc="UC-05">
+      <div className="mx-auto max-w-5xl px-4 py-12 sm:px-8">
+        <h1 className="type-title text-4xl text-text-primary">Đăng ký quán trên AICOS</h1>
+        <p className="type-lead mt-4 max-w-2xl text-text-secondary">
+          Chọn gói, tạo tài khoản chủ quán và thanh toán phí gói bằng chuyển khoản. Sau khi AICOS duyệt, bạn đăng nhập và cấu hình quán.
+        </p>
+
+        <div className="mt-8"><StepBar step={step} paid={needsPayment || !plan} /></div>
+
+        <section aria-label="Đăng ký quán" className="mt-6 rounded-[16px] border border-border bg-surface p-6">
+          {step === "plan" && (
+            <div>
+              <h2 className="font-serif text-xl">Chọn gói dịch vụ</h2>
+              {plans.isError && <Banner>Chưa tải được danh sách gói. Hãy tải lại trang.</Banner>}
+              <ul className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                {(plans.data ?? []).map((p) => {
+                  const on = planId === p.id
+                  return (
+                    <li key={p.id}>
+                      <button
+                        type="button"
+                        aria-pressed={on}
+                        onClick={() => setPlanId(p.id)}
+                        className={`h-full w-full rounded-[12px] border-2 bg-surface p-4 text-left transition-colors ${on ? "border-terracotta" : "border-border hover:border-text-secondary"}`}
+                      >
+                        <span className="block font-medium text-text-primary">{p.name}</span>
+                        <span className="mt-1 block text-lg font-semibold">{p.monthlyFee > 0 ? `${formatVND(p.monthlyFee)}/tháng` : "Miễn phí"}</span>
+                        <span className="mt-1 block text-sm text-text-secondary">
+                          Tối đa {p.maxBranches || "không giới hạn"} chi nhánh · {p.maxUsers || "không giới hạn"} tài khoản nhân sự
+                        </span>
+                        {p.description && <span className="mt-1 block text-sm text-text-secondary">{p.description}</span>}
+                      </button>
+                    </li>
+                  )
+                })}
+              </ul>
+              <div className="mt-6 flex flex-wrap items-center gap-3">
+                <Button onClick={() => setStep("info")} disabled={!plan} className="min-h-11">Tiếp tục</Button>
+                <button type="button" className="text-sm underline underline-offset-2" onClick={onConsult}>Cần tư vấn trước? Gửi yêu cầu để AICOS gọi lại</button>
+              </div>
+            </div>
+          )}
+
+          {step === "info" && plan && (
+            <form noValidate onSubmit={(e) => { e.preventDefault(); submitInfo() }} className="space-y-4">
+              <Banner tone="success">
+                Gói đã chọn: <b>{plan.name}</b> ({plan.monthlyFee > 0 ? `${formatVND(plan.monthlyFee)}/tháng` : "miễn phí"}).{" "}
+                <button type="button" className="underline underline-offset-2" onClick={() => setStep("plan")}>Đổi gói</button>
+              </Banner>
+              {register.isError && <Banner>{errorText(register.error, "Chưa gửi được đăng ký. Hãy thử lại.")}</Banner>}
+              <Field label="Tên thương hiệu / quán" value={form.brandName} error={errors.brandName} onChange={(e) => setBrandName(e.target.value)} />
+              <Field
+                label="Mã thương hiệu"
+                hint="Dùng làm địa chỉ của quán, không đổi được sau này"
+                value={form.code}
+                error={errors.code}
+                onChange={(e) => { setCodeTouched(true); set("code", e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, "").slice(0, 50)) }}
+              />
+              <div className="grid gap-4 sm:grid-cols-2">
+                <Field label="Họ tên chủ quán" autoComplete="name" value={form.ownerFullName} error={errors.ownerFullName} onChange={(e) => set("ownerFullName", e.target.value)} />
+                <Field
+                  label="Số điện thoại"
+                  type="tel"
+                  inputMode="tel"
+                  autoComplete="tel"
+                  value={form.phone}
+                  error={errors.phone}
+                  onChange={(e) => set("phone", e.target.value.replace(/\D/g, "").slice(0, 10))}
+                />
+              </div>
+              <Field label="Email đăng nhập" type="email" autoComplete="email" value={form.email} error={errors.email} onChange={(e) => set("email", e.target.value)} />
+              <div className="grid gap-4 sm:grid-cols-2">
+                <div>
+                  <PasswordField label="Mật khẩu" autoComplete="new-password" value={form.password} error={errors.password} onChange={(e) => set("password", e.target.value)} />
+                  <PasswordMeter password={form.password} />
+                </div>
+                <PasswordField label="Nhập lại mật khẩu" autoComplete="new-password" value={form.confirmPassword} error={errors.confirmPassword} onChange={(e) => set("confirmPassword", e.target.value)} />
+              </div>
+              <div>
+                <label htmlFor="brand-description" className="mb-1.5 block text-sm font-medium">
+                  Giới thiệu quán <span className="font-normal text-text-secondary">(không bắt buộc)</span>
+                </label>
+                <textarea
+                  id="brand-description"
+                  rows={3}
+                  maxLength={500}
+                  value={form.description}
+                  onChange={(e) => set("description", e.target.value)}
+                  className="w-full resize-y rounded-[10px] border border-border bg-surface px-4 py-3 text-sm outline-none focus:border-terracotta"
+                />
+              </div>
+              <div className="flex flex-wrap items-center gap-3">
+                <Button type="button" variant="secondary" onClick={() => setStep("plan")} className="min-h-11">Quay lại</Button>
+                <Button type="submit" loading={register.isPending} className="min-h-11">
+                  {needsPayment ? "Tiếp tục thanh toán" : "Gửi đăng ký"}
+                </Button>
+              </div>
+            </form>
+          )}
+
+          {step === "pay" && plan && (
+            <div>
+              <h2 className="font-serif text-xl">Thanh toán phí gói {plan.name}</h2>
+
+              {createPayment.isPending && <p className="mt-4 text-sm text-text-secondary" role="status">Đang tạo mã thanh toán…</p>}
+              {createPayment.isError && (
+                <div className="mt-4 space-y-3">
+                  <Banner>{errorText(createPayment.error, "Chưa tạo được mã thanh toán. Hãy thử lại.")}</Banner>
+                  <div className="flex gap-3">
+                    <Button variant="secondary" onClick={() => setStep("info")}>Quay lại</Button>
+                    <Button onClick={newPaymentLink}>Thử lại</Button>
+                  </div>
+                </div>
+              )}
+
+              {payment && state !== "failed" && (
+                <div className="mt-4 grid gap-6 sm:grid-cols-[240px_1fr]">
+                  <div className="mx-auto rounded-[12px] border border-border bg-white p-3 shadow-sm" data-testid="plan-qr">
+                    <QRCodeSVG
+                      value={payment.qrPayload || payment.checkoutUrl}
+                      size={216}
+                      marginSize={2}
+                      aria-label={`Mã QR chuyển khoản ${formatVND(payment.amount)}`}
+                    />
+                  </div>
+                  <div className="space-y-3 text-sm">
+                    <p>Quét mã bằng ứng dụng ngân hàng và chuyển đúng <b>{formatVND(payment.amount)}</b>. Nội dung chuyển khoản đã có sẵn trong mã.</p>
+                    {state === "paid" ? (
+                      <Banner tone="success">{register.isError ? "Đã nhận tiền." : "Đã nhận tiền. Đang gửi đăng ký…"}</Banner>
+                    ) : (
+                      <p role="status" className="text-text-secondary">Đang chờ tiền về — trang tự cập nhật, không cần tải lại.</p>
+                    )}
+                    <p>
+                      <a href={payment.checkoutUrl} target="_blank" rel="noreferrer" className="underline underline-offset-2">Mở trang thanh toán payOS</a>
+                      {" "}nếu không quét được mã.
+                    </p>
+                    <p className="text-text-secondary">
+                      Giữ nguyên trang này cho đến khi đăng ký xong. Mã có hiệu lực đến {new Date(payment.expiresAtUtc).toLocaleTimeString("vi-VN", { hour: "2-digit", minute: "2-digit" })}.
+                    </p>
+                  </div>
+                </div>
+              )}
+
+              {payment && state === "failed" && (
+                <div className="mt-4 space-y-3">
+                  <Banner>Mã thanh toán đã hủy hoặc hết hạn. Nếu bạn đã chuyển tiền, hãy liên hệ AICOS kèm mã <b>{payment.reference}</b>.</Banner>
+                  <Button onClick={newPaymentLink}>Tạo mã mới</Button>
+                </div>
+              )}
+
+              {register.isError && (
+                <div className="mt-4 space-y-3">
+                  <Banner>{errorText(register.error, "Đã nhận tiền nhưng chưa gửi được đăng ký.")} Khoản thanh toán được giữ lại, bạn không phải trả lại lần nữa.</Banner>
+                  <div className="flex flex-wrap gap-3">
+                    <Button variant="secondary" onClick={() => setStep("info")}>Sửa thông tin</Button>
+                    <Button onClick={() => payment && register.mutate(payment.reference)} loading={register.isPending}>Gửi lại đăng ký</Button>
+                  </div>
+                </div>
+              )}
+
+              {!register.isError && state !== "paid" && !createPayment.isError && (
+                <div className="mt-6">
+                  <Button variant="secondary" onClick={() => setStep("info")}>Quay lại sửa thông tin</Button>
+                </div>
+              )}
+            </div>
+          )}
+
+          {step === "done" && (
+            <div role="status" className="py-8 text-center">
+              <h2 className="type-title text-2xl text-text-primary">Đã nhận đăng ký</h2>
+              <p className="type-body mt-3 text-text-secondary">
+                {needsPayment ? "AICOS đã nhận được phí gói. " : ""}Chúng tôi sẽ duyệt đăng ký của <strong>{form.brandName.trim()}</strong> và gửi email tới <strong>{form.email.trim()}</strong>.
+                Sau khi được duyệt, bạn đăng nhập bằng email và mật khẩu vừa tạo.
+              </p>
+              <div className="mt-6 flex flex-wrap justify-center gap-3">
+                <Button variant="secondary" onClick={() => navigate("landing")}>Về trang chủ</Button>
+                <Button onClick={() => navigate("login")}>Đến trang đăng nhập</Button>
+              </div>
+            </div>
+          )}
+        </section>
+      </div>
+    </PublicPage>
+  )
+}

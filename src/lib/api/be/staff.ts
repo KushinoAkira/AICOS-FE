@@ -1,6 +1,6 @@
 import { http } from "../http"
 import { pickClosingShift } from "../../closingShift"
-import { shiftLabel, type CashClosing, type CashExpected, type HuntVoucher, type LoyaltyMe, type Notice, type Period, type Replacement, type Shift } from "../staff"
+import { shiftLabel, type TeamShift, type CashClosing, type CashExpected, type HuntVoucher, type LoyaltyMe, type Notice, type Period, type Replacement, type Shift } from "../staff"
 import { tokenStore } from "../tokenStore"
 import { bool, itemsOf, num, rec, recs, str, unsupported, ymd, type Raw } from "./util"
 
@@ -60,6 +60,14 @@ export const beStaffApi = {
     const [report, users] = await Promise.all([http.get<Raw>(`${W}/attendance/report`, { query: { from, to: addDays(from, 6) } }), userIdByEmployee()])
     // Each row of the report wraps the assignment; declined and replaced ones no longer belong on the roster.
     return recs(rec(report).rows).map((r) => rec(r.shift)).filter((a) => ["Assigned", "Confirmed"].includes(str(a.status))).map((a) => toShift(a, users))
+  },
+  /** Staff calendar of the branch: every colleague's registered or approved shift, name and role only. */
+  async team(from: string): Promise<TeamShift[]> {
+    return recs(itemsOf(await http.get<Raw[]>(`${W}/shift-assignments/team`, { query: { from, to: addDays(from, 6) } }))).map((a) => ({
+      id: str(a.id), workShiftId: str(a.workShiftId) || undefined, date: str(a.workDate).slice(0, 10), userName: str(a.employeeName),
+      role: str(a.role).toLowerCase() === "barista" ? "barista" : str(a.role).toLowerCase() === "cashier" ? "cashier" : null,
+      status: str(a.status).toLowerCase() as TeamShift["status"], isMine: bool(a.isMine),
+    }))
   },
   async assign(b: { date: string; period: Period; userId: string; workShiftId?: string }): Promise<Shift> {
     const [employees, shifts] = await Promise.all([http.get<Raw[]>(`${W}/employees`), http.get<Raw[]>(`${W}/work-shifts`)])

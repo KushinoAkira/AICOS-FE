@@ -60,9 +60,6 @@ export function DigitalPayment({ charges, check, simulate, onSettled }: {
                 <p className="mt-1 font-serif text-[2rem] font-semibold tabular-nums leading-none text-ink sm:text-[2.35rem]">
                   {formatVND(c.amount)}
                 </p>
-                <p className="mt-2 max-w-[16rem] text-[11px] leading-snug text-text-secondary">
-                  Số tiền đã gắn sẵn trong mã QR — khách quét bằng app ngân hàng, không nhập tay để tránh chuyển nhầm.
-                </p>
 
                 {c.bankQrPayload ? (
                   <div className="mt-4 rounded-[12px] border border-border bg-white p-3 shadow-sm">

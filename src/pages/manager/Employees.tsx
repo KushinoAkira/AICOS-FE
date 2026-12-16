@@ -124,7 +124,7 @@ export default function ManagerEmployees({ navigate }: { navigate: (p: Page) => 
   ]
 
   return (
-    <PageFrame page="manager-staff" navigate={navigate} uc="UC-27" eyebrow="Nhân sự" title="Nhân sự" subtitle="Tài khoản và hồ sơ pha chế, thu ngân của chi nhánh." action={<Button onClick={() => open("new")}>Thêm nhân sự</Button>}>
+    <PageFrame page="manager-staff" navigate={navigate} uc="UC-27" eyebrow="Nhân sự" title="Nhân sự" action={<Button onClick={() => open("new")}>Thêm nhân sự</Button>}>
       <QueryBoundary query={users}>{() => <DataTable rows={rows} rowKey={(r) => r.user.id} columns={columns} emptyTitle="Chi nhánh chưa có nhân sự" />}</QueryBoundary>
 
       <Modal open={!!editing} title={editing === "new" ? "Thêm nhân sự" : "Sửa nhân sự"} onClose={() => setEditing(null)} footer={<><Button variant="secondary" onClick={() => setEditing(null)}>Hủy</Button><Button loading={save.isPending} onClick={submit}>Lưu</Button></>}>
@@ -158,7 +158,7 @@ export default function ManagerEmployees({ navigate }: { navigate: (p: Page) => 
           </div>
           <Field
             label={form.contractType === "FullTime" ? "Lương cơ bản (₫/tháng)" : "Đơn giá giờ (₫/giờ)"}
-            hint={form.contractType === "FullTime" ? "Lương tháng chia cho số ngày công chuẩn, nhân số ngày công hưởng lương. Để trống thì tính theo lương ngày chung của thương hiệu." : "Để trống thì tính theo đơn giá giờ chung của thương hiệu."}
+            hint={form.contractType === "FullTime" ? "Để trống để dùng mức chung của thương hiệu." : "Để trống để dùng mức chung của thương hiệu."}
             inputMode="numeric" value={form.pay} onChange={(e) => setForm({ ...form, pay: e.target.value.replace(/[^\d.]/g, "") })}
           />
           <div className="grid gap-3 sm:grid-cols-2">

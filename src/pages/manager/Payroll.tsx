@@ -69,7 +69,6 @@ export default function ManagerPayroll({ navigate }: { navigate: (p: Page) => vo
       uc="UC-32"
       eyebrow={isOwner ? "Thanh toán và gói" : "Nhân sự"}
       title={isOwner ? "Lương nhân viên" : "Bảng lương"}
-      subtitle={isOwner ? "Quản lý chi nhánh chốt và trả lương cho nhân viên. Bạn xem để kiểm tra." : "Tính từ chấm công đã duyệt và quy tắc lương của thương hiệu, rồi chốt và trả lương cho nhân viên."}
       action={
         <div className="flex flex-wrap gap-2">
           <Button variant="secondary" loading={exportWork.isPending} disabled={!ready} onClick={() => exportWork.mutate()}>Xuất chấm công</Button>

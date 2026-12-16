@@ -679,7 +679,7 @@ export const beSessionOpsApi: SessionOpsApi = {
           billId, sessionId, version: 0, fingerprint: "", editable: false, unavailable: true,
           unavailableMessage: "Backend chưa bật tách bill nháp (SplitBill).",
           lines: [], groups: [], allocatedSubtotal: 0, unallocatedSubtotal: 0, allocationComplete: false,
-          paymentBlockedReason: "Chỉ nhóm nháp — chưa thu tiền theo nhóm.",
+          paymentBlockedReason: "Chỉ nhóm nháp, chưa thu tiền theo nhóm.",
         }
       }
       throw e

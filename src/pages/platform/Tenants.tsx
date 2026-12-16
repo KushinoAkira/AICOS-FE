@@ -99,7 +99,7 @@ export default function PlatformTenants({ navigate }: { navigate: (p: Page) => v
   const approving = action?.status === "Active" && action.tenant.status === "Pending"
   const verb = (a: { tenant: Tenant; status: TenantStatus }) => a.status === "Active" ? (a.tenant.status === "Pending" ? "Duyệt đăng ký của" : "Kích hoạt lại") : a.status === "Suspended" ? "Tạm ngưng" : a.status === "Rejected" ? "Từ chối đăng ký của" : "Đóng"
   return (
-    <PlatformPage page="platform-tenants" navigate={navigate} uc="UC-05" title="Quản lý tenant" subtitle="Các thương hiệu đang dùng nền tảng." action={<Button onClick={() => setWizard(true)}>Tạo tenant</Button>}>
+    <PlatformPage page="platform-tenants" navigate={navigate} uc="UC-05" title="Quản lý tenant" action={<Button onClick={() => setWizard(true)}>Tạo tenant</Button>}>
       <QueryBoundary query={tenants}>{(rows) => {
         const pending = rows.filter((t) => t.status === "Pending").length
         const unpaid = rows.filter((t) => t.status === "AwaitingPayment").length

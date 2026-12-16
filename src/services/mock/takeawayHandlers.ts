@@ -53,7 +53,7 @@ function denyIfTenantSuspended(request: Request) {
   const slug = request.headers.get("x-tenant")
   const t = slug ? db.tenantBySlug(slug) : undefined
   if (t && (t.status === "Suspended" || t.status === "Closed")) {
-    return problem(403, "Thương hiệu đang tạm ngưng — không thể đặt mang đi")
+    return problem(403, "Thương hiệu đang tạm ngưng, không thể đặt mang đi")
   }
   return null
 }

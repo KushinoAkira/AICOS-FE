@@ -33,7 +33,7 @@ export function PasswordHints({ password }: { password: string }) {
         return (
           <li key={h.id} className={`text-xs ${ok ? "text-state-success" : "text-text-secondary"}`}>
             {ok ? "✓" : "○"} {h.label}
-            {h.optional && !ok ? " — khuyến nghị" : ""}
+            {h.optional && !ok ? ", khuyến nghị" : ""}
           </li>
         )
       })}

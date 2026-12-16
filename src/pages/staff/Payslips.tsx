@@ -48,7 +48,7 @@ export default function MyPayslips({ navigate }: { navigate: (p: Page) => void }
 
   const acc = account.data
   return (
-    <PageFrame page="my-payslips" navigate={navigate} uc="UC-32" title="Phiếu lương" subtitle="Lương của bạn theo từng kỳ quản lý đã chốt.">
+    <PageFrame page="my-payslips" navigate={navigate} uc="UC-32" title="Phiếu lương">
       <div className="mb-8 grid gap-4 lg:grid-cols-[1fr_2fr]">
         <Card>
           <div className="flex items-start justify-between gap-3">

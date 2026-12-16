@@ -41,6 +41,21 @@ describe("areaToView", () => {
   })
 })
 
+describe("areaToView zones", () => {
+  it("scales zone facilities in cells even when tables use layout units", () => {
+    const view = areaToView({
+      id: "a1",
+      name: "Tầng trệt",
+      sortOrder: 0,
+      tables: [{ tableCode: "A01", capacity: 4, positionX: 240, positionY: 600 }],
+      facilities: [{ type: "Outdoor", positionX: 2, positionY: 1, width: 12, height: 8, note: "Sân vườn" }],
+    })
+    const zone = view.layout.elements.find((e) => e.type === "zone")
+    expect(zone).toMatchObject({ label: "Sân vườn", x: 80, y: 40, w: 480, h: 320 })
+    expect(view.heightUnits).toBeGreaterThan(600)
+  })
+})
+
 describe("publicPlanToViews", () => {
   it("sorts areas by sortOrder", () => {
     const plan: PublicFloorPlanResponse = {

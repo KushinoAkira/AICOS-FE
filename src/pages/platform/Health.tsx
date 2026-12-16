@@ -11,7 +11,7 @@ const TONE: Record<HealthItem["status"], Tone> = { Up: "success", Degraded: "pen
 export default function PlatformHealth({ navigate }: { navigate: (p: Page) => void }) {
   const health = useQuery({ queryKey: ["platform", "health"], queryFn: platformApi.health, refetchInterval: 30_000 })
   return (
-    <PlatformPage page="platform-health" navigate={navigate} uc="UC-09" title="Sức khỏe hệ thống" subtitle="Tự làm mới mỗi 30 giây."
+    <PlatformPage page="platform-health" navigate={navigate} uc="UC-09" title="Sức khỏe hệ thống"
       action={<Button variant="secondary" loading={health.isFetching} onClick={() => void health.refetch()}>Làm mới</Button>}>
       <QueryBoundary query={health}>
         {(rows) => (

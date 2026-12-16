@@ -14,7 +14,7 @@ export default function BranchPickupPage({ navigate }: { navigate: (p: Page) => 
   const branchId = user?.branchId
   const query = useQuery({ queryKey: ["branch", branchId, "pickup"], queryFn: () => brandApi.branchPickup(branchId!), enabled: !!branchId })
   return (
-    <PageFrame page="branch-pickup" navigate={navigate} uc="UC-21" title="Khung giờ lấy hàng" subtitle="Mặc định do thương hiệu đặt. Bạn có thể ghi đè riêng cho chi nhánh này.">
+    <PageFrame page="branch-pickup" navigate={navigate} uc="UC-21" title="Khung giờ lấy hàng">
       {!branchId ? <EmptyState title="Tài khoản chưa gán chi nhánh" description="Liên hệ quản trị thương hiệu để được gán chi nhánh." /> : (
         <QueryBoundary query={query}>{(data) => <Editor key={JSON.stringify(data)} data={data} branchId={branchId} />}</QueryBoundary>
       )}

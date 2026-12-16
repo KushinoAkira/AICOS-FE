@@ -97,9 +97,7 @@ export default function CustomerForYou({ navigate }: { navigate: (p: Page) => vo
 
       <section aria-labelledby="ai-picks">
         <h2 id="ai-picks" className="mb-1 font-serif text-xl text-text-primary">Gợi ý thêm</h2>
-        <p className="mb-5 text-sm text-text-secondary">
-          Dựa trên món bạn từng gọi và menu tại {branch?.name ?? "chi nhánh đang chọn"} — không lấy món của quán khác.
-        </p>
+<div className="mb-5" />
         <QueryBoundary query={picks}>
           {(rows) => {
             const extra = rows.filter((r) => !often.some((o) => o.product.id === r.productId))

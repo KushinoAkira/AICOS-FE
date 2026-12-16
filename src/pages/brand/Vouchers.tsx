@@ -137,7 +137,7 @@ export default function BrandVouchers({ navigate }: { navigate: (p: Page) => voi
   ]
 
   return (
-    <PageFrame page="brand-promotions" navigate={navigate} uc="UC-17" eyebrow="Bán hàng" title="Khuyến mãi" subtitle="Voucher hết hạn, hết lượt hoặc sai điều kiện sẽ bị từ chối khi khách áp dụng." action={<div className="flex flex-wrap gap-2"><Button variant="secondary" onClick={() => setAllOpen(true)}>Dùng ở mọi chi nhánh</Button><Button onClick={() => { setEditing(null); setForm(emptyForm()); setError(null); setOpen(true) }}>Tạo voucher</Button></div>}>
+    <PageFrame page="brand-promotions" navigate={navigate} uc="UC-17" eyebrow="Bán hàng" title="Khuyến mãi" action={<div className="flex flex-wrap gap-2"><Button variant="secondary" onClick={() => setAllOpen(true)}>Dùng ở mọi chi nhánh</Button><Button onClick={() => { setEditing(null); setForm(emptyForm()); setError(null); setOpen(true) }}>Tạo voucher</Button></div>}>
       <QueryBoundary query={vouchers}>{(rows) => <DataTable rows={rows} rowKey={(v) => v.id} columns={columns} emptyTitle="Chưa có voucher nào" />}</QueryBoundary>
       <ConfirmDialog open={!!deleting} danger title={`Xóa voucher ${deleting?.code ?? ""}?`} confirmLabel={remove.isPending ? "Đang xóa…" : "Xóa vĩnh viễn"}
         message={deleting?.hunt
@@ -160,8 +160,7 @@ export default function BrandVouchers({ navigate }: { navigate: (p: Page) => voi
           {error && <Banner>{error}</Banner>}
           {editing && <p className="text-sm text-text-secondary">Mã và loại voucher giữ nguyên. {editing.hunt?.claimed ? `${editing.hunt.claimed} mã khách đã lấy giữ điều kiện cũ.` : ""}</p>}
           <Field label="Mã voucher" value={form.code} disabled={!!editing} maxLength={form.hunt === "1" ? 25 : 30} placeholder="Ví dụ: GIAM20K, TRADAO10, SAN10DON"
-            onChange={(e) => setForm({ ...form, code: e.target.value.toUpperCase().replace(/\s+/g, "-").replace(/[^A-Z0-9-]/g, "") })}
-            hint="Đặt ngắn, dễ nhớ, nói lên ưu đãi: chữ không dấu, số và dấu gạch ngang. Để trống thì hệ thống tự tạo mã." />
+            onChange={(e) => setForm({ ...form, code: e.target.value.toUpperCase().replace(/\s+/g, "-").replace(/[^A-Z0-9-]/g, "") })} hint="Để trống để tự tạo mã." />
           <div className="grid grid-cols-2 gap-3">
             <Select
               label="Loại giảm"

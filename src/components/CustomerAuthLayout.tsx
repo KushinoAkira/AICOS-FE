@@ -34,7 +34,7 @@ export function CustomerAuthLayout({
   footer,
 }: {
   title: string
-  subtitle: string
+  subtitle?: string
   children: ReactNode
   footer?: ReactNode
 }) {
@@ -55,7 +55,7 @@ export function CustomerAuthLayout({
               Quán nào cũng là <em className="text-terracotta italic">quán&nbsp;quen</em>
             </p>
             <p className="type-body mt-5 max-w-md text-on-dark-muted">
-              {protectOrphans("Một tài khoản cho mọi thương hiệu cà phê trên AICOS — đặt mang đi, quét QR tại bàn, tích điểm riêng từng quán.")}
+              {protectOrphans("Một tài khoản cho mọi quán cà phê trên AICOS.")}
             </p>
           </div>
         </div>
@@ -69,7 +69,7 @@ export function CustomerAuthLayout({
             </Link>
           </div>
           <h1 className="type-title mb-4 text-[1.85rem] text-text-primary sm:text-[2rem]">{title}</h1>
-          <p className="type-body mb-12 text-text-secondary">{subtitle}</p>
+          {subtitle ? <p className="type-body mb-12 text-text-secondary">{subtitle}</p> : <div className="mb-8" />}
           {children}
           {footer}
         </div>

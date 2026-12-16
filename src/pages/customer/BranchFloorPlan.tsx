@@ -80,6 +80,7 @@ export default function BranchFloorPlan({
           value={branchId}
           onChange={pickBranch}
           label="Chi nhánh"
+          hint=""
         />
       )}
       {branchId && planQ.isPending && <LoadingState label="Đang tải sơ đồ…" />}

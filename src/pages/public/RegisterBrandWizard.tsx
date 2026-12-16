@@ -149,7 +149,7 @@ export default function RegisterBrandWizard({ navigate, onConsult, initialPlanId
               </ul>
               <div className="mt-6 flex flex-wrap items-center gap-3">
                 <Button onClick={() => setStep("info")} disabled={!plan} className="min-h-11">Tiếp tục</Button>
-                <button type="button" className="text-sm underline underline-offset-2" onClick={onConsult}>Cần tư vấn trước? Gửi yêu cầu để AICOS gọi lại</button>
+                <Button variant="secondary" onClick={onConsult} className="min-h-11">Cần tư vấn trước? Gửi yêu cầu để AICOS gọi lại</Button>
               </div>
             </div>
           )}

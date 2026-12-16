@@ -117,9 +117,6 @@ export default function RegisterBrandWizard({ navigate, onConsult, initialPlanId
     <PublicPage navigate={navigate} uc="UC-05">
       <div className="mx-auto max-w-5xl px-4 py-12 sm:px-8">
         <h1 className="type-title text-4xl text-text-primary">Đăng ký quán trên AICOS</h1>
-        <p className="type-lead mt-4 max-w-2xl text-text-secondary">
-          Chọn gói, tạo tài khoản chủ quán và thanh toán phí gói bằng chuyển khoản. Sau khi AICOS duyệt, bạn đăng nhập và cấu hình quán.
-        </p>
 
         <div className="mt-8"><StepBar step={step} paid={needsPayment || !plan} /></div>
 

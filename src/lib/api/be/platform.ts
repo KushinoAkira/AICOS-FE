@@ -1,5 +1,5 @@
 import { http } from "../http"
-import type { BrandCard, BrandPublic, ContactInput, Lead, RegisterBrandInput, HealthItem, PaymentProvider, Plan, PlatformAuditEntry, ProviderInput, RevenuePoint, RevenueReport, Subscription, SubscriptionPaymentInput, Tenant, TenantInput, TenantStatus } from "../platform"
+import type { BrandCard, BrandPublic, ContactInput, Lead, PlanPayment, PlanPaymentState, PlanPaymentStatus, RegisterBrandInput, HealthItem, PaymentProvider, Plan, PlatformAuditEntry, ProviderInput, RevenuePoint, RevenueReport, Subscription, SubscriptionPaymentInput, Tenant, TenantInput, TenantStatus } from "../platform"
 import { bool, itemsOf, num, randomPassword, rec, recs, str, unsupported, type Raw } from "./util"
 
 /** Real backend, SuperAdmin side (reference section 1 "Nền tảng", section 6 providers). Ids of subscriptions are tenant ids. */
@@ -136,6 +136,17 @@ export const bePublicApi = {
   async registerBrand(b: RegisterBrandInput): Promise<{ code: string; message: string }> {
     const r = rec(await http.post<Raw>(`${ID}/auth/register-brand`, { ...b, phone: b.phone || null, description: b.description || null, planId: b.planId || null, paymentReference: b.paymentReference || null }, { anonymous: true }))
     return { code: str(r.code), message: str(r.message) }
+  },
+  /** Creates the payOS link for the fee of a plan; the amount is decided by the server from the plan, never by the caller. */
+  async createPlanPayment(planId: string): Promise<PlanPayment> {
+    const r = rec(await http.post<Raw>("/payments/plan-payments", { planId }, { anonymous: true }))
+    return { reference: str(r.reference), amount: num(r.amount), checkoutUrl: str(r.checkoutUrl), qrPayload: str(r.qrPayload) || undefined, expiresAtUtc: str(r.expiresAtUtc) }
+  },
+  /** Whether payOS holds the full fee for that link. */
+  async planPaymentStatus(reference: string, planId: string): Promise<PlanPaymentStatus> {
+    const r = rec(await http.get<Raw>(`/payments/plan-payments/${encodeURIComponent(reference)}`, { query: { planId }, anonymous: true }))
+    const status = str(r.status)
+    return { reference: str(r.reference) || reference, status: (status === "paid" || status === "failed" ? status : "pending") as PlanPaymentState, amount: num(r.amount) }
   },
   /** Resolve path-tenant slug for a table QR token (main). */
   qrBrand: async (token: string): Promise<{ token: string; tenantSlug: string; brandName: string; branchId: string }> => ({

@@ -1,0 +1,96 @@
+// @vitest-environment jsdom
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
+import { cleanup, render, screen, waitFor } from "@testing-library/react"
+import userEvent from "@testing-library/user-event"
+import { MemoryRouter } from "react-router"
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
+import { publicApi, type Plan } from "../../lib/api/platform"
+import RegisterBrandWizard from "./RegisterBrandWizard"
+
+// The site header needs the sign-in context, which is not what this test is about.
+vi.mock("../../components/PublicChrome", () => ({ PublicPage: ({ children }: { children: React.ReactNode }) => <main>{children}</main> }))
+
+const plan = (over: Partial<Plan>): Plan => ({ id: "p1", name: "Gói Quán", monthlyFee: 490_000, billingCycle: "Monthly", maxBranches: 1, maxUsers: 10, ...over })
+const paymentLink = { reference: "9007199254000001", amount: 490_000, checkoutUrl: "https://pay.payos.vn/web/x", qrPayload: "00020101", expiresAtUtc: "2099-01-01T00:00:00Z" }
+
+function open() {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+  return render(
+    <QueryClientProvider client={client}>
+      <MemoryRouter>
+        <RegisterBrandWizard navigate={vi.fn()} onConsult={vi.fn()} />
+      </MemoryRouter>
+    </QueryClientProvider>,
+  )
+}
+
+async function fillForm(user: ReturnType<typeof userEvent.setup>) {
+  await user.type(screen.getByLabelText("Tên thương hiệu / quán"), "Cà Phê Sài Gòn")
+  await user.type(screen.getByLabelText("Họ tên chủ quán"), "Nguyễn Văn Chủ")
+  await user.type(screen.getByLabelText("Số điện thoại"), "0901234567")
+  await user.type(screen.getByLabelText("Email đăng nhập"), "chu@cafe.vn")
+  await user.type(screen.getByLabelText("Mật khẩu"), "Secret123")
+  await user.type(screen.getByLabelText("Nhập lại mật khẩu"), "Secret123")
+}
+
+beforeEach(() => { sessionStorage.clear(); window.scrollTo = vi.fn() })
+afterEach(() => { cleanup(); vi.restoreAllMocks() })
+
+describe("RegisterBrandWizard", () => {
+  it("shows the transfer QR for a paid plan and registers by itself once the payment arrived", async () => {
+    vi.spyOn(publicApi, "plans").mockResolvedValue([plan({})])
+    const create = vi.spyOn(publicApi, "createPlanPayment").mockResolvedValue(paymentLink)
+    vi.spyOn(publicApi, "planPaymentStatus").mockResolvedValue({ reference: paymentLink.reference, status: "paid", amount: 490_000 })
+    const register = vi.spyOn(publicApi, "registerBrand").mockResolvedValue({ code: "ca-phe-sai-gon", message: "ok" })
+    const user = userEvent.setup()
+    open()
+
+    await user.click(await screen.findByRole("button", { name: /Gói Quán/ }))
+    await user.click(screen.getByRole("button", { name: "Tiếp tục" }))
+    expect(screen.getByLabelText<HTMLInputElement>("Mã thương hiệu").value).toBe("")
+    await fillForm(user)
+    expect(screen.getByLabelText<HTMLInputElement>("Mã thương hiệu").value).toBe("ca-phe-sai-gon")
+    await user.click(screen.getByRole("button", { name: "Tiếp tục thanh toán" }))
+
+    await waitFor(() => expect(create).toHaveBeenCalledWith("p1"))
+    await waitFor(() => expect(register).toHaveBeenCalledTimes(1))
+    expect(register.mock.calls[0]![0]).toMatchObject({ planId: "p1", paymentReference: "9007199254000001", code: "ca-phe-sai-gon", email: "chu@cafe.vn" })
+    expect(await screen.findByText("Đã nhận đăng ký")).toBeTruthy()
+    expect(sessionStorage.getItem("aicos.planPayment")).toBeNull()
+  })
+
+  it("does not register while the transfer has not arrived", async () => {
+    vi.spyOn(publicApi, "plans").mockResolvedValue([plan({})])
+    vi.spyOn(publicApi, "createPlanPayment").mockResolvedValue(paymentLink)
+    vi.spyOn(publicApi, "planPaymentStatus").mockResolvedValue({ reference: paymentLink.reference, status: "pending", amount: 490_000 })
+    const register = vi.spyOn(publicApi, "registerBrand").mockResolvedValue({ code: "x", message: "ok" })
+    const user = userEvent.setup()
+    open()
+
+    await user.click(await screen.findByRole("button", { name: /Gói Quán/ }))
+    await user.click(screen.getByRole("button", { name: "Tiếp tục" }))
+    await fillForm(user)
+    await user.click(screen.getByRole("button", { name: "Tiếp tục thanh toán" }))
+
+    expect(await screen.findByText(/Đang chờ tiền về/)).toBeTruthy()
+    expect(screen.getByTestId("plan-qr")).toBeTruthy()
+    expect(register).not.toHaveBeenCalled()
+  })
+
+  it("registers a free plan straight away, without a payment link", async () => {
+    vi.spyOn(publicApi, "plans").mockResolvedValue([plan({ id: "free", name: "Gói Thử", monthlyFee: 0 })])
+    const create = vi.spyOn(publicApi, "createPlanPayment")
+    const register = vi.spyOn(publicApi, "registerBrand").mockResolvedValue({ code: "x", message: "ok" })
+    const user = userEvent.setup()
+    open()
+
+    await user.click(await screen.findByRole("button", { name: /Gói Thử/ }))
+    await user.click(screen.getByRole("button", { name: "Tiếp tục" }))
+    await fillForm(user)
+    await user.click(screen.getByRole("button", { name: "Gửi đăng ký" }))
+
+    await waitFor(() => expect(register).toHaveBeenCalledTimes(1))
+    expect(register.mock.calls[0]![0].paymentReference).toBeUndefined()
+    expect(create).not.toHaveBeenCalled()
+  })
+})

@@ -8,6 +8,9 @@ import * as odb from "./orderDb"
 const problem = (status: number, title: string, code?: string) => HttpResponse.json({ title, detail: title, code }, { status })
 const ok = <T,>(b: T) => HttpResponse.json(b as never)
 
+/** Mock plan payments: the first two status checks say pending, then the transfer "arrives". */
+const planPolls = new Map<string, number>()
+
 export const publicHandlers = [
   http.get("*/api/v1/public/plans", () => ok(db.plans)),
   http.post("*/api/v1/public/contact", async ({ request }) => {
@@ -31,6 +34,26 @@ export const publicHandlers = [
         description: t.applicantName ? undefined : undefined,
       }))
     return ok(list)
+  }),
+  http.post("*/api/v1/payments/plan-payments", async ({ request }) => {
+    const { planId } = (await request.json()) as { planId?: string }
+    const plan = db.plans.find((p) => p.id === planId)
+    if (!plan) return problem(422, "Gói này không còn được bán")
+    if (plan.monthlyFee <= 0) return problem(422, "Gói miễn phí không cần thanh toán")
+    await delay(300)
+    const reference = String(9007199254000000 + Math.floor(Math.random() * 1_000_000))
+    planPolls.set(reference, 0)
+    return ok({
+      reference, amount: plan.monthlyFee, checkoutUrl: "https://pay.payos.vn/web/mock", qrPayload: `mock-vietqr-${reference}`,
+      expiresAtUtc: new Date(Date.now() + 30 * 60_000).toISOString(),
+    })
+  }),
+  http.get("*/api/v1/payments/plan-payments/:reference", ({ params, request }) => {
+    const reference = String(params.reference)
+    const polls = (planPolls.get(reference) ?? 0) + 1
+    planPolls.set(reference, polls)
+    const plan = db.plans.find((p) => p.id === new URL(request.url).searchParams.get("planId"))
+    return ok({ reference, status: polls > 2 ? "paid" : "pending", amount: plan?.monthlyFee ?? 0 })
   }),
   http.post("*/api/v1/public/register-brand", async ({ request }) => {
     const b = (await request.json()) as { code: string; brandName?: string }

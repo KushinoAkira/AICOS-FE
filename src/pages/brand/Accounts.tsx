@@ -61,8 +61,7 @@ export default function BrandAccounts({ navigate }: { navigate: (p: Page) => voi
   ]
 
   return (
-    <PageFrame page="admin-users" navigate={navigate} uc="UC-13" eyebrow="Cửa hàng" title="Tài khoản" subtitle="Tạo tài khoản nhân sự, gán vai trò cố định và chi nhánh. Mở khóa tài khoản bị khóa do đăng nhập sai." action={<Button onClick={() => { setForm({ fullName: "", email: "", password: generateTempPassword(), role: "Cashier", branchId: "" }); setError(null); setOpen(true) }}>Tạo tài khoản</Button>}>
-      <QueryBoundary query={users}>{() => <DataTable rows={staff} rowKey={(u) => u.id} columns={columns} emptyTitle="Chưa có tài khoản nhân sự" />}</QueryBoundary>
+    <PageFrame page="admin-users" navigate={navigate} uc="UC-13" eyebrow="Cửa hàng" title="Tài khoản" action={<Button onClick={() => { setForm({ fullName: "", email: "", password: generateTempPassword(), role: "Cashier", branchId: "" }); setError(null); setOpen(true) }}>Tạo tài khoản</Button>}>      <QueryBoundary query={users}>{() => <DataTable rows={staff} rowKey={(u) => u.id} columns={columns} emptyTitle="Chưa có tài khoản nhân sự" />}</QueryBoundary>
 
       <Modal open={open} title="Tạo tài khoản" onClose={() => setOpen(false)} footer={<><Button variant="secondary" onClick={() => setOpen(false)}>Hủy</Button><Button loading={create.isPending} onClick={submit}>Tạo</Button></>}>
         <div className="space-y-4">

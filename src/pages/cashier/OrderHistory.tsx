@@ -13,7 +13,7 @@ export default function StaffOrderHistory({ navigate }: { navigate: (p: Page) =>
   const type = new URLSearchParams(window.location.search).get("type")
   const initialType: HistoryType = type === "takeaway" ? "takeaway" : "all"
   return (
-    <PageFrame page="staff-orders" navigate={navigate} uc="UC-46" title="Đơn hàng" subtitle="Tra cứu nhanh đơn của chi nhánh: tìm theo mã đơn, bàn hoặc món, lọc theo thời gian, loại và trạng thái.">
+    <PageFrame page="staff-orders" navigate={navigate} uc="UC-46" title="Đơn hàng">
       <WorkHistory shifts={mine.data ?? []} initialType={initialType} />
     </PageFrame>
   )

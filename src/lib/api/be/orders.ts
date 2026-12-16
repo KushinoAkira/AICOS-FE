@@ -160,7 +160,7 @@ export const beOrdersApi = {
     const branchId = tokenStore.get()?.user.branchId ?? getActiveBranchId() ?? ""
     const areas = recs(itemsOf(await http.get<Raw[]>("/tables/areas", { query: branchId ? { branchId } : undefined })))
     const area = areas.find((a) => str(a.id) === b.areaId) ?? areas[0]
-    if (!area) return unsupported("chưa có tầng nào — tạo tầng trong Sơ đồ tầng trước")
+    if (!area) return unsupported("chưa có tầng nào, tạo tầng trong Sơ đồ tầng trước")
     // The new table goes below what is already on that floor of the plan, so it never sits on top of another table.
     const onFloor = (await floorTables()).filter((x) => x.areaId === str(area.id)).map((x) => x.t)
     const ys = onFloor.map((t) => (typeof t.positionY === "number" ? t.positionY : 0))

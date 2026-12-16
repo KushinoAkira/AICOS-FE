@@ -27,7 +27,7 @@ export default function AdminSystemLogs({ navigate }: { navigate: (p: Page) => v
     { key: "d", header: "", className: "text-right", render: (a) => <Button variant="secondary" className="px-3 py-1.5 text-xs" onClick={() => setOpen(a)}>Chi tiết</Button> },
   ]
   return (
-    <PageFrame page="admin-logs" navigate={navigate} uc="UC-11" title="Nhật ký" subtitle="Lịch sử các thay đổi quan trọng trong thương hiệu. Không thể sửa hay xóa.">
+    <PageFrame page="admin-logs" navigate={navigate} uc="UC-11" title="Nhật ký">
       <div className="mb-6 flex flex-wrap items-end gap-3">
         <div className="w-64"><Field label="Hành động" placeholder="user.password_reset" value={action} onChange={(e) => { setAction(e.target.value); reset() }} /></div>
         <div className="w-40"><Field label="Từ ngày" type="date" value={from} onChange={(e) => { setFrom(e.target.value); reset() }} /></div>

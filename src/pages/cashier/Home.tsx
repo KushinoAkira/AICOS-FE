@@ -184,8 +184,8 @@ export default function CashierHome({ navigate }: { navigate: (p: Page, params?:
               </h2>
               <p className="max-w-md text-base leading-relaxed text-on-dark-muted">
                 {openShift
-                  ? `Vào ca ${formatDateTime(openShift.checkInAtUtc!)}. Bạn có thể tạo đơn và thu tiền — cuối ca bấm Chốt ca để đối soát két.`
-                  : "Nhận két và vào ca trước khi thu tiền. Mọi khoản thu trong ca sẽ được ghi nhận để chốt két cuối ca."}
+                  ? `Vào ca lúc ${formatDateTime(openShift.checkInAtUtc!)}.`
+                  : "Nhận két và vào ca trước khi thu tiền."}
               </p>
             </div>
 
@@ -306,7 +306,7 @@ export default function CashierHome({ navigate }: { navigate: (p: Page, params?:
               </span>
             </div>
             {dash.shiftsUnavailable ? (
-              <Banner>Backend chưa bật ca thu ngân (CashierShifts) — số liệu két tạm ẩn.</Banner>
+              <Banner>Chưa có dữ liệu két.</Banner>
             ) : money ? (
               <div className="space-y-4">
                 <div className="flex items-center gap-3 rounded-[18px] bg-[#F1E6D6] px-4 py-3.5">
@@ -384,7 +384,7 @@ export default function CashierHome({ navigate }: { navigate: (p: Page, params?:
               </span>
             </div>
             {dash.collectionsUnavailable ? (
-              <Banner>Reporting collections chưa bật — số liệu tạm ẩn, thao tác bàn vẫn bình thường.</Banner>
+              <Banner>Chưa có số liệu khoản thu.</Banner>
             ) : (
               <>
                 <CashierPaymentDonut breakdown={{ cash: dash.cashTotal, qr: dash.qrTotal, other: dash.otherTotal }} />
@@ -521,14 +521,6 @@ export default function CashierHome({ navigate }: { navigate: (p: Page, params?:
             <CashierActivityFeed items={activities} />
             <p className="text-xs text-text-secondary">Hoạt động vận hành không được cộng thêm vào khoản thu.</p>
           </section>
-        </div>
-
-        <div className="flex items-start gap-3.5 rounded-[20px] border border-[#F3D9B8] bg-[#FFF1E0] px-5 py-4 text-[14.5px] leading-relaxed text-[#5E4636] motion-safe:animate-[rise-in_0.55s_ease_both] [animation-delay:220ms]">
-          {ic("M20 11a8 8 0 00-14-4M4 4v4h4M4 13a8 8 0 0014 4M20 20v-4h-4", 22)}
-          <span>
-            Hub thu ngân đồng bộ với Mobile: ca thu ngân, cơ cấu khoản thu, bill chờ, hoạt động gần đây và lối vào chi tiết bàn / bill phiên. Khi
-            Reporting, Session Bill hoặc CashierShifts tắt, màn vẫn dùng thu theo đơn.
-          </span>
         </div>
       </div>
     </PageFrame>

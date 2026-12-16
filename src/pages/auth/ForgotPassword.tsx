@@ -39,7 +39,7 @@ export default function ForgotPassword({ navigate }: Props) {
   }
 
   return (
-    <AuthShell title="Khôi phục mật khẩu" subtitle="Nhập email đã đăng ký, chúng tôi sẽ gửi liên kết đặt lại mật khẩu (có hiệu lực 30 phút).">
+    <AuthShell title="Khôi phục mật khẩu" subtitle="Nhập email đã đăng ký để nhận liên kết đặt lại mật khẩu.">
       {sent ? (
         <div className="space-y-4">
           <Banner tone="success">Nếu có tài khoản với email <b>{email.trim()}</b>, mã đặt lại mật khẩu đã được gửi tới đó. Hãy kiểm tra hộp thư.</Banner>

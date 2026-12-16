@@ -148,7 +148,7 @@ function starBasedBrief(rows: Feedback[], withoutComment: number): FeedbackInsig
       title: `Điểm thấp theo sao (${negative} đơn 1 sao, ${neutral} đơn 2–3 sao)`,
       detail:
         "Mô hình đọc chữ chưa sẵn sàng nên báo cáo dựa trên số sao. Các dòng có chữ ở mức ≤3 sao cần đọc tay và trả lời trước.",
-      quotes: lowRows.slice(0, 3).map((r) => clipQuote(`${r.rating}★ — ${r.comment}`)),
+      quotes: lowRows.slice(0, 3).map((r) => clipQuote(`${r.rating}★: ${r.comment}`)),
       action: "Mở từng đánh giá ≤3 sao, xin lỗi ngắn và hỏi rõ món / ca / thời điểm để xử lý.",
       tone: negative > 0 ? "danger" : "warn",
       severity: negative > 0 ? "HIGH" : "MEDIUM",
@@ -157,7 +157,7 @@ function starBasedBrief(rows: Feedback[], withoutComment: number): FeedbackInsig
   if (unansweredLow > 0) {
     findings.push({
       title: `${unansweredLow} đánh giá ≤3 sao chưa được quán trả lời`,
-      detail: "Khách đã để điểm thấp nhưng chưa thấy phản hồi — dễ mất lòng và ảnh hưởng đánh giá sau này.",
+      detail: "Khách đã để điểm thấp nhưng chưa thấy phản hồi, dễ mất lòng và ảnh hưởng đánh giá sau này.",
       quotes: [],
       action: "Trả lời hết các đơn ≤3 sao trong ngày; ghi nhận lý do để bàn với ca trưởng.",
       tone: "warn",
@@ -168,12 +168,12 @@ function starBasedBrief(rows: Feedback[], withoutComment: number): FeedbackInsig
 
   const focus = findings.map((f) => `${f.title}: ${f.action}`)
   if (focus.length === 0 && positive > 0) {
-    focus.push("Khách đang hài lòng theo sao — giữ ổn định pha chế / phục vụ và tận dụng câu khen khi trả lời.")
+    focus.push("Khách đang hài lòng theo sao, giữ ổn định pha chế / phục vụ và tận dụng câu khen khi trả lời.")
   }
   if (withoutComment === rows.length && rows.length > 0) {
-    focus.push("Chưa có góp ý chữ — khuyến khích khách viết thêm khi đánh giá để AI phân tích sâu hơn.")
+    focus.push("Chưa có góp ý chữ, khuyến khích khách viết thêm khi đánh giá để AI phân tích sâu hơn.")
   } else if (withoutComment > 0) {
-    focus.push(`${withoutComment} phản hồi chỉ có sao — AI chỉ phân tích được các dòng có chữ.`)
+    focus.push(`${withoutComment} phản hồi chỉ có sao, AI chỉ phân tích được các dòng có chữ.`)
   }
 
   const headline =
@@ -181,7 +181,7 @@ function starBasedBrief(rows: Feedback[], withoutComment: number): FeedbackInsig
       ? "Chưa có phản hồi để tổng hợp."
       : withoutComment === rows.length
         ? `Có ${rows.length} phản hồi (điểm TB ${avg.toFixed(1)}★) nhưng khách chưa viết góp ý chữ để AI đọc.`
-        : `Báo cáo nhanh theo sao: TB ${avg.toFixed(1)}★ trên ${rows.length} phản hồi (${positive} tích cực, ${neutral} trung tính, ${negative} tiêu cực). Mô hình AI đọc chữ chưa sẵn sàng — vẫn ưu tiên xử lý các điểm thấp.`
+        : `Báo cáo nhanh theo sao: TB ${avg.toFixed(1)}★ trên ${rows.length} phản hồi (${positive} tích cực, ${neutral} trung tính, ${negative} tiêu cực). Mô hình AI đọc chữ chưa sẵn sàng: vẫn ưu tiên xử lý các điểm thấp.`
 
   return emptySummary({ headline, findings, focus, withoutComment })
 }
@@ -309,9 +309,9 @@ export function summarizeFeedbackAnalysis(
   const concernAspects = [...aspectMap.values()].filter((a) => a.concernIds.length > 0)
   const concernTotal = concernAspects.reduce((s, a) => s + a.concernIds.length, 0)
   if (bySentiment.negative > 0) {
-    headline += ` Có ${bySentiment.negative} góp ý mang sắc thái tiêu cực — phần dưới liệt kê nguyên văn và việc cần làm.`
+    headline += ` Có ${bySentiment.negative} góp ý mang sắc thái tiêu cực, phần dưới liệt kê nguyên văn và việc cần làm.`
   } else if (concernTotal > 0) {
-    headline += ` Có ${concernAspects.length} chủ đề khách nhắc theo hướng cần cải thiện (ồn, chờ, giá…) dù AI gắn trung tính — xem nguyên văn bên dưới.`
+    headline += ` Có ${concernAspects.length} chủ đề khách nhắc theo hướng cần cải thiện (ồn, chờ, giá…) dù AI gắn trung tính, xem nguyên văn bên dưới.`
   } else if (bySentiment.positive >= analyzed * 0.6) {
     headline += " Phần lớn khách đang khen; vẫn nên trả lời các điểm trung tính / chưa phản hồi."
   }
@@ -334,7 +334,7 @@ export function summarizeFeedbackAnalysis(
       title: `${iss.code} · ${iss.name} (${iss.ids.length} góp ý · mức ${severityLabel(iss.severity)})`,
       detail:
         iss.severity === "CRITICAL"
-          ? "Cảnh báo cần người xác minh — AI không tự kết luận sự cố sức khỏe / an toàn thực phẩm."
+          ? "Cảnh báo cần người xác minh, AI không tự kết luận sự cố sức khỏe / an toàn thực phẩm."
           : `KB gắn mã vận hành ${iss.code} từ bằng chứng trong góp ý (không suy diễn nguyên nhân nếu chưa đủ dữ liệu).`,
       quotes,
       action: iss.recommendation,
@@ -382,7 +382,7 @@ export function summarizeFeedbackAnalysis(
       detail:
         quotes.length > 0
           ? `Khách nhắc «${a.label}». PhoBERT + KB đối chiếu từ điển F&B; nguyên văn bên dưới để quản lý xử lý có bằng chứng.`
-          : `Khách gắn chủ đề «${a.label}» nhưng câu chữ ngắn — vẫn nên kiểm tra ca gần đây.`,
+          : `Khách gắn chủ đề «${a.label}» nhưng câu chữ ngắn, vẫn nên kiểm tra ca gần đây.`,
       quotes,
       action: a.recommendation ?? `Ưu tiên kiểm tra quy trình liên quan «${a.label}» và trả lời từng khách đã góp ý.`,
       tone: severityTone(sev),
@@ -408,11 +408,11 @@ export function summarizeFeedbackAnalysis(
   if (unansweredLow.length > 0) {
     findings.push({
       title: `${unansweredLow.length} đánh giá ≤3 sao chưa có câu trả lời của quán`,
-      detail: "Điểm thấp mà im lặng dễ làm khách nghĩ quán không lắng nghe — trả lời công khai trên app của họ.",
+      detail: "Điểm thấp mà im lặng dễ làm khách nghĩ quán không lắng nghe, trả lời công khai trên app của họ.",
       quotes: unansweredLow
         .filter((r) => r.comment.trim())
         .slice(0, 3)
-        .map((r) => clipQuote(`${r.rating}★ — ${r.comment}`)),
+        .map((r) => clipQuote(`${r.rating}★: ${r.comment}`)),
       action: "Soạn trả lời cho từng đơn ≤3 sao trong hôm nay; ghi nhận lý do vào sổ ca nếu cần đào tạo.",
       tone: "warn",
       severity: "MEDIUM",
@@ -434,7 +434,7 @@ export function summarizeFeedbackAnalysis(
 
   if (findings.length === 0 && bySentiment.positive >= analyzed * 0.6) {
     findings.push({
-      title: "Khách đang khen nhiều — giữ nhịp hiện tại",
+      title: "Khách đang khen nhiều, giữ nhịp hiện tại",
       detail: `Trong ${analyzed} góp ý chữ, ${bySentiment.positive} mang sắc thái tích cực. Dùng câu khen để đào tạo ca mới và trả lời lịch sự các đơn còn lại.`,
       quotes: praise.slice(0, 3),
       action: "Giữ chất lượng pha chế / phục vụ; trả lời nhanh các góp ý trung tính để chốt trải nghiệm tốt.",
@@ -446,7 +446,7 @@ export function summarizeFeedbackAnalysis(
   if (withoutComment > 0) {
     findings.push({
       title: `${withoutComment} phản hồi chỉ có sao, không có chữ`,
-      detail: "AI không đọc được các dòng không có góp ý chữ — chỉ dựa được vào số sao.",
+      detail: "AI không đọc được các dòng không có góp ý chữ, chỉ dựa được vào số sao.",
       quotes: [],
       action: "Khi trả lời hoặc trên hóa đơn/QR, nhắc khách viết thêm 1 câu để lần sau phân tích sâu hơn.",
       tone: "ok",
@@ -456,7 +456,7 @@ export function summarizeFeedbackAnalysis(
 
   const focus = findings.map((f) => {
     const q = f.quotes[0] ? ` Ví dụ: «${f.quotes[0]}».` : ""
-    return `${f.title} — ${f.action}${q}`
+    return `${f.title}: ${f.action}${q}`
   })
 
   return {

@@ -161,7 +161,7 @@ export default function ManagerAttendance({ navigate }: { navigate: (p: Page) =>
     },
   ]
   return (
-    <PageFrame page="branch-attendance" navigate={navigate} uc="UC-29" eyebrow="Nhân sự" title="Chấm công" subtitle="Giờ công chỉ vào bảng lương sau khi bạn duyệt." action={<Button loading={approveAll.isPending} onClick={() => approveAll.mutate()}>Duyệt tất cả ca hợp lệ</Button>}>
+    <PageFrame page="branch-attendance" navigate={navigate} uc="UC-29" eyebrow="Nhân sự" title="Chấm công" action={<Button loading={approveAll.isPending} onClick={() => approveAll.mutate()}>Duyệt tất cả ca hợp lệ</Button>}>
       <div className="mb-6 rounded-[16px] border border-border bg-surface p-4">
         <div className="flex flex-wrap items-end gap-3">
           <div className="w-40"><Field label="Từ ngày" type="date" value={from} max={to} onChange={(e) => setFrom(e.target.value)} /></div>

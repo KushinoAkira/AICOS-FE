@@ -82,7 +82,7 @@ export default function CashierOverview({ navigate }: { navigate: (p: Page) => v
       navigate={navigate}
       uc="UC-28"
       title="Tổng quan thu ngân"
-      subtitle={`${branch?.name ?? "Chi nhánh"} · khoản thu đã xác nhận của chi nhánh, không phải doanh thu ròng.`}
+      subtitle={branch?.name}
       action={
         <Button variant="secondary" onClick={() => setPreset("custom")}>
           Chọn khoảng ngày
@@ -143,7 +143,7 @@ export default function CashierOverview({ navigate }: { navigate: (p: Page) => v
           )}
           {!fits && (
             <div className="mt-3">
-              <Banner tone="warn">Khoảng ngày không được quá {MAX_RANGE_DAYS} ngày — backend từ chối phạm vi này.</Banner>
+              <Banner tone="warn">Khoảng ngày tối đa {MAX_RANGE_DAYS} ngày.</Banner>
             </div>
           )}
         </div>
@@ -154,7 +154,7 @@ export default function CashierOverview({ navigate }: { navigate: (p: Page) => v
             <h2 className="font-serif text-lg text-text-primary">Cơ cấu khoản thu chi nhánh</h2>
             <div className="mt-4">
               {dash.collectionsUnavailable ? (
-                <Banner>Reporting collections chưa bật — không có số liệu khoản thu để hiển thị.</Banner>
+                <Banner>Chưa có số liệu khoản thu.</Banner>
               ) : (
                 <CashierPaymentDonut breakdown={{ cash, qr, other }} />
               )}
@@ -178,9 +178,6 @@ export default function CashierOverview({ navigate }: { navigate: (p: Page) => v
                 </div>
               ))}
             </dl>
-            {dash.capabilitiesUnavailable && (
-              <p className="mt-3 text-xs text-text-secondary">Backend chưa xác nhận được tính năng của quầy — một số thao tác bị ẩn.</p>
-            )}
           </section>
         </div>
 

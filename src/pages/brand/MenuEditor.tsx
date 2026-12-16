@@ -204,7 +204,6 @@ export function MenuEditor({ product, branches, saving, serverError, onSave, onC
 
         <fieldset>
           <legend className="mb-1 text-sm font-medium text-text-primary">Kích cỡ</legend>
-          <p className="mb-2 text-xs text-text-secondary">Cỡ đầu tiên bán đúng giá niêm yết. Cỡ lớn hơn chỉ nhập số tiền cộng thêm — giá riêng từng chi nhánh vẫn cộng đúng số này.</p>
           {sizes.map((s, i) => {
             const extra = i === 0 ? 0 : Number(s.extra || "0")
             const listed = Number(price || "0")

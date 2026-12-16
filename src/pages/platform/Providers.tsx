@@ -53,7 +53,7 @@ export default function PlatformProviders({ navigate }: { navigate: (p: Page) =>
   const close = () => { setEditing(null); setAdding(null) }
 
   return (
-    <PlatformPage page="platform-providers" navigate={navigate} uc="UC-08" title="Cổng thanh toán" subtitle="Chọn cổng khách dùng để thanh toán. Cổng Mock chỉ giả lập, các cổng khác chạy Sandbox. Khóa bí mật không bao giờ được hiển thị lại.">
+    <PlatformPage page="platform-providers" navigate={navigate} uc="UC-08" title="Cổng thanh toán">
       <QueryBoundary query={providers}>
         {(rows) => {
           const active = rows.filter((p) => p.enabled)
@@ -64,7 +64,7 @@ export default function PlatformProviders({ navigate }: { navigate: (p: Page) =>
                 {active.length > 0
                   ? <Banner tone="success">Khách đang thanh toán qua: {active.map((p) => `${p.name} (${p.mode === "mock" ? "Mock" : "Sandbox"})`).join(", ")}.</Banner>
                   : <Banner tone="warn">Chưa bật cổng nào: khách không thể thanh toán online.</Banner>}
-                <p className="mt-2 text-xs text-text-secondary">Với cổng khác Mock, từng thương hiệu cần khai báo tài khoản nhận tiền ở trang Cổng thanh toán của mình thì khách của thương hiệu đó mới thấy cổng này.</p>
+                <p className="mt-2 text-xs text-text-secondary">Thương hiệu cần khai báo tài khoản nhận tiền thì khách mới thấy cổng này.</p>
               </div>
               {missing.length > 0 && (
                 <div className="mb-4 flex flex-wrap items-center gap-2">

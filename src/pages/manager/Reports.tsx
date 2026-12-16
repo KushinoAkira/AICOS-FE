@@ -289,7 +289,6 @@ export default function ManagerReports({ navigate }: { navigate: (p: Page) => vo
       uc={brand ? "UC-23" : "UC-36"}
       eyebrow="Theo dõi"
       title="Báo cáo"
-      subtitle={brand ? "Doanh thu toàn chuỗi và từng chi nhánh." : "Doanh thu, hình thức thanh toán và giờ cao điểm của chi nhánh."}
       action={
         <div className="flex flex-wrap gap-2 print:hidden">
           <Button variant="secondary" loading={exportCsv.isPending} onClick={() => exportCsv.mutate()}>Xuất CSV</Button>

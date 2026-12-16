@@ -39,7 +39,7 @@ export default function CashierTables({ navigate }: { navigate: (p: Page, params
       uc="UC-28"
       eyebrow="Sơ đồ bàn"
       title="Sơ đồ bàn"
-      subtitle="Chọn bàn để xem phiên, giao món, chuyển bàn và thu tiền. Bản đồ và danh sách dùng chung trạng thái."
+     
       action={
         <div role="tablist" aria-label="Cách xem bàn" className="inline-flex rounded-full border border-border bg-surface/90 p-1 shadow-sm">
           {([["map", "Sơ đồ"], ["list", "Danh sách"]] as const).map(([id, label]) => (

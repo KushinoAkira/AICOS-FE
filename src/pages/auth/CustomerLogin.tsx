@@ -80,7 +80,7 @@ function CustomerLoginForm({ navigate }: Props) {
   return (
     <CustomerAuthLayout
       title="Chào bạn quay lại"
-      subtitle={protectOrphans("Đăng nhập AICOS một lần, rồi chọn quán để đặt món và tích điểm.")}
+     
       footer={
         <p className="mt-10 text-center text-sm text-text-secondary">
           {protectOrphans("Chưa có tài khoản?")}{" "}

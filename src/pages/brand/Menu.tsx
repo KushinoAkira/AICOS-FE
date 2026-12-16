@@ -27,13 +27,13 @@ export default function MenuPage({ navigate }: { navigate: (p: Page) => void }) 
 
   if (role === "branchManager") {
     return (
-      <PageFrame page="manager-menu" navigate={navigate} uc="UC-24" eyebrow="Hằng ngày" title="Tình trạng món" subtitle="Đánh dấu món còn hoặc hết tại chi nhánh. Thay đổi áp dụng ngay cho QR, POS và đặt mang đi.">
+      <PageFrame page="manager-menu" navigate={navigate} uc="UC-24" eyebrow="Hằng ngày" title="Tình trạng món">
         {user?.branchId ? <QueryBoundary query={products}>{(rows) => <Availability rows={rows.filter((p) => p.published)} branchId={user.branchId!} onChanged={refresh} />}</QueryBoundary> : <EmptyState title="Tài khoản chưa gán chi nhánh" />}
       </PageFrame>
     )
   }
   return (
-    <PageFrame page="manager-menu" navigate={navigate} uc="UC-14" eyebrow="Bán hàng" title="Thực đơn" subtitle="Một nguồn menu duy nhất cho QR tại bàn, POS và đặt mang đi.">
+    <PageFrame page="manager-menu" navigate={navigate} uc="UC-14" eyebrow="Bán hàng" title="Thực đơn">
       <QueryBoundary query={products}>{(rows) => (
         <BrandMenu
           rows={rows}

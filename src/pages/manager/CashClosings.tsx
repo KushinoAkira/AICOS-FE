@@ -42,7 +42,7 @@ export default function ManagerCashClosings({ navigate }: { navigate: (p: Page) 
   ]
   const isOpen = selected?.status === "PendingReview"
   return (
-    <PageFrame page="branch-cash-closings" navigate={navigate} uc="UC-33" eyebrow="Nhân sự" title="Chốt két" subtitle="Đầu mỗi ca, thu ngân đếm két ca trước để lại và xác nhận. Lệch tiền thì bạn được báo để xử lý.">
+    <PageFrame page="branch-cash-closings" navigate={navigate} uc="UC-33" eyebrow="Nhân sự" title="Chốt két">
       <QueryBoundary query={list}>{(rows) => <DataTable rows={rows} rowKey={(c) => c.id} columns={columns} emptyTitle="Chưa có lần nhận két nào" />}</QueryBoundary>
       <Modal
         open={!!selected}

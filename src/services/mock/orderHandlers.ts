@@ -77,7 +77,7 @@ export const orderHandlers = [
       b.floorId
       || fdb.floors.find((f) => f.branchId === branchId && f.level === floor)?.id
       || fdb.floors.find((f) => f.branchId === branchId)?.id
-    if (!floorId) return problem(422, "Chi nhánh chưa có tầng — hãy tạo tầng trước")
+    if (!floorId) return problem(422, "Chi nhánh chưa có tầng, hãy tạo tầng trước")
     const id = `t${odb.tables.length + 1}`
     const qrToken = fdb.randomQrToken()
     const t = {

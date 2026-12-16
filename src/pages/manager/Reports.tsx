@@ -401,7 +401,7 @@ export default function ManagerReports({ navigate }: { navigate: (p: Page) => vo
               <div className="grid gap-6 lg:grid-cols-2">
                 <div className="lg:col-span-2"><h2 className="mb-3 font-serif text-lg text-text-primary">Hình thức thanh toán</h2><Methods rows={chainMethods.data ?? []} /></div>
                 <Card><h2 className="mb-4 font-serif text-lg text-text-primary">Giờ cao điểm</h2>{chainHours.data ? <PeakHours rows={chainHours.data} peak={[...chainHours.data].filter((h) => h.orders > 0).sort((a, b) => b.orders - a.orders || a.hour - b.hour).slice(0, 3)} /> : <EmptyState title="Chưa có đơn" />}</Card>
-                <Card><h2 className="mb-4 font-serif text-lg text-text-primary">Loại đơn</h2>{fin ? <OrderTypeSales rows={fin.orderTypes} /> : <OrderTypes rows={[]} />}</Card>
+                {fin && <Card><h2 className="mb-4 font-serif text-lg text-text-primary">Loại đơn</h2><OrderTypeSales rows={fin.orderTypes} /></Card>}
               </div>
               <p className="text-xs text-text-secondary">Bấm tên chi nhánh để xem biểu đồ theo ngày, giờ cao điểm và hình thức thanh toán của chi nhánh đó.</p>
             </div>

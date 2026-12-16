@@ -2,14 +2,14 @@ import { useState } from "react"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import type { Page } from "../../App"
 import { PageFrame } from "../../components/PageFrame"
+import { ShiftCalendar } from "../../components/ShiftCalendar"
 import { CashierMoneyShiftPanel } from "../../components/cashier/CashierMoneyShiftPanel"
-import { Banner, Button, EmptyState, Field, Modal, QueryBoundary, Select, StatusPill } from "../../components/ui"
+import { Banner, Button, EmptyState, Field, Modal, QueryBoundary, StatusPill } from "../../components/ui"
 import { useAuth } from "../../context/AuthContext"
 import { useToast } from "../../context/ToastContext"
 import { replacementOver, shiftLabel, staffApi, type Replacement, type Shift } from "../../lib/api/staff"
 import { ApiError } from "../../lib/api/http"
-import { workShiftApi } from "../../lib/api/manage"
-import { addDays, dayLabel, todayKey } from "../../lib/dates"
+import { dayLabel, todayKey } from "../../lib/dates"
 import { formatSignedVND, formatTime, formatVND } from "../../lib/format"
 import { ordersApi } from "../../lib/api/orders"
 import { summarizeShift } from "../../lib/shiftSummary"
@@ -117,7 +117,7 @@ export default function MyShifts({ navigate }: { navigate: (p: Page) => void }) 
           </QueryBoundary>
         </section>
 
-        <RegisterPanel onDone={refresh} />
+        <ShiftCalendar onDone={refresh} />
         {role === "cashier" && <CashHandover />}
         {role === "cashier" && <CashierMoneyShiftPanel />}
         {role === "cashier" && <ShiftSummaryPanel shifts={mine.data ?? []} />}
@@ -132,38 +132,6 @@ export default function MyShifts({ navigate }: { navigate: (p: Page) => void }) 
         )}
       </Modal>
     </PageFrame>
-  )
-}
-
-/**
- * Register for shifts: the employee picks a day and a shift of the branch; the shift is only theirs once the branch manager approves.
- * The server checks overlaps and the weekly hours limit.
- */
-function RegisterPanel({ onDone }: { onDone: () => void }) {
-  const { showToast } = useToast()
-  const templates = useQuery({ queryKey: ["work-shifts"], queryFn: workShiftApi.list })
-  const [date, setDate] = useState("")
-  const [templateId, setTemplateId] = useState("")
-  const days = Array.from({ length: 14 }, (_, i) => addDays(todayKey(), i))
-  const register = useMutation({
-    mutationFn: () => staffApi.registerShift({ workShiftId: templateId, date }),
-    onSuccess: () => { onDone(); setTemplateId(""); showToast("Đã gửi đăng ký. Quản lý sẽ duyệt ca của bạn.", "success") },
-    onError: (e) => showToast(registerError(e), "error"),
-  })
-  const active = (templates.data ?? []).filter((t) => t.isActive)
-  return (
-    <section data-uc="UC-46">
-      <h2 className="mb-3 font-serif text-lg text-text-primary">Đăng ký ca làm</h2>
-      <QueryBoundary query={templates}>
-        {() => active.length === 0 ? <EmptyState title="Chi nhánh chưa có ca mẫu" description="Nhờ quản lý tạo ca mẫu trước khi đăng ký." /> : (
-          <div className="grid max-w-xl gap-3 rounded-[16px] border border-border bg-surface p-5 sm:grid-cols-[1fr_1fr_auto] sm:items-end">
-            <Select label="Ngày" value={date} onChange={setDate} placeholder="Chọn ngày" options={days.map((d) => ({ value: d, label: dayLabel(d) }))} />
-            <Select label="Ca" value={templateId} onChange={setTemplateId} placeholder="Chọn ca" options={active.map((t) => ({ value: t.id, label: `${t.name} (${t.startTime.slice(0, 5)}-${t.endTime.slice(0, 5)})` }))} />
-            <Button loading={register.isPending} disabled={!date || !templateId} disabledReason="Chọn ngày và ca" onClick={() => register.mutate()}>Đăng ký</Button>
-          </div>
-        )}
-      </QueryBoundary>
-    </section>
   )
 }
 

@@ -54,9 +54,14 @@ export interface CashExpected {
   opening?: number; previousCashier?: string; previousAtUtc?: string; received?: number; refunded?: number
 }
 
+/** A colleague's shift on the branch calendar: name and role only. */
+export interface TeamShift { id: string; workShiftId?: string; date: string; userName: string; role: "barista" | "cashier" | null; status: "requested" | "assigned" | "confirmed"; isMine: boolean }
+
 const S = "/api/v1/staff"
 const mockStaffApi = {
   shifts: (from: string) => http.get<Shift[]>(`${S}/shifts?from=${from}`),
+  /** Everybody's registered and approved shifts of the branch for the 7 days from `from`. */
+  team: (from: string) => http.get<TeamShift[]>(`${S}/team-shifts?from=${from}`),
   assign: (b: { date: string; period: Period; userId: string; workShiftId?: string }) => http.post<Shift>(`${S}/shifts`, b),
   unassign: (id: string) => http.delete<{ ok: true }>(`${S}/shifts/${id}`),
   myShifts: () => http.get<Shift[]>(`${S}/my-shifts`),

@@ -8,6 +8,7 @@ import { Banner, Button, Field, PasswordField } from "../../components/ui"
 import { ApiError } from "../../lib/api/http"
 import { publicApi, type Plan, type PlanPayment } from "../../lib/api/platform"
 import { formatVND } from "../../lib/format"
+import { useTr } from "../../i18n"
 import { EMPTY_FORM, forgetPayment, readSavedPayment, savePayment, slugify, validateInfo, type Errors, type Form } from "../../lib/registerBrand"
 
 type Step = "plan" | "info" | "pay" | "done"
@@ -15,6 +16,7 @@ type Step = "plan" | "info" | "pay" | "done"
 const errorText = (e: unknown, fallback: string) => (e instanceof ApiError ? e.message : fallback)
 
 function StepBar({ step, paid }: { step: Step; paid: boolean }) {
+  const { tr } = useTr()
   const steps: { id: Step; label: string }[] = [
     { id: "plan", label: "Chọn gói" },
     { id: "info", label: "Thông tin quán" },
@@ -22,14 +24,14 @@ function StepBar({ step, paid }: { step: Step; paid: boolean }) {
   ]
   const at = steps.findIndex((s) => s.id === step)
   return (
-    <ol className="flex flex-wrap items-center gap-2 text-sm" aria-label="Các bước đăng ký">
+    <ol className="flex flex-wrap items-center gap-2 text-sm" aria-label={tr("Các bước đăng ký")}>
       {steps.map((s, i) => (
         <li
           key={s.id}
           aria-current={s.id === step ? "step" : undefined}
           className={`rounded-full px-3 py-1 ${i === at ? "bg-terracotta text-white" : i < at || step === "done" ? "bg-sand text-text-primary" : "bg-sand/60 text-text-secondary"}`}
         >
-          {i + 1}. {s.label}
+          {i + 1}. {tr(s.label)}
         </li>
       ))}
     </ol>
@@ -38,6 +40,7 @@ function StepBar({ step, paid }: { step: Step; paid: boolean }) {
 
 /** Self-serve registration: pick a plan, fill in the brand, pay the plan fee by bank transfer (payOS), and wait for AICOS to approve. */
 export default function RegisterBrandWizard({ navigate, onConsult, initialPlanId }: { navigate: (p: Page) => void; onConsult: () => void; initialPlanId?: string }) {
+  const { tr, lang } = useTr()
   const [step, setStep] = useState<Step>("plan")
   const [planId, setPlanId] = useState<string | undefined>(initialPlanId)
   const [form, setForm] = useState<Form>(EMPTY_FORM)
@@ -116,15 +119,15 @@ export default function RegisterBrandWizard({ navigate, onConsult, initialPlanId
   return (
     <PublicPage navigate={navigate} uc="UC-05">
       <div className="mx-auto max-w-5xl px-4 py-12 sm:px-8">
-        <h1 className="type-title text-4xl text-text-primary">Đăng ký quán trên AICOS</h1>
+        <h1 className="type-title text-4xl text-text-primary">{tr("Đăng ký quán trên AICOS")}</h1>
 
         <div className="mt-8"><StepBar step={step} paid={needsPayment || !plan} /></div>
 
-        <section aria-label="Đăng ký quán" className="mt-6 rounded-[16px] border border-border bg-surface p-6">
+        <section aria-label={tr("Đăng ký quán")} className="mt-6 rounded-[16px] border border-border bg-surface p-6">
           {step === "plan" && (
             <div>
-              <h2 className="font-serif text-xl">Chọn gói dịch vụ</h2>
-              {plans.isError && <Banner>Chưa tải được danh sách gói. Hãy tải lại trang.</Banner>}
+              <h2 className="font-serif text-xl">{tr("Chọn gói dịch vụ")}</h2>
+              {plans.isError && <Banner>{tr("Chưa tải được danh sách gói. Hãy tải lại trang.")}</Banner>}
               <ul className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
                 {(plans.data ?? []).map((p) => {
                   const on = planId === p.id
@@ -137,9 +140,9 @@ export default function RegisterBrandWizard({ navigate, onConsult, initialPlanId
                         className={`h-full w-full rounded-[12px] border-2 bg-surface p-4 text-left transition-colors ${on ? "border-terracotta" : "border-border hover:border-text-secondary"}`}
                       >
                         <span className="block font-medium text-text-primary">{p.name}</span>
-                        <span className="mt-1 block text-lg font-semibold">{p.monthlyFee > 0 ? `${formatVND(p.monthlyFee)}/tháng` : "Miễn phí"}</span>
+                        <span className="mt-1 block text-lg font-semibold">{p.monthlyFee > 0 ? tr("{{fee}}/tháng", { fee: formatVND(p.monthlyFee) }) : tr("Miễn phí")}</span>
                         <span className="mt-1 block text-sm text-text-secondary">
-                          Tối đa {p.maxBranches || "không giới hạn"} chi nhánh · {p.maxUsers || "không giới hạn"} tài khoản nhân sự
+                          {tr("Tối đa {{branches}} chi nhánh · {{users}} tài khoản nhân sự", { branches: p.maxBranches || tr("không giới hạn"), users: p.maxUsers || tr("không giới hạn") })}
                         </span>
                         {p.description && <span className="mt-1 block text-sm text-text-secondary">{p.description}</span>}
                       </button>
@@ -148,8 +151,8 @@ export default function RegisterBrandWizard({ navigate, onConsult, initialPlanId
                 })}
               </ul>
               <div className="mt-6 flex flex-wrap items-center gap-3">
-                <Button onClick={() => setStep("info")} disabled={!plan} className="min-h-11">Tiếp tục</Button>
-                <Button variant="secondary" onClick={onConsult} className="min-h-11">Cần tư vấn trước? Gửi yêu cầu để AICOS gọi lại</Button>
+                <Button onClick={() => setStep("info")} disabled={!plan} className="min-h-11">{tr("Tiếp tục")}</Button>
+                <Button variant="secondary" onClick={onConsult} className="min-h-11">{tr("Cần tư vấn trước? Gửi yêu cầu để AICOS gọi lại")}</Button>
               </div>
             </div>
           )}
@@ -157,41 +160,41 @@ export default function RegisterBrandWizard({ navigate, onConsult, initialPlanId
           {step === "info" && plan && (
             <form noValidate onSubmit={(e) => { e.preventDefault(); submitInfo() }} className="space-y-4">
               <Banner tone="success">
-                Gói đã chọn: <b>{plan.name}</b> ({plan.monthlyFee > 0 ? `${formatVND(plan.monthlyFee)}/tháng` : "miễn phí"}).{" "}
-                <button type="button" className="underline underline-offset-2" onClick={() => setStep("plan")}>Đổi gói</button>
+                {tr("Gói đã chọn:")} <b>{plan.name}</b> ({plan.monthlyFee > 0 ? tr("{{fee}}/tháng", { fee: formatVND(plan.monthlyFee) }) : tr("miễn phí")}).{" "}
+                <button type="button" className="underline underline-offset-2" onClick={() => setStep("plan")}>{tr("Đổi gói")}</button>
               </Banner>
-              {register.isError && <Banner>{errorText(register.error, "Chưa gửi được đăng ký. Hãy thử lại.")}</Banner>}
-              <Field label="Tên thương hiệu / quán" value={form.brandName} error={errors.brandName} onChange={(e) => setBrandName(e.target.value)} />
+              {register.isError && <Banner>{errorText(register.error, tr("Chưa gửi được đăng ký. Hãy thử lại."))}</Banner>}
+              <Field label={tr("Tên thương hiệu / quán")} value={form.brandName} error={errors.brandName && tr(errors.brandName)} onChange={(e) => setBrandName(e.target.value)} />
               <Field
-                label="Mã thương hiệu"
-                hint="Dùng làm địa chỉ của quán, không đổi được sau này"
+                label={tr("Mã thương hiệu")}
+                hint={tr("Dùng làm địa chỉ của quán, không đổi được sau này")}
                 value={form.code}
-                error={errors.code}
+                error={errors.code && tr(errors.code)}
                 onChange={(e) => { setCodeTouched(true); set("code", e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, "").slice(0, 50)) }}
               />
               <div className="grid gap-4 sm:grid-cols-2">
-                <Field label="Họ tên chủ quán" autoComplete="name" value={form.ownerFullName} error={errors.ownerFullName} onChange={(e) => set("ownerFullName", e.target.value)} />
+                <Field label={tr("Họ tên chủ quán")} autoComplete="name" value={form.ownerFullName} error={errors.ownerFullName && tr(errors.ownerFullName)} onChange={(e) => set("ownerFullName", e.target.value)} />
                 <Field
-                  label="Số điện thoại"
+                  label={tr("Số điện thoại")}
                   type="tel"
                   inputMode="tel"
                   autoComplete="tel"
                   value={form.phone}
-                  error={errors.phone}
+                  error={errors.phone && tr(errors.phone)}
                   onChange={(e) => set("phone", e.target.value.replace(/\D/g, "").slice(0, 10))}
                 />
               </div>
-              <Field label="Email đăng nhập" type="email" autoComplete="email" value={form.email} error={errors.email} onChange={(e) => set("email", e.target.value)} />
+              <Field label={tr("Email đăng nhập")} type="email" autoComplete="email" value={form.email} error={errors.email && tr(errors.email)} onChange={(e) => set("email", e.target.value)} />
               <div className="grid gap-4 sm:grid-cols-2">
                 <div>
-                  <PasswordField label="Mật khẩu" autoComplete="new-password" value={form.password} error={errors.password} onChange={(e) => set("password", e.target.value)} />
+                  <PasswordField label={tr("Mật khẩu")} autoComplete="new-password" value={form.password} error={errors.password && tr(errors.password)} onChange={(e) => set("password", e.target.value)} />
                   <PasswordMeter password={form.password} />
                 </div>
-                <PasswordField label="Nhập lại mật khẩu" autoComplete="new-password" value={form.confirmPassword} error={errors.confirmPassword} onChange={(e) => set("confirmPassword", e.target.value)} />
+                <PasswordField label={tr("Nhập lại mật khẩu")} autoComplete="new-password" value={form.confirmPassword} error={errors.confirmPassword && tr(errors.confirmPassword)} onChange={(e) => set("confirmPassword", e.target.value)} />
               </div>
               <div>
                 <label htmlFor="brand-description" className="mb-1.5 block text-sm font-medium">
-                  Giới thiệu quán <span className="font-normal text-text-secondary">(không bắt buộc)</span>
+                  {tr("Giới thiệu quán")} <span className="font-normal text-text-secondary">{tr("(không bắt buộc)")}</span>
                 </label>
                 <textarea
                   id="brand-description"
@@ -203,9 +206,9 @@ export default function RegisterBrandWizard({ navigate, onConsult, initialPlanId
                 />
               </div>
               <div className="flex flex-wrap items-center gap-3">
-                <Button type="button" variant="secondary" onClick={() => setStep("plan")} className="min-h-11">Quay lại</Button>
+                <Button type="button" variant="secondary" onClick={() => setStep("plan")} className="min-h-11">{tr("Quay lại")}</Button>
                 <Button type="submit" loading={register.isPending} className="min-h-11">
-                  {needsPayment ? "Tiếp tục thanh toán" : "Gửi đăng ký"}
+                  {needsPayment ? tr("Tiếp tục thanh toán") : tr("Gửi đăng ký")}
                 </Button>
               </div>
             </form>
@@ -213,15 +216,15 @@ export default function RegisterBrandWizard({ navigate, onConsult, initialPlanId
 
           {step === "pay" && plan && (
             <div>
-              <h2 className="font-serif text-xl">Thanh toán phí gói {plan.name}</h2>
+              <h2 className="font-serif text-xl">{tr("Thanh toán phí gói {{plan}}", { plan: plan.name })}</h2>
 
-              {createPayment.isPending && <p className="mt-4 text-sm text-text-secondary" role="status">Đang tạo mã thanh toán…</p>}
+              {createPayment.isPending && <p className="mt-4 text-sm text-text-secondary" role="status">{tr("Đang tạo mã thanh toán…")}</p>}
               {createPayment.isError && (
                 <div className="mt-4 space-y-3">
-                  <Banner>{errorText(createPayment.error, "Chưa tạo được mã thanh toán. Hãy thử lại.")}</Banner>
+                  <Banner>{errorText(createPayment.error, tr("Chưa tạo được mã thanh toán. Hãy thử lại."))}</Banner>
                   <div className="flex gap-3">
-                    <Button variant="secondary" onClick={() => setStep("info")}>Quay lại</Button>
-                    <Button onClick={newPaymentLink}>Thử lại</Button>
+                    <Button variant="secondary" onClick={() => setStep("info")}>{tr("Quay lại")}</Button>
+                    <Button onClick={newPaymentLink}>{tr("Thử lại")}</Button>
                   </div>
                 </div>
               )}
@@ -233,30 +236,30 @@ export default function RegisterBrandWizard({ navigate, onConsult, initialPlanId
                       value={payment.qrPayload || payment.checkoutUrl}
                       size={216}
                       marginSize={2}
-                      aria-label={`Mã QR chuyển khoản ${formatVND(payment.amount)}`}
+                      aria-label={tr("Mã QR chuyển khoản {{amount}}", { amount: formatVND(payment.amount) })}
                     />
                   </div>
                   <div className="space-y-3 text-sm">
-                    <p>Quét mã bằng ứng dụng ngân hàng và chuyển đúng <b>{formatVND(payment.amount)}</b>. Nội dung chuyển khoản đã có sẵn trong mã.</p>
+                    <p>{tr("Quét mã bằng ứng dụng ngân hàng và chuyển đúng")} <b>{formatVND(payment.amount)}</b>. {tr("Nội dung chuyển khoản đã có sẵn trong mã.")}</p>
                     {state === "paid" ? (
-                      <Banner tone="success">{register.isError ? "Đã nhận tiền." : "Đã nhận tiền. Đang gửi đăng ký…"}</Banner>
+                      <Banner tone="success">{register.isError ? tr("Đã nhận tiền.") : tr("Đã nhận tiền. Đang gửi đăng ký…")}</Banner>
                     ) : (
-                      <p role="status" className="text-text-secondary">Đang chờ tiền về — trang tự cập nhật, không cần tải lại.</p>
+                      <p role="status" className="text-text-secondary">{tr("Đang chờ tiền về — trang tự cập nhật, không cần tải lại.")}</p>
                     )}
                     {payment.demo && state !== "paid" && (
                       <div className="rounded-[10px] bg-sand p-3">
-                        <p>Máy này chưa cấu hình payOS nên đang ở chế độ demo.</p>
+                        <p>{tr("Máy này chưa cấu hình payOS nên đang ở chế độ demo.")}</p>
                         <Button variant="secondary" className="mt-2" loading={simulate.isPending} onClick={() => simulate.mutate(payment.reference)}>
-                          Giả lập đã chuyển tiền
+                          {tr("Giả lập đã chuyển tiền")}
                         </Button>
                       </div>
                     )}
                     <p>
-                      <a href={payment.checkoutUrl} target="_blank" rel="noreferrer" className="underline underline-offset-2">Mở trang thanh toán payOS</a>
-                      {" "}nếu không quét được mã.
+                      <a href={payment.checkoutUrl} target="_blank" rel="noreferrer" className="underline underline-offset-2">{tr("Mở trang thanh toán payOS")}</a>
+                      {" "}{tr("nếu không quét được mã.")}
                     </p>
                     <p className="text-text-secondary">
-                      Giữ nguyên trang này cho đến khi đăng ký xong. Mã có hiệu lực đến {new Date(payment.expiresAtUtc).toLocaleTimeString("vi-VN", { hour: "2-digit", minute: "2-digit" })}.
+                      {tr("Giữ nguyên trang này cho đến khi đăng ký xong. Mã có hiệu lực đến {{time}}.", { time: new Date(payment.expiresAtUtc).toLocaleTimeString(lang === "en" ? "en-GB" : "vi-VN", { hour: "2-digit", minute: "2-digit" }) })}
                     </p>
                   </div>
                 </div>
@@ -264,24 +267,24 @@ export default function RegisterBrandWizard({ navigate, onConsult, initialPlanId
 
               {payment && state === "failed" && (
                 <div className="mt-4 space-y-3">
-                  <Banner>Mã thanh toán đã hủy hoặc hết hạn. Nếu bạn đã chuyển tiền, hãy liên hệ AICOS kèm mã <b>{payment.reference}</b>.</Banner>
-                  <Button onClick={newPaymentLink}>Tạo mã mới</Button>
+                  <Banner>{tr("Mã thanh toán đã hủy hoặc hết hạn. Nếu bạn đã chuyển tiền, hãy liên hệ AICOS kèm mã")} <b>{payment.reference}</b>.</Banner>
+                  <Button onClick={newPaymentLink}>{tr("Tạo mã mới")}</Button>
                 </div>
               )}
 
               {register.isError && (
                 <div className="mt-4 space-y-3">
-                  <Banner>{errorText(register.error, "Đã nhận tiền nhưng chưa gửi được đăng ký.")} Khoản thanh toán được giữ lại, bạn không phải trả lại lần nữa.</Banner>
+                  <Banner>{errorText(register.error, tr("Đã nhận tiền nhưng chưa gửi được đăng ký."))} {tr("Khoản thanh toán được giữ lại, bạn không phải trả lại lần nữa.")}</Banner>
                   <div className="flex flex-wrap gap-3">
-                    <Button variant="secondary" onClick={() => setStep("info")}>Sửa thông tin</Button>
-                    <Button onClick={() => payment && register.mutate(payment.reference)} loading={register.isPending}>Gửi lại đăng ký</Button>
+                    <Button variant="secondary" onClick={() => setStep("info")}>{tr("Sửa thông tin")}</Button>
+                    <Button onClick={() => payment && register.mutate(payment.reference)} loading={register.isPending}>{tr("Gửi lại đăng ký")}</Button>
                   </div>
                 </div>
               )}
 
               {!register.isError && state !== "paid" && !createPayment.isError && (
                 <div className="mt-6">
-                  <Button variant="secondary" onClick={() => setStep("info")}>Quay lại sửa thông tin</Button>
+                  <Button variant="secondary" onClick={() => setStep("info")}>{tr("Quay lại sửa thông tin")}</Button>
                 </div>
               )}
             </div>
@@ -289,14 +292,14 @@ export default function RegisterBrandWizard({ navigate, onConsult, initialPlanId
 
           {step === "done" && (
             <div role="status" className="py-8 text-center">
-              <h2 className="type-title text-2xl text-text-primary">Đã nhận đăng ký</h2>
+              <h2 className="type-title text-2xl text-text-primary">{tr("Đã nhận đăng ký")}</h2>
               <p className="type-body mt-3 text-text-secondary">
-                {needsPayment ? "AICOS đã nhận được phí gói. " : ""}Chúng tôi sẽ duyệt đăng ký của <strong>{form.brandName.trim()}</strong> và gửi email tới <strong>{form.email.trim()}</strong>.
-                Sau khi được duyệt, bạn đăng nhập bằng email và mật khẩu vừa tạo.
+                {needsPayment ? `${tr("AICOS đã nhận được phí gói.")} ` : ""}{tr("Chúng tôi sẽ duyệt đăng ký của")} <strong>{form.brandName.trim()}</strong> {tr("và gửi email tới")} <strong>{form.email.trim()}</strong>.{" "}
+                {tr("Sau khi được duyệt, bạn đăng nhập bằng email và mật khẩu vừa tạo.")}
               </p>
               <div className="mt-6 flex flex-wrap justify-center gap-3">
-                <Button variant="secondary" onClick={() => navigate("landing")}>Về trang chủ</Button>
-                <Button onClick={() => navigate("login")}>Đến trang đăng nhập</Button>
+                <Button variant="secondary" onClick={() => navigate("landing")}>{tr("Về trang chủ")}</Button>
+                <Button onClick={() => navigate("login")}>{tr("Đến trang đăng nhập")}</Button>
               </div>
             </div>
           )}

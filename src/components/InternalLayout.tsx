@@ -9,6 +9,8 @@ import NotificationBell from "./NotificationBell"
 import { useNoticeBadges } from "../lib/useStaffNotices"
 import type { Page } from "../router/pages"
 import type { Role } from "../router/roles"
+import LanguageSwitch from "./LanguageSwitch"
+import { useTr } from "../i18n"
 
 type StaffRole = Exclude<Role, "customer">
 
@@ -76,14 +78,14 @@ const navMap: Record<StaffRole, NavGroup[]> = {
       item("admin-branches", "Chi nhánh", "building"),
       item("branch-tables", "Bàn & QR", "table"),
       item("branch-floor-plan", "Sơ đồ tầng", "map"),
-      item("kiosk", "Kiosk khách tự gọi", "cup"),
+      item("kiosk", "Máy khách tự gọi món", "cup"),
       item("admin-users", "Tài khoản", "users"),
       item("branch-staff-support", "Hỗ trợ cao điểm", "users"),
     ] },
     { label: "Bán hàng", items: [
       item("manager-menu", "Thực đơn", "menu"),
       item("brand-categories", "Danh mục", "list"),
-      item("brand-toppings", "Topping", "tag"),
+      item("brand-toppings", "Món thêm", "tag"),
       item("brand-pickup", "Khung giờ lấy hàng", "clock"),
       item("brand-promotions", "Khuyến mãi", "tag"),
       item("brand-apriori", "Mua kèm AI", "list"),
@@ -112,7 +114,7 @@ const navMap: Record<StaffRole, NavGroup[]> = {
       item("manager-menu", "Tình trạng món", "menu"),
       item("branch-tables", "Bàn & QR", "table"),
       item("branch-floor-plan", "Sơ đồ tầng", "map"),
-      item("kiosk", "Kiosk khách tự gọi", "cup"),
+      item("kiosk", "Máy khách tự gọi món", "cup"),
       item("branch-pickup", "Khung giờ lấy hàng", "clock"),
     ] },
     { label: "Nhân sự", items: [
@@ -146,7 +148,7 @@ const navMap: Record<StaffRole, NavGroup[]> = {
       item("cashier-overview", "Báo cáo", "chart"),
       item("cashier-payments", "Thanh toán cần xử lý", "card"),
       item("cashier-serve", "Phục vụ và giao món", "cup"),
-      item("kiosk", "Kiosk khách tự gọi", "cup"),
+      item("kiosk", "Máy khách tự gọi món", "cup"),
       item("floor-plan-view", "Sơ đồ tầng", "map"),
       item("my-payslips", "Phiếu lương", "cash"),
     ] },
@@ -193,6 +195,7 @@ interface Props {
  */
 export default function InternalLayout({ activePage, navigate, children, headerRight }: Props) {
   const { role: userRole } = useAuth()
+  const { tr } = useTr()
   const role: StaffRole = userRole && userRole !== "customer" ? userRole : "cashier"
   const [drawer, setDrawer] = useState(false)
   const here = currentNavEntry(role, activePage)
@@ -208,13 +211,13 @@ export default function InternalLayout({ activePage, navigate, children, headerR
 
   return (
     <div className="flex h-screen overflow-hidden bg-bg-base">
-      <aside aria-label="Menu" className="hidden w-[15.5rem] shrink-0 lg:flex">
+      <aside aria-label={tr("Trình đơn")} className="hidden w-[15.5rem] shrink-0 lg:flex">
         <Sidebar role={role} activePage={activePage} navigate={go} />
       </aside>
 
       {drawer && (
-        <div className="fixed inset-0 z-40 flex lg:hidden" role="dialog" aria-modal="true" aria-label="Menu">
-          <button type="button" aria-label="Đóng menu" className="absolute inset-0 bg-ink/35 backdrop-blur-[2px]" onClick={() => setDrawer(false)} />
+        <div className="fixed inset-0 z-40 flex lg:hidden" role="dialog" aria-modal="true" aria-label={tr("Trình đơn")}>
+          <button type="button" aria-label={tr("Đóng trình đơn")} className="absolute inset-0 bg-ink/35 backdrop-blur-[2px]" onClick={() => setDrawer(false)} />
           <div className="relative flex w-72 max-w-[85vw] shadow-xl">
             <Sidebar role={role} activePage={activePage} navigate={go} onClose={() => setDrawer(false)} />
           </div>
@@ -225,18 +228,19 @@ export default function InternalLayout({ activePage, navigate, children, headerR
         <header className="relative z-30 flex shrink-0 items-center justify-between gap-3 border-b border-border/80 bg-bg-base/90 px-4 py-3 backdrop-blur-md sm:px-6 lg:px-8 lg:py-3.5">
           <div className="flex min-w-0 items-center gap-3">
             <button
-              type="button" aria-label="Mở menu" aria-expanded={drawer} onClick={() => setDrawer(true)}
+              type="button" aria-label={tr("Mở trình đơn")} aria-expanded={drawer} onClick={() => setDrawer(true)}
               className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[12px] border border-border bg-surface text-espresso lg:hidden"
             >
               <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" aria-hidden><path d="M4 7h16M4 12h16M4 17h16" /></svg>
             </button>
             <p className="min-w-0 truncate text-sm text-text-secondary" data-testid="where">
-              {here?.group && <span className="hidden sm:inline">{here.group} <span aria-hidden>/</span> </span>}
-              <span className="font-medium text-text-primary">{here?.label ?? roleLabel[role]}</span>
+              {here?.group && <span className="hidden sm:inline">{tr(here.group)} <span aria-hidden>/</span> </span>}
+              <span className="font-medium text-text-primary">{tr(here?.label ?? roleLabel[role])}</span>
             </p>
           </div>
           <div className="flex shrink-0 items-center gap-2 sm:gap-4">
             {headerRight}
+            <LanguageSwitch />
             <NotificationBell navigate={navigate} />
             <UserMenu variant="staff" navigate={navigate} />
           </div>
@@ -270,6 +274,7 @@ function StaffBranchSwitcher({
   branch: { name: string; address: string | null } | null
   onSelect: (id: string) => void
 }) {
+  const { tr } = useTr()
   const [open, setOpen] = useState(false)
   const root = useRef<HTMLDivElement>(null)
 
@@ -293,7 +298,7 @@ function StaffBranchSwitcher({
     <div ref={root} className="relative mt-3.5">
       <button
         type="button"
-        aria-label="Chi nhánh đang xem"
+        aria-label={tr("Chi nhánh đang xem")}
         aria-haspopup="listbox"
         aria-expanded={open}
         onClick={() => setOpen((v) => !v)}
@@ -302,7 +307,7 @@ function StaffBranchSwitcher({
         <BranchPin />
         <span className="min-w-0 flex-1">
           <span className="block truncate text-[13.5px] font-semibold leading-tight text-on-dark">
-            {branch?.name ?? "Chọn chi nhánh"}
+            {branch?.name ?? tr("Chọn chi nhánh")}
           </span>
           {branch?.address && (
             <span className="mt-0.5 block truncate text-[12px] leading-snug text-on-dark-soft">{branch.address}</span>
@@ -324,7 +329,7 @@ function StaffBranchSwitcher({
       {open && (
         <ul
           role="listbox"
-          aria-label="Chi nhánh"
+          aria-label={tr("Chi nhánh")}
           className="absolute left-0 right-0 z-50 mt-2 max-h-64 overflow-auto rounded-[16px] border border-white/10 bg-ink-lift p-1.5 shadow-[0_18px_40px_-18px_rgb(0_0_0/0.55)]"
         >
           {branches.map((b) => {
@@ -358,6 +363,7 @@ function StaffBranchSwitcher({
 }
 
 function Sidebar({ role, activePage, navigate, onClose }: { role: StaffRole; activePage: string; navigate: (p: Page) => void; onClose?: () => void }) {
+  const { tr } = useTr()
   const { user, role: userRole, logout } = useAuth()
   const brand = useBrand()
   const { branches, branchId, canSwitch, select, branch, branchesLoading, staffCanSwitch } = useActiveBranch()
@@ -403,7 +409,7 @@ function Sidebar({ role, activePage, navigate, onClose }: { role: StaffRole; act
               </span>
             )}
           </div>
-          <p className="mt-1 text-xs text-bg-base/60">{roleLabel[role]}</p>
+          <p className="mt-1 text-xs text-bg-base/60">{tr(roleLabel[role])}</p>
           {canSwitch && (
             <StaffBranchSwitcher
               branches={branches}
@@ -429,7 +435,7 @@ function Sidebar({ role, activePage, navigate, onClose }: { role: StaffRole; act
               <div className="min-w-0 flex-1">
                 <p className="truncate text-[13.5px] font-semibold leading-tight text-on-dark">
                   {branch?.name
-                    ?? (branchesLoading ? "Đang tải chi nhánh…" : user?.branchId ? "Không tải được chi nhánh" : "Chưa gán chi nhánh")}
+                    ?? (branchesLoading ? tr("Đang tải chi nhánh…") : user?.branchId ? tr("Không tải được chi nhánh") : tr("Chưa gán chi nhánh"))}
                 </p>
                 {branch?.address && (
                   <p className="mt-0.5 line-clamp-2 text-[12px] leading-snug text-on-dark-soft">
@@ -441,16 +447,16 @@ function Sidebar({ role, activePage, navigate, onClose }: { role: StaffRole; act
           )}
         </div>
         {onClose && (
-          <button ref={closeRef} type="button" aria-label="Đóng menu" onClick={onClose} className="-mr-2 flex h-10 w-10 items-center justify-center rounded-[10px] text-bg-base/80 hover:bg-white/10">
+          <button ref={closeRef} type="button" aria-label={tr("Đóng trình đơn")} onClick={onClose} className="-mr-2 flex h-10 w-10 items-center justify-center rounded-[10px] text-bg-base/80 hover:bg-white/10">
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" aria-hidden><path d="M6 6l12 12M18 6L6 18" /></svg>
           </button>
         )}
       </div>
 
-      <nav aria-label="Chức năng" className="flex-1 space-y-5 px-3">
+      <nav aria-label={tr("Chức năng")} className="flex-1 space-y-5 px-3">
         {navMap[role].map((g, gi) => (
           <div key={g.label ?? gi}>
-            {g.label && <p className="mb-1 px-3 text-xs font-medium text-bg-base/50">{g.label}</p>}
+            {g.label && <p className="mb-1 px-3 text-xs font-medium text-bg-base/50">{tr(g.label)}</p>}
             <ul className="space-y-0.5">
               {g.items.map((it) => {
                 const active = navPageOf(activePage) === it.id
@@ -463,9 +469,9 @@ function Sidebar({ role, activePage, navigate, onClose }: { role: StaffRole; act
                       className={`flex w-full items-center gap-3 rounded-[12px] px-3 py-[11px] text-left text-sm transition-colors ${active ? "bg-[#B8805A] font-extrabold text-[#F6EBDF]" : "font-semibold text-[#F6EBDF]/70 hover:bg-white/10 hover:text-[#F6EBDF]"}`}
                     >
                       <span className={active ? "" : "opacity-75"}>{it.icon}</span>
-                      <span className="min-w-0 flex-1 truncate">{it.label}</span>
+                      <span className="min-w-0 flex-1 truncate">{tr(it.label)}</span>
                       {(badges.get(it.id) ?? 0) > 0 && (
-                        <span aria-label={`${badges.get(it.id)} thông báo mới`} className="flex h-5 min-w-5 shrink-0 items-center justify-center rounded-full bg-state-danger px-1.5 text-[11px] font-semibold leading-none text-white">
+                        <span aria-label={tr("{{n}} thông báo mới", { n: badges.get(it.id) ?? 0 })} className="flex h-5 min-w-5 shrink-0 items-center justify-center rounded-full bg-state-danger px-1.5 text-[11px] font-semibold leading-none text-white">
                           {(badges.get(it.id) ?? 0) > 99 ? "99+" : badges.get(it.id)}
                         </span>
                       )}
@@ -482,8 +488,8 @@ function Sidebar({ role, activePage, navigate, onClose }: { role: StaffRole; act
         <button type="button" onClick={() => navigate("account-settings")} className="flex w-full items-center gap-3 rounded-xl bg-white/5 p-3 text-left transition-colors hover:bg-white/15">
           <span aria-hidden className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-terracotta font-serif text-sm">{(user?.fullName ?? "?").charAt(0).toUpperCase()}</span>
           <span className="min-w-0 flex-1">
-            <span className="block truncate text-xs font-medium">{user?.fullName ?? "Tài khoản"}</span>
-            <span className="block truncate text-xs text-bg-base/55">{roleLabel[role]}</span>
+            <span className="block truncate text-xs font-medium">{user?.fullName ?? tr("Tài khoản")}</span>
+            <span className="block truncate text-xs text-bg-base/55">{tr(roleLabel[role])}</span>
           </span>
         </button>
         <button
@@ -494,7 +500,7 @@ function Sidebar({ role, activePage, navigate, onClose }: { role: StaffRole; act
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
             <path d="M9 21H5a2 2 0 01-2-2V5a2 2 0 012-2h4M16 17l5-5-5-5M21 12H9" />
           </svg>
-          Đăng xuất
+          {tr("Đăng xuất")}
         </button>
       </div>
     </div>

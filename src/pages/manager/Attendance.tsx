@@ -175,7 +175,6 @@ export default function ManagerAttendance({ navigate }: { navigate: (p: Page) =>
           <label className="mb-3 ml-auto flex items-center gap-2 text-sm text-text-primary"><Checkbox checked={onlyPending} onChange={setOnlyPending} /> Chỉ ca chờ duyệt</label>
         </div>
       </div>
-      <p className="mb-3 text-xs text-text-secondary">Ca cần duyệt nằm trên cùng, ca đã duyệt hoặc không cần duyệt xếp xuống dưới. Tình trạng tự đổi theo việc nhân viên bấm Vào ca / Kết thúc ca; chỉ bấm "Chỉnh" khi cần ghi khác (đi trễ, về sớm, vắng có phép…) kèm ghi chú.</p>
       <QueryBoundary query={report}>
         {(r) => {
           const forgot = r.rows.filter(missingCheckOut)
@@ -192,8 +191,7 @@ export default function ManagerAttendance({ navigate }: { navigate: (p: Page) =>
               </div>
               {r.summary.length > 0 && (
                 <div className="mb-8">
-                  <h2 className="font-serif text-lg text-text-primary">Tổng hợp theo nhân sự</h2>
-                  <p className="mb-3 text-sm text-text-secondary">Giờ làm so với giờ được xếp, và số lần đi trễ, vắng của từng người.</p>
+                  <h2 className="mb-3 font-serif text-lg text-text-primary">Tổng hợp theo nhân sự</h2>
                   <DataTable rows={r.summary} rowKey={(x) => x.employeeId} columns={summaryColumns} emptyTitle="Chưa có dữ liệu" />
                 </div>
               )}
@@ -204,8 +202,7 @@ export default function ManagerAttendance({ navigate }: { navigate: (p: Page) =>
                   </Banner>
                 </div>
               )}
-              <h2 className="font-serif text-lg text-text-primary">Chi tiết từng ca</h2>
-              <p className="mb-3 text-sm text-text-secondary">Ca cần duyệt nằm trên cùng. Giờ công chỉ vào bảng lương sau khi bạn duyệt.</p>
+              <h2 className="mb-3 font-serif text-lg text-text-primary">Chi tiết từng ca</h2>
               <DataTable rows={[...r.rows].sort((a, b) => orderOf(a) - orderOf(b))} rowKey={(x) => x.shift.id} columns={columns} emptyTitle={onlyPending ? "Không có ca nào chờ duyệt" : "Không có ca trong khoảng này"} />
             </>
           )

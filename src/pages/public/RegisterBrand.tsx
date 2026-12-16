@@ -8,6 +8,7 @@ import { ApiError } from "../../lib/api/http"
 import { publicApi, type ContactInput } from "../../lib/api/platform"
 import { formatVND } from "../../lib/format"
 import { CONTACT } from "../../lib/siteInfo"
+import RegisterBrandWizard from "./RegisterBrandWizard"
 
 type Form = {
   brandName: string
@@ -44,8 +45,17 @@ function buildMessage(f: Form, planName?: string): string {
   return lines.join("\n")
 }
 
-/** Public lead form: shop owners request a consult; AICOS staff create the brand after contact. */
+/** Self-serve registration with payment by default; the consult form stays for owners who want a call first. */
 export default function RegisterBrand({ navigate }: { navigate: (p: Page) => void }) {
+  const [params] = useSearchParams()
+  const [mode, setMode] = useState<"register" | "consult">(params.get("mode") === "consult" ? "consult" : "register")
+  return mode === "register"
+    ? <RegisterBrandWizard navigate={navigate} onConsult={() => setMode("consult")} initialPlanId={params.get("plan") || undefined} />
+    : <ConsultForm navigate={navigate} onRegister={() => setMode("register")} />
+}
+
+/** Public lead form: shop owners request a consult; AICOS staff call them back. */
+function ConsultForm({ navigate, onRegister }: { navigate: (p: Page) => void; onRegister: () => void }) {
   const [params] = useSearchParams()
   const [form, setForm] = useState<Form>(() => ({ ...EMPTY, planId: params.get("plan") || undefined }))
   const [errors, setErrors] = useState<Errors>({})
@@ -79,7 +89,8 @@ export default function RegisterBrand({ navigate }: { navigate: (p: Page) => voi
       <div className="mx-auto max-w-5xl px-4 py-12 sm:px-8">
         <h1 className="type-title text-4xl text-text-primary">Đăng ký tư vấn mở quán</h1>
         <p className="type-lead mt-4 max-w-2xl text-text-secondary">
-          Để lại số điện thoại, nhân viên AICOS sẽ gọi tư vấn gói phù hợp. {CONTACT.responseTime}
+          Để lại số điện thoại, nhân viên AICOS sẽ gọi tư vấn gói phù hợp. {CONTACT.responseTime}{" "}
+          <button type="button" className="underline underline-offset-2" onClick={onRegister}>Muốn tự đăng ký và thanh toán ngay?</button>
         </p>
 
         <div className="mt-10 grid gap-8 lg:grid-cols-[1fr_320px]">

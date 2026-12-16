@@ -81,10 +81,10 @@ export type AttendanceState = "Upcoming" | "InProgress" | "Worked" | "MissingChe
 export interface AttendanceRow { shift: AssignmentRow; state: AttendanceState; isLate: boolean; lateMinutes: number; leftEarly: boolean; scheduledHours: number; workedHours: number }
 export interface AttendanceSummary { employeeId: string; employeeName: string; contractType: ContractType; shifts: number; scheduledHours: number; workedHours: number; lateCount: number; absences: number; noShows: number; pendingReview: number }
 /** A shift template of the branch: what a row of the schedule is. */
-export interface WorkShift { id: string; branchId: string; name: string; startTime: string; endTime: string; hours: number; isActive: boolean }
+export interface WorkShift { id: string; branchId: string; name: string; startTime: string; endTime: string; hours: number; isActive: boolean; baristasNeeded: number; cashiersNeeded: number }
 export const workShiftApi = {
   list: () => http.get<WorkShift[]>("/workforce/work-shifts"),
-  save: (id: string | null, b: { name: string; startTime: string; endTime: string }) => (id ? http.put<WorkShift>(`/workforce/work-shifts/${id}`, b) : http.post<WorkShift>("/workforce/work-shifts", b)),
+  save: (id: string | null, b: { name: string; startTime: string; endTime: string; baristasNeeded?: number; cashiersNeeded?: number }) => (id ? http.put<WorkShift>(`/workforce/work-shifts/${id}`, b) : http.post<WorkShift>("/workforce/work-shifts", b)),
   setActive: (id: string, isActive: boolean) => http.patch<WorkShift>(`/workforce/work-shifts/${id}/status`, { isActive }),
   /** Only a paused template that no coming shift uses; one with past shifts is hidden and kept for attendance and payroll. */
   remove: (id: string) => http.delete<void>(`/workforce/work-shifts/${id}`),

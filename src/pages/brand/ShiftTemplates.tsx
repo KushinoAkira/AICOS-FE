@@ -12,6 +12,7 @@ import { workShiftApi, type WorkShift } from "../../lib/api/manage"
 
 const hhmm = (time: string) => time.slice(0, 5)
 const minutesOf = (time: string) => Number(time.slice(0, 2)) * 60 + Number(time.slice(3, 5))
+const needOf = (s: WorkShift) => [s.baristasNeeded ? `${s.baristasNeeded} pha chế` : "", s.cashiersNeeded ? `${s.cashiersNeeded} thu ngân` : ""].filter(Boolean).join(" · ") || "Chưa đặt"
 const hoursOf = (s: WorkShift) => { const h = (minutesOf(s.endTime) - minutesOf(s.startTime)) / 60; return `${Number.isInteger(h) ? h : h.toFixed(1)} giờ` }
 
 /** The server's refusals in the words of this screen. */
@@ -34,13 +35,13 @@ export default function ShiftTemplates({ navigate }: { navigate: (p: Page) => vo
   const open = branch.data?.openingTime ? hhmm(branch.data.openingTime) : null
   const close = branch.data?.closingTime ? hhmm(branch.data.closingTime) : null
   const [editing, setEditing] = useState<WorkShift | "new" | null>(null)
-  const [form, setForm] = useState({ name: "", startTime: "", endTime: "" })
+  const [form, setForm] = useState({ name: "", startTime: "", endTime: "", baristas: "0", cashiers: "0" })
   const [formError, setFormError] = useState<string | null>(null)
   const [deleting, setDeleting] = useState<WorkShift | null>(null)
   const refresh = () => void qc.invalidateQueries({ queryKey: ["work-shifts"] })
 
   const save = useMutation({
-    mutationFn: () => workShiftApi.save(editing && editing !== "new" ? editing.id : null, { name: form.name.trim(), startTime: form.startTime, endTime: form.endTime }),
+    mutationFn: () => workShiftApi.save(editing && editing !== "new" ? editing.id : null, { name: form.name.trim(), startTime: form.startTime, endTime: form.endTime, baristasNeeded: Number(form.baristas), cashiersNeeded: Number(form.cashiers) }),
     onSuccess: () => { refresh(); setEditing(null); showToast("Đã lưu ca mẫu", "success") },
     onError: (e) => setFormError(shiftError(e)),
   })
@@ -58,7 +59,7 @@ export default function ShiftTemplates({ navigate }: { navigate: (p: Page) => vo
   function openForm(t: WorkShift | "new") {
     setEditing(t)
     setFormError(null)
-    setForm(t === "new" ? { name: "", startTime: open ?? "", endTime: "" } : { name: t.name, startTime: hhmm(t.startTime), endTime: hhmm(t.endTime) })
+    setForm(t === "new" ? { name: "", startTime: open ?? "", endTime: "", baristas: "0", cashiers: "0" } : { name: t.name, startTime: hhmm(t.startTime), endTime: hhmm(t.endTime), baristas: String(t.baristasNeeded), cashiers: String(t.cashiersNeeded) })
   }
   function submit() {
     if (!form.name.trim()) return setFormError("Nhập tên ca")
@@ -68,6 +69,7 @@ export default function ShiftTemplates({ navigate }: { navigate: (p: Page) => vo
     if (length < 60 || length > 720) return setFormError("Một ca dài từ 1 đến 12 giờ.")
     if (open && close && minutesOf(close) > minutesOf(open) && (minutesOf(form.startTime) < minutesOf(open) || minutesOf(form.endTime) > minutesOf(close)))
       return setFormError(`Ca phải nằm trong giờ mở cửa ${open} - ${close}.`)
+    for (const v of [form.baristas, form.cashiers]) if (!/^\d+$/.test(v) || Number(v) > 20) return setFormError("Số người mỗi vai trò từ 0 đến 20.")
     setFormError(null)
     save.mutate()
   }
@@ -81,7 +83,7 @@ export default function ShiftTemplates({ navigate }: { navigate: (p: Page) => vo
             <table className="w-full min-w-[640px] border-collapse text-sm">
               <thead>
                 <tr className="border-b border-border text-left text-xs font-medium text-text-secondary">
-                  <th className="px-4 py-3">Ca</th><th className="px-4 py-3">Giờ</th><th className="px-4 py-3">Thời lượng</th><th className="px-4 py-3">Trạng thái</th><th className="px-4 py-3" />
+                  <th className="px-4 py-3">Ca</th><th className="px-4 py-3">Giờ</th><th className="px-4 py-3">Thời lượng</th><th className="px-4 py-3">Số người cần</th><th className="px-4 py-3">Trạng thái</th><th className="px-4 py-3" />
                 </tr>
               </thead>
               <tbody>
@@ -92,6 +94,7 @@ export default function ShiftTemplates({ navigate }: { navigate: (p: Page) => vo
                       <td className={`px-4 py-3 font-medium ${t.isActive ? "text-text-primary" : "text-text-secondary"}`}>{t.name}</td>
                       <td className="px-4 py-3 text-text-primary">{hhmm(t.startTime)} - {hhmm(t.endTime)}{outside && <span className="ml-2 text-xs text-state-danger">Ngoài giờ mở cửa</span>}</td>
                       <td className="px-4 py-3 text-text-secondary">{hoursOf(t)}</td>
+                      <td className="px-4 py-3 text-text-primary">{needOf(t)}</td>
                       <td className="px-4 py-3"><StatusPill tone={t.isActive ? "success" : "neutral"}>{t.isActive ? "Đang dùng" : "Ngừng dùng"}</StatusPill></td>
                       <td className="px-4 py-3">
                         <span className="flex justify-end gap-3 text-xs">
@@ -117,6 +120,10 @@ export default function ShiftTemplates({ navigate }: { navigate: (p: Page) => vo
           <div className="grid grid-cols-2 gap-3">
             <TimeField24 label="Giờ bắt đầu" value={form.startTime} onChange={(v) => setForm({ ...form, startTime: v })} />
             <TimeField24 label="Giờ kết thúc" value={form.endTime} onChange={(v) => setForm({ ...form, endTime: v })} />
+          </div>
+          <div className="grid grid-cols-2 gap-3">
+            <Field label="Số pha chế" inputMode="numeric" value={form.baristas} onChange={(e) => setForm({ ...form, baristas: e.target.value })} />
+            <Field label="Số thu ngân" inputMode="numeric" value={form.cashiers} onChange={(e) => setForm({ ...form, cashiers: e.target.value })} />
           </div>
         </div>
       </Modal>

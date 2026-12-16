@@ -140,11 +140,11 @@ export default function ManagerDashboard({ navigate, scope = "branch" }: Props) 
               </>
             ) : null}
           </h1>
-          <p className="mt-2 max-w-xl text-base leading-relaxed text-text-secondary">
-            {brand
-              ? "Tổng quan toàn chuỗi — doanh thu, đơn và điểm nóng cần xử lý."
-              : "Hoạt động chi nhánh hôm nay — theo dõi ca, đơn chờ và chốt số liệu."}
-          </p>
+          {brand && (
+            <p className="mt-2 max-w-xl text-base leading-relaxed text-text-secondary">
+              Tổng quan toàn chuỗi — doanh thu, đơn và điểm nóng cần xử lý.
+            </p>
+          )}
         </div>
         <div className="flex flex-wrap gap-2">
           {waitingOrders.length > 0 && (

@@ -1,4 +1,6 @@
+import { useState } from "react"
 import { Modal, Button } from "../ui"
+import { useBrand } from "../../context/BrandContext"
 import { drinkOptionsLabel } from "../../lib/api/orders"
 import { formatDateTime, formatVND } from "../../lib/format"
 
@@ -18,6 +20,7 @@ export interface ReceiptLine {
 export interface ReceiptData {
   title?: string
   brandName?: string
+  logoUrl?: string | null
   branchName?: string
   address?: string | null
   phone?: string | null
@@ -35,11 +38,38 @@ export interface ReceiptData {
   note?: string
 }
 
+/** Tenant (cửa hàng) name + logo for the slip, never the AICOS platform brand. */
+export function useReceiptBrand(): { brandName?: string; logoUrl?: string } {
+  const b = useBrand()
+  return b.kind === "ready" ? { brandName: b.brand.name, logoUrl: b.brand.logoUrl } : {}
+}
+
+function ReceiptLogo({ name, url }: { name: string; url?: string | null }) {
+  const [failed, setFailed] = useState(false)
+  if (url && !failed) {
+    return (
+      <img
+        src={url}
+        alt=""
+        onError={() => setFailed(true)}
+        className="mx-auto mb-1.5 h-12 w-12 rounded-full object-cover"
+      />
+    )
+  }
+  const initial = [...name.trim()][0]?.toUpperCase() ?? ""
+  if (!initial) return null
+  return (
+    <div className="mx-auto mb-1.5 flex h-12 w-12 items-center justify-center rounded-full border border-border font-serif text-xl font-semibold">
+      {initial}
+    </div>
+  )
+}
+
 /** Thermal-style receipt body (K80 cafe parity) — printable via browser. */
 export function ReceiptPaper({ data }: { data: ReceiptData }) {
   const subtotal = data.subtotal ?? data.lines.reduce((s, l) => s + l.total, 0)
   const discount = data.discount ?? 0
-  const shop = data.brandName ?? data.branchName ?? "Cà phê Nhà"
+  const shop = data.brandName ?? data.branchName ?? ""
   const cups = data.lines.reduce((n, l) => n + l.qty, 0)
   return (
     <div
@@ -47,6 +77,7 @@ export function ReceiptPaper({ data }: { data: ReceiptData }) {
       className="mx-auto w-full max-w-[20rem] rounded-[12px] border border-border bg-white px-4 py-5 font-mono text-[12px] leading-relaxed text-ink shadow-sm"
     >
       <div className="text-center">
+        <ReceiptLogo name={shop} url={data.logoUrl} />
         <p className="font-serif text-lg font-semibold tracking-wide">{shop}</p>
         {data.branchName && data.brandName && data.branchName !== data.brandName && (
           <p className="mt-0.5 text-[11px] font-semibold text-text-primary">{data.branchName}</p>

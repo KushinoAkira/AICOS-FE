@@ -3,7 +3,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { useParams } from "react-router"
 import type { Page } from "../../App"
 import { CashTendered } from "../../components/CashTendered"
-import { ReceiptModal, type ReceiptData } from "../../components/cashier/ReceiptView"
+import { ReceiptModal, useReceiptBrand, type ReceiptData } from "../../components/cashier/ReceiptView"
 import { CounterDigitalPay } from "../../components/CounterDigitalPay"
 import { PageFrame } from "../../components/PageFrame"
 import { StaffPanel } from "../../components/staff/StaffChrome"
@@ -24,6 +24,7 @@ export default function CashierSessionBill({ navigate }: { navigate: (p: Page, p
   const { tableCode: rawCode = "" } = useParams()
   const tableCode = decodeURIComponent(rawCode)
   const { branchId, branch } = useActiveBranch()
+  const brand = useReceiptBrand()
   const qc = useQueryClient()
   const { showToast } = useToast()
   const live = useBranchRealtime()
@@ -96,7 +97,7 @@ export default function CashierSessionBill({ navigate }: { navigate: (p: Page, p
     }))
     const total = combined && groupDue != null ? groupDue : view.total
     return {
-      brandName: "Cà phê Nhà",
+      ...brand,
       branchName: branch?.name,
       address: branch?.address,
       phone: branch?.phone,

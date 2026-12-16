@@ -78,7 +78,7 @@ function PosCounterShell({
   children,
 }: {
   title: string
-  subtitle: string
+  subtitle?: string
   children: ReactNode
 }) {
   return (
@@ -111,7 +111,7 @@ function PosCounterShell({
             )}
           </div>
           <h1 className="type-title text-[1.55rem] font-extrabold text-text-primary sm:text-[1.7rem]">{title}</h1>
-          <p className="type-body mt-1.5 text-sm text-text-secondary">{subtitle}</p>
+          {subtitle && <p className="type-body mt-1.5 text-sm text-text-secondary">{subtitle}</p>}
           <div className="mt-7">{children}</div>
         </div>
       </div>
@@ -346,7 +346,7 @@ export default function StaffEntry({ navigate }: Props) {
       title={protectOrphans("Đăng nhập máy quầy")}
       subtitle={
         env.demo
-          ? protectOrphans("Chế độ Demo: dữ liệu mẫu. Đăng nhập trước — chi nhánh chọn sau theo tài khoản.")
+          ? undefined
           : protectOrphans("Đăng nhập bằng tài khoản nhân viên. Chi nhánh chọn sau khi hệ thống biết quán của bạn.")
       }
     >

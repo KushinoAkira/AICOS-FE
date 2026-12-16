@@ -68,8 +68,7 @@ export default function CustomerLoyalty({ navigate }: { navigate: (p: Page) => v
               </section>
 
               <section aria-labelledby="hunt-vouchers">
-                <h2 id="hunt-vouchers" className="font-serif text-xl text-text-primary">Săn voucher</h2>
-                <p className="mb-3 text-sm text-text-secondary">Mua đủ số đơn để mở khóa, rồi bấm "Lấy voucher". Chỉ tính đơn đã thanh toán, không bị hủy.</p>
+                <h2 id="hunt-vouchers" className="mb-3 font-serif text-xl text-text-primary">Săn voucher</h2>
                 <QueryBoundary query={hunts}>
                   {(list) => list.length === 0 ? <p className="text-sm text-text-secondary">Quán chưa có voucher nào để săn.</p> : (
                     <ul className="grid gap-3 sm:grid-cols-2">

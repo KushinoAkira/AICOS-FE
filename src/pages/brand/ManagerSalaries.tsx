@@ -98,7 +98,6 @@ export default function ManagerSalaries({ navigate }: { navigate: (p: Page) => v
         <div className="mb-3 flex flex-wrap items-end justify-between gap-2">
           <div>
             <h2 id="salaries" className="font-serif text-xl text-text-primary">Mức lương tháng</h2>
-            <p className="text-sm text-text-secondary">Áp dụng cho những tháng chốt sau khi lưu. Tháng đã chốt giữ nguyên số cũ.</p>
           </div>
           <Button variant="ghost" className="text-sm" onClick={() => navigate("admin-users")}>Thêm tài khoản quản lý</Button>
         </div>

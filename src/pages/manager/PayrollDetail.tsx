@@ -125,8 +125,7 @@ export default function ManagerPayrollDetail({ navigate }: { navigate: (p: Page)
           </div>
         )}
       </QueryBoundary>
-      <h2 className="font-serif text-lg text-text-primary">Các ca trong tháng</h2>
-      <p className="mb-3 text-sm text-text-secondary">Những ca làm nên số tiền ở trên. Chỉ ca đã duyệt mới được tính lương.</p>
+      <h2 className="mb-3 font-serif text-lg text-text-primary">Các ca trong tháng</h2>
       <QueryBoundary query={attendance}>{(r) => <DataTable rows={r.rows} rowKey={(x) => x.shift.id} columns={shiftColumns} emptyTitle="Tháng này chưa có ca" />}</QueryBoundary>
       <h2 className="mb-3 mt-8 font-serif text-lg text-text-primary">Thưởng, phạt, tạm ứng, phụ cấp</h2>
       <QueryBoundary query={adjustments}>{(rows) => <DataTable rows={rows} rowKey={(a) => a.id} columns={adjustColumns} emptyTitle="Chưa có khoản nào" />}</QueryBoundary>

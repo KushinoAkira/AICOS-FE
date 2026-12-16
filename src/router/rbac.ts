@@ -78,6 +78,7 @@ export const PAGE_ACCESS: Record<Page, Access> = {
   "manager-dashboard": BM,
   "manager-staff": BM,
   "branch-schedule": BM,
+  "branch-shifts": BM,
   "branch-shift-requests": BM,
   "branch-staff-support": BRAND_AND_BRANCH,
   /** The manager pays the staff; the brand admin reads it per branch. */

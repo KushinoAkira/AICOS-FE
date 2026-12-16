@@ -57,8 +57,7 @@ export function ShiftCalendar({ onDone }: { onDone: () => void }) {
     <section data-uc="UC-46">
       <div className="flex flex-wrap items-end justify-between gap-2">
         <div>
-          <h2 className="font-serif text-lg text-text-primary">Đăng ký ca làm</h2>
-          <p className="mb-3 text-sm text-text-secondary">Xem ca nào đã có ai đăng ký hoặc được xếp, rồi bấm “＋” vào ô còn chỗ để đăng ký. Quản lý sẽ xem và duyệt, hoặc chỉnh lại nếu cần.</p>
+          <h2 className="mb-3 font-serif text-lg text-text-primary">Đăng ký ca làm</h2>
         </div>
         <div className="mb-3 flex items-center gap-2">
           <Button variant="secondary" aria-label="Tuần trước" disabled={week <= thisWeek} onClick={() => setWeek(addDays(week, -7))}>‹</Button>
@@ -76,6 +75,7 @@ export function ShiftCalendar({ onDone }: { onDone: () => void }) {
                   {Object.entries(ROLE_LABEL).map(([k, v]) => <span key={k} className={`rounded-full px-2.5 py-0.5 font-medium ${ROLE_CHIP[k]}`}>{v}</span>)}
                   <span className="rounded-full border border-dashed border-text-secondary px-2.5 py-0.5">Chờ duyệt</span>
                   <span className="rounded-full px-2.5 py-0.5 font-medium ring-2 ring-clay">Của bạn</span>
+                  <span className="ml-auto">Bấm “＋” vào ô còn chỗ để đăng ký, quản lý sẽ duyệt.</span>
                 </div>
                 <div className="overflow-x-auto rounded-[16px] border border-border bg-surface">
                   <table className="w-full min-w-[960px] border-collapse text-sm">

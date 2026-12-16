@@ -79,8 +79,7 @@ export default function MyShifts({ navigate }: { navigate: (p: Page) => void }) 
     <PageFrame page="cashier-shift" navigate={navigate} uc="UC-46" title="Ca của tôi" subtitle={role === "cashier" ? "Lịch làm của bạn, báo bận cho quản lý, và nhận két đầu ca." : "Lịch làm của bạn và báo bận cho quản lý."}>
       <div className="space-y-10">
         <section>
-          <h2 className="font-serif text-lg text-text-primary">Lịch làm của tôi</h2>
-          <p className="mb-3 text-sm text-text-secondary">Các ca bạn đã đăng ký hoặc quản lý đã xếp. Bận thì bấm "Báo bận" để gửi yêu cầu lên quản lý; đến khi quản lý xếp người thay, ca vẫn là của bạn.</p>
+          <h2 className="mb-3 font-serif text-lg text-text-primary">Lịch làm của tôi</h2>
           <QueryBoundary query={mine}>
             {(rows) => rows.length === 0 ? <EmptyState title="Bạn chưa có ca nào" description="Đăng ký ca ở mục bên dưới, quản lý duyệt xong ca sẽ hiện ở đây." /> : (
               <ul className="space-y-3">
@@ -196,8 +195,7 @@ function CashHandover() {
   const variance = expected.data ? Number(counted) - expected.data.expected : 0
   return (
     <section data-uc="UC-48">
-      <h2 className="font-serif text-lg text-text-primary">Nhận két đầu ca</h2>
-      <p className="mb-3 text-sm text-text-secondary">Vào ca xong, đếm tiền mặt trong két và xác nhận số tiền ca trước để lại. Không khớp thì ghi lý do, quản lý sẽ được báo để xử lý.</p>
+      <h2 className="mb-3 font-serif text-lg text-text-primary">Nhận két đầu ca</h2>
       <QueryBoundary query={expected}>
         {(e) => e.closed ? <Banner tone="success">Bạn đã nhận két của ca đang làm. Ca sau sẽ nhận két từ bạn.</Banner> : e.noShift ? <Banner tone="warn">Bấm "Vào ca" ở lịch làm phía trên, rồi đếm két và xác nhận tại đây.</Banner> : (
           <div className="max-w-md space-y-4 rounded-[16px] border border-border bg-surface p-5">

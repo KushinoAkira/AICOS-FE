@@ -1,5 +1,6 @@
 import { env } from "../../config/env"
 import { getActiveBranchId } from "../branch"
+import { facilityToElement } from "../floorPlan/facilities"
 import type { FloorLayoutJson, LayoutElement } from "../floorPlan/schema"
 import { unsupported } from "./be/util"
 import { http } from "./http"
@@ -12,17 +13,6 @@ export const FACILITY_KIND_BY_TOOL: Partial<Record<string, FacilityKind>> = {
   stairs: "Stairs",
   door: "Entrance",
   zone: "Outdoor",
-}
-
-const FACILITY_ELEMENT_BY_KIND: Record<string, { type: Exclude<LayoutElement["type"], "wall" | "table" | "window">; label: string }> = {
-  Wc: { type: "restroom", label: "WC" },
-  Bar: { type: "counter", label: "Quầy" },
-  Cashier: { type: "counter", label: "Thu ngân" },
-  Stairs: { type: "stairs", label: "Cầu thang" },
-  Entrance: { type: "door", label: "Cửa vào" },
-  AirConditioned: { type: "zone", label: "Máy lạnh" },
-  Outdoor: { type: "zone", label: "Ngoài trời" },
-  Balcony: { type: "zone", label: "Ban công" },
 }
 
 export type FloorLayoutStatus = "Draft" | "Published"
@@ -178,23 +168,6 @@ function toLayoutXY(tables: DiningTable[]): { id: string; x: number; y: number }
   })
 }
 
-function facilityToElement(f: TableFacility): LayoutElement | null {
-  const mapped = FACILITY_ELEMENT_BY_KIND[f.type]
-  if (!mapped) return null
-  const asCells = f.positionX < GRID && f.positionY < GRID
-  const scale = asCells ? GRID : 1
-  return {
-    id: f.id,
-    type: mapped.type,
-    x: f.positionX * scale,
-    y: f.positionY * scale,
-    w: Math.max(scale, f.width * scale),
-    h: Math.max(scale, f.height * scale),
-    rotation: 0,
-    label: f.note?.trim() || mapped.label,
-  }
-}
-
 function layoutFromArea(
   floorId: string,
   tables: DiningTable[],
@@ -218,7 +191,7 @@ function layoutFromArea(
         seats: t.capacity,
       }
     }),
-    ...facilities.map(facilityToElement).filter((e): e is LayoutElement => e != null),
+    ...facilities.map((f) => facilityToElement(f, f.id)).filter((e): e is LayoutElement => e != null),
   ]
   const maxX = Math.max(400, ...elements.map((e) => ("x" in e ? e.x + (e.w ?? GRID) : 0)), 0) + GRID
   const maxY = Math.max(280, ...elements.map((e) => ("y" in e ? e.y + (e.h ?? GRID) : 0)), 0) + GRID

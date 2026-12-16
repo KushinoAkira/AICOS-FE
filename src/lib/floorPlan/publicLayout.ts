@@ -1,3 +1,4 @@
+import { facilityToElement } from "./facilities"
 import type { FloorLayoutJson, LayoutElement } from "./schema"
 
 /** Cell size when public API positions look like grid indices (same as floors.ts). */
@@ -42,19 +43,6 @@ export type PublicAreaView = {
   tableMeta: Record<string, { code: string }>
 }
 
-type PlacedFacilityType = "door" | "restroom" | "stairs" | "counter" | "zone"
-
-const FACILITY_MAP: Record<string, { type: PlacedFacilityType; label: string }> = {
-  Wc: { type: "restroom", label: "WC" },
-  Bar: { type: "counter", label: "Quầy bar" },
-  Cashier: { type: "counter", label: "Thu ngân" },
-  Stairs: { type: "stairs", label: "Cầu thang" },
-  Entrance: { type: "door", label: "Cửa vào" },
-  AirConditioned: { type: "zone", label: "Máy lạnh" },
-  Outdoor: { type: "zone", label: "Ngoài trời" },
-  Balcony: { type: "zone", label: "Ban công" },
-}
-
 function scaleCoords(
   points: { x: number; y: number }[],
 ): { scale: number; coords: { x: number; y: number }[] } {
@@ -67,26 +55,10 @@ function scaleCoords(
   }
 }
 
-function facilityElement(f: PublicFloorPlanFacility, index: number, scale: number): LayoutElement | null {
-  const mapped = FACILITY_MAP[f.type]
-  if (!mapped) return null
-  const w = Math.max(scale, f.width * scale)
-  const h = Math.max(scale, f.height * scale)
-  return {
-    id: `fac-${index}-${f.type}`,
-    type: mapped.type,
-    x: f.positionX * scale,
-    y: f.positionY * scale,
-    w,
-    h,
-    label: f.note?.trim() || mapped.label,
-  }
-}
-
 /** Turns one public area (tables + facilities) into a canvas layout the guest can pan/zoom. */
 export function areaToView(area: PublicFloorPlanArea): PublicAreaView {
   const placed = area.tables.filter((t) => t.positionX != null && t.positionY != null)
-  const { scale, coords } = scaleCoords(
+  const { coords } = scaleCoords(
     placed.map((t) => ({ x: t.positionX!, y: t.positionY! })),
   )
   const used = new Set<string>()
@@ -127,7 +99,7 @@ export function areaToView(area: PublicFloorPlanArea): PublicAreaView {
   })
 
   area.facilities.forEach((f, i) => {
-    const el = facilityElement(f, i, scale)
+    const el = facilityToElement(f, `fac-${i}-${f.type}`)
     if (el) elements.push(el)
   })
 

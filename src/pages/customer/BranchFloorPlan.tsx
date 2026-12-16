@@ -14,8 +14,7 @@ import { currentBrandSlug } from "../../lib/brand"
 import { defaultBranch, rememberBranch, rememberedBranch } from "../../lib/takeawayBranch"
 
 /**
- * Guest / customer map of a branch: areas, table codes and facilities from the public floor-plan API.
- * No live occupancy — that stays staff-only.
+ * Guest / customer map of a branch, drawn with the same canvas as the manager. No live table status.
  */
 export default function BranchFloorPlan({
   navigate,
@@ -81,6 +80,7 @@ export default function BranchFloorPlan({
           value={branchId}
           onChange={pickBranch}
           label="Chi nhánh"
+          hint=""
         />
       )}
       {branchId && planQ.isPending && <LoadingState label="Đang tải sơ đồ…" />}
@@ -112,7 +112,6 @@ export default function BranchFloorPlan({
               </button>
             ))}
           </div>
-          <p className="mb-3 text-sm text-text-secondary">{branch?.name} · {active.name}</p>
           <div className="mt-4">
             <FloorPlanCanvas
               className="h-[min(70vh,640px)] min-h-[360px]"
@@ -124,20 +123,6 @@ export default function BranchFloorPlan({
               tableMeta={active.tableMeta}
             />
           </div>
-          <ul className="mt-4 flex flex-wrap gap-4 text-sm text-text-secondary" aria-label="Chú thích">
-            <li className="flex items-center gap-2">
-              <span className="inline-block h-3.5 w-3.5 rounded-full border border-border" style={{ background: "#E8DCC8" }} /> Bàn
-            </li>
-            <li className="flex items-center gap-2">
-              <span className="inline-block h-3.5 w-3.5 rounded-sm" style={{ background: "#7A8F6E" }} /> WC
-            </li>
-            <li className="flex items-center gap-2">
-              <span className="inline-block h-3.5 w-3.5 rounded-sm" style={{ background: "#C97B4A" }} /> Quầy
-            </li>
-            <li className="flex items-center gap-2">
-              <span className="inline-block h-3.5 w-3.5 rounded-sm" style={{ background: "#C4A35A" }} /> Cửa
-            </li>
-          </ul>
         </>
       )}
     </>

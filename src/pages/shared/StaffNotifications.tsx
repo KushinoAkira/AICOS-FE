@@ -38,7 +38,7 @@ export default function StaffNotifications({ navigate }: { navigate: (p: Page) =
       navigate={navigate}
       uc="UC-59"
       title="Thông báo"
-      subtitle="Việc cần bạn xử lý theo vai trò và chi nhánh. Tự làm mới mỗi 15 giây."
+     
       action={<Button variant="secondary" loading={readAll.isPending} onClick={() => readAll.mutate()}>Đánh dấu đã đọc tất cả</Button>}
     >
       <div role="tablist" aria-label="Lọc thông báo" className="mb-4 flex gap-2">

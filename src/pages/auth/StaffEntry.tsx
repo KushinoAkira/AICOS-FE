@@ -78,7 +78,7 @@ function PosCounterShell({
   children,
 }: {
   title: string
-  subtitle: string
+  subtitle?: string
   children: ReactNode
 }) {
   return (
@@ -89,12 +89,6 @@ function PosCounterShell({
         <div className="relative flex flex-col items-center text-center">
           <PlatformLogo tone="light" className="h-28 w-auto object-contain sm:h-36" />
           <p className="mt-6 font-serif text-[1.85rem] font-semibold tracking-[-0.02em] text-[#F6EBDF]">Đăng nhập nhân viên</p>
-          <p className="mt-1.5 text-base text-[#CDB8A8]">Quản trị · Quản lý · Thu ngân · Pha chế</p>
-          {env.demo && (
-            <span className="mt-5 rounded-full bg-[#F0AA6E]/25 px-3.5 py-1.5 text-[12px] font-extrabold tracking-wide text-[#F6EBDF]">
-              CHẾ ĐỘ DEMO
-            </span>
-          )}
         </div>
       </aside>
 
@@ -103,15 +97,9 @@ function PosCounterShell({
           <div className="mb-8 flex flex-col items-center lg:hidden">
             <PlatformLogo layout="horizontal" />
             <p className="mt-3 font-serif text-xl text-espresso">Đăng nhập nhân viên</p>
-            <p className="text-sm text-text-secondary">Quản trị · Quản lý · Thu ngân · Pha chế</p>
-            {env.demo && (
-              <span className="mt-3 rounded-full bg-[#FBE3CF] px-3 py-1 text-[11px] font-extrabold tracking-wide text-[#8A5A2B]">
-                CHẾ ĐỘ DEMO
-              </span>
-            )}
           </div>
           <h1 className="type-title text-[1.55rem] font-extrabold text-text-primary sm:text-[1.7rem]">{title}</h1>
-          <p className="type-body mt-1.5 text-sm text-text-secondary">{subtitle}</p>
+          {subtitle && <p className="type-body mt-1.5 text-sm text-text-secondary">{subtitle}</p>}
           <div className="mt-7">{children}</div>
         </div>
       </div>
@@ -258,7 +246,7 @@ export default function StaffEntry({ navigate }: Props) {
     return (
       <PosCounterShell
         title={protectOrphans("Chọn chi nhánh làm việc")}
-        subtitle={protectOrphans("Chỉ hiện chi nhánh bạn được phân ca — chọn sau khi đăng nhập, theo tài khoản của quán.")}
+       
       >
         <div className="space-y-3">
           {branchError && <Banner>{branchError}</Banner>}
@@ -344,11 +332,6 @@ export default function StaffEntry({ navigate }: Props) {
   return (
     <PosCounterShell
       title={protectOrphans("Đăng nhập nhân viên")}
-      subtitle={
-        env.demo
-          ? protectOrphans("Chế độ Demo: dữ liệu mẫu. Đăng nhập trước — chi nhánh chọn sau theo tài khoản.")
-          : protectOrphans("Đăng nhập bằng tài khoản nhân viên. Chi nhánh chọn sau khi hệ thống biết quán của bạn.")
-      }
     >
       <form
         onSubmit={(e) => {
@@ -407,9 +390,9 @@ export default function StaffEntry({ navigate }: Props) {
 
       {env.demo && DEMO_STAFF().length > 0 && (
         <div className="mt-8 border-t border-border pt-5">
-          <p className="mb-3 text-xs font-medium uppercase tracking-wide text-text-secondary">Tài khoản demo</p>
+          <p className="mb-3 text-xs font-medium uppercase tracking-wide text-text-secondary">Đăng nhập nhanh</p>
           <p className="mb-3 text-xs text-text-secondary">
-            Dùng chung tài khoản với ứng dụng Windows — mật khẩu {env.demoPassword || "Brand@12345"}. Cũng đăng nhập được bằng mã:{" "}
+            Mật khẩu {env.demoPassword || "Brand@12345"}. Hoặc đăng nhập bằng mã:{" "}
             <span className="font-medium text-text-primary">NV1024</span> thu ngân ·{" "}
             <span className="font-medium text-text-primary">PC3001</span> pha chế ·{" "}
             <span className="font-medium text-text-primary">QL0001</span> quản lý.

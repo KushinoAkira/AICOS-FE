@@ -46,7 +46,7 @@ export function Terms({ navigate }: { navigate: (p: Page) => void }) {
     <LegalDoc
       navigate={navigate}
       title="Điều khoản sử dụng"
-      intro="Bản điều khoản dùng cho phiên bản demo của đồ án. Trước khi vận hành thương mại cần được tư vấn pháp lý rà soát."
+      intro="Điều khoản sử dụng dịch vụ AICOS."
       sections={[
         { id: "pham-vi", title: "Phạm vi dịch vụ", body: <p>AICOS là nền tảng phần mềm giúp quán cà phê nhận đơn bằng QR và đặt mang đi, điều phối pha chế, thanh toán, quản lý nhân sự, tích điểm và báo cáo. Khi đăng ký, bạn đồng ý sử dụng dịch vụ theo các điều khoản này.</p> },
         { id: "tai-khoan", title: "Tài khoản và thương hiệu", body: ul(["Thông tin đăng ký phải chính xác và thuộc quyền sử dụng hợp pháp của bạn.", "Thương hiệu được AICOS tạo sau khi tư vấn. Chúng tôi có thể từ chối cung cấp dịch vụ và nêu lý do.", "Bạn chịu trách nhiệm bảo mật mật khẩu và mọi hoạt động của tài khoản do bạn tạo cho nhân viên.", "Mỗi tài khoản chỉ thuộc một thương hiệu."]) },
@@ -67,7 +67,7 @@ export function Privacy({ navigate }: { navigate: (p: Page) => void }) {
     <LegalDoc
       navigate={navigate}
       title="Chính sách bảo mật"
-      intro="Giải thích AICOS thu thập, dùng và bảo vệ dữ liệu cá nhân như thế nào. Bản demo cần được rà soát pháp lý (ví dụ Nghị định 13/2023/NĐ-CP) trước khi vận hành thật."
+      intro="Cách AICOS thu thập, sử dụng và bảo vệ dữ liệu cá nhân."
       sections={[
         { id: "thu-thap", title: "Dữ liệu chúng tôi thu thập", body: ul(["Chủ thương hiệu: tên, email, số điện thoại, thông tin quán, logo.", "Nhân viên: họ tên, email, vai trò, ca làm việc và dữ liệu chấm công, lương do quản lý nhập.", "Khách hàng có tài khoản: tên, email hoặc số điện thoại, lịch sử đơn, điểm tích luỹ.", "Khách quét QR không đăng nhập: chỉ mã bàn và nội dung đơn, không cần thông tin cá nhân.", "Dữ liệu kỹ thuật: nhật ký thao tác quan trọng, địa chỉ IP và loại trình duyệt để bảo mật."]) },
         { id: "muc-dich", title: "Mục đích sử dụng", body: ul(["Cung cấp, vận hành và hỗ trợ dịch vụ.", "Xác thực, phân quyền và phòng chống gian lận.", "Gửi thông báo về đơn, tài khoản, gói dịch vụ.", "Cải thiện sản phẩm bằng số liệu tổng hợp, không định danh."]) },

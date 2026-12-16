@@ -58,7 +58,7 @@ export default function PlatformSubscriptions({ navigate }: { navigate: (p: Page
   ]
 
   return (
-    <PlatformPage page="platform-subscriptions" navigate={navigate} uc="UC-07" title="Đăng ký của tenant" subtitle="Gói, thanh toán và hạn gia hạn của từng thương hiệu. Tạm ngưng khi quá hạn là quyết định của bạn.">
+    <PlatformPage page="platform-subscriptions" navigate={navigate} uc="UC-07" title="Đăng ký của tenant">
       <QueryBoundary query={subs}>{(rows) => <DataTable rows={rows} rowKey={(s) => s.id} columns={columns} />}</QueryBoundary>
       <Modal open={!!paying} title={`Ghi nhận thanh toán: ${paying?.tenantName ?? ""}`} onClose={() => setPaying(null)}
         footer={<><Button variant="secondary" onClick={() => setPaying(null)}>Hủy</Button><Button loading={record.isPending} disabled={!amount} onClick={() => record.mutate()}>Lưu</Button></>}>

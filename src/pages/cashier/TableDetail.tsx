@@ -363,11 +363,6 @@ export default function CashierTableDetail({ navigate }: { navigate: (p: Page, p
                 {ordersEmpty ? (
                   <EmptyState
                     title={groupBillMode === "combined" ? "Nhóm chưa đặt món" : "Chưa đặt món trên bàn"}
-                    description={
-                      groupBillMode === "combined"
-                        ? "Bill gộp: đơn đặt ở bất kỳ bàn nào trong nhóm sẽ hiện ở đây."
-                        : "Tạo đơn tại quầy gắn với bàn này, hoặc chờ khách gọi món qua QR."
-                    }
                     action={<Button onClick={() => navigate("cashier-pos")}>Tạo đơn</Button>}
                   />
                 ) : showLocalOrders ? (
@@ -384,7 +379,7 @@ export default function CashierTableDetail({ navigate }: { navigate: (p: Page, p
                   </ul>
                 ) : (
                   <div className="space-y-3">
-                    <p className="text-sm text-text-secondary">Bill gộp — đơn của cả nhóm {seatingGroup?.members.map((m) => m.tableCode).join(", ")}.</p>
+                    <p className="text-sm text-text-secondary">Bill gộp: nhóm {seatingGroup?.members.map((m) => m.tableCode).join(", ")}</p>
                     <ul className="space-y-3">
                       {groupOrders.map(({ tableCode: code, order: o }) => (
                         <li key={`${code}-${o.id}`} className="space-y-1">
@@ -408,7 +403,7 @@ export default function CashierTableDetail({ navigate }: { navigate: (p: Page, p
                   hint={
                     session.data
                       ? `Mở lúc ${formatDateTime(session.data.openedAtUtc)} · ${session.data.orderCount} đơn`
-                      : "Chưa gắn được phiên QR — vẫn thao tác theo đơn trên bàn."
+                      : "Chưa có phiên QR"
                   }
                 >
                   <div className="flex flex-col gap-2">
@@ -503,7 +498,7 @@ export default function CashierTableDetail({ navigate }: { navigate: (p: Page, p
           </>
         }
       >
-        <p className="mb-3 text-sm text-text-secondary">Chỉ hủy khi đơn chưa vào pha chế sâu hoặc Backend cho phép. Lý do được ghi nhật ký.</p>
+        <p className="mb-3 text-sm text-text-secondary">Lý do hủy sẽ được ghi lại.</p>
         <textarea
           className="min-h-24 w-full rounded-[12px] border border-border bg-bg-base px-3 py-2 text-sm"
           value={reason}
@@ -549,9 +544,6 @@ export default function CashierTableDetail({ navigate }: { navigate: (p: Page, p
         size="lg"
         footer={<Button variant="secondary" onClick={() => setOrderHistoryOpen(false)}>Đóng</Button>}
       >
-        <p className="mb-3 text-sm text-text-secondary">
-          Đơn hôm nay gắn bàn này (kể cả đã thanh toán) — giống tab lịch sử trên ứng dụng Windows.
-        </p>
         <QueryBoundary query={orderHistory}>
           {() =>
             tableOrderHistory.length === 0 ? (
@@ -599,7 +591,7 @@ export default function CashierTableDetail({ navigate }: { navigate: (p: Page, p
         <QueryBoundary query={history}>
           {(rows) =>
             rows.length === 0 ? (
-              <p className="text-sm text-text-secondary">Chưa có lần chuyển nào, hoặc Backend chưa bật lịch sử.</p>
+              <p className="text-sm text-text-secondary">Chưa có lần chuyển nào.</p>
             ) : (
               <ul className="space-y-2 text-sm">
                 {rows.map((r) => (
@@ -654,7 +646,6 @@ export default function CashierTableDetail({ navigate }: { navigate: (p: Page, p
 
           <Field
             label="Số khách (gợi ý)"
-            hint="Không bắt buộc — chỉ để đối chiếu sức chứa."
             inputMode="numeric"
             value={guestCount}
             onChange={(e) => setGuestCount(e.target.value.replace(/\D/g, "").slice(0, 3))}
@@ -669,7 +660,7 @@ export default function CashierTableDetail({ navigate }: { navigate: (p: Page, p
             {guestCount && Number(guestCount) > 0 && (
               <p className={`mt-1 text-xs ${Number(guestCount) > selectedSeatSum ? "text-danger" : "text-success"}`}>
                 {Number(guestCount) > selectedSeatSum
-                  ? `Thiếu ~${Number(guestCount) - selectedSeatSum} chỗ — chọn thêm bàn.`
+                  ? `Thiếu ${Number(guestCount) - selectedSeatSum} chỗ.`
                   : `Đủ chỗ cho ${guestCount} khách.`}
               </p>
             )}
@@ -681,7 +672,7 @@ export default function CashierTableDetail({ navigate }: { navigate: (p: Page, p
               {(
                 [
                   { id: "separate" as const, title: "Tính riêng", desc: "Mỗi bàn một hóa đơn, thu lần lượt." },
-                  { id: "combined" as const, title: "Tính gộp", desc: "Một nhóm — cộng dồn khi thu / in tạm tính." },
+                  { id: "combined" as const, title: "Tính gộp", desc: "Một hóa đơn cho cả nhóm." },
                 ] as const
               ).map((opt) => (
                 <button

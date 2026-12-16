@@ -79,8 +79,7 @@ export default function RegisterBrand({ navigate }: { navigate: (p: Page) => voi
       <div className="mx-auto max-w-5xl px-4 py-12 sm:px-8">
         <h1 className="type-title text-4xl text-text-primary">Đăng ký tư vấn mở quán</h1>
         <p className="type-lead mt-4 max-w-2xl text-text-secondary">
-          Để lại số điện thoại — nhân viên AICOS sẽ gọi tư vấn gói phù hợp, rồi tạo tài khoản và cấu hình quán giúp bạn.
-          Chủ quán không tự tạo mật khẩu trên trang này. {CONTACT.responseTime}
+          Để lại số điện thoại, nhân viên AICOS sẽ gọi tư vấn gói phù hợp. {CONTACT.responseTime}
         </p>
 
         <div className="mt-10 grid gap-8 lg:grid-cols-[1fr_320px]">
@@ -127,7 +126,6 @@ export default function RegisterBrand({ navigate }: { navigate: (p: Page) => voi
                     type="tel"
                     inputMode="tel"
                     autoComplete="tel"
-                    hint="Bắt buộc — AICOS gọi lại số này"
                     value={form.phone}
                     error={errors.phone}
                     onChange={(e) => set("phone", e.target.value.replace(/\D/g, "").slice(0, 10))}
@@ -137,7 +135,6 @@ export default function RegisterBrand({ navigate }: { navigate: (p: Page) => voi
                   label="Email"
                   type="email"
                   autoComplete="email"
-                  hint="Để gửi xác nhận / tài liệu tư vấn"
                   value={form.email}
                   error={errors.email}
                   onChange={(e) => set("email", e.target.value)}

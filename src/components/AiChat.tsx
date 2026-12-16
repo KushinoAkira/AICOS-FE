@@ -31,10 +31,10 @@ const DENIAL = /chưa có thông tin|không (có|rõ) thông tin|hỏi nhân vi�
 
 function sideReason(name: string): string {
   const n = name.toLowerCase()
-  if (/tiramisu|socola|chocolate/.test(n)) return "Bánh ngọt đậm — hợp cà phê đen / espresso"
-  if (/croissant|sừng|sung bo|bơ/.test(n)) return "Bánh bơ nhẹ — hợp latte / cappuccino"
-  if (/mì que|mi que|pate|bánh mì|banh mi/.test(n)) return "Mặn nhẹ kiểu Việt — hợp cà phê sữa / bạc xỉu"
-  if (/hạt|hat |điều|dieu/.test(n)) return "Snack giòn — hợp trà trái cây / cold brew"
+  if (/tiramisu|socola|chocolate/.test(n)) return "Bánh ngọt đậm, hợp cà phê đen / espresso"
+  if (/croissant|sừng|sung bo|bơ/.test(n)) return "Bánh bơ nhẹ, hợp latte / cappuccino"
+  if (/mì que|mi que|pate|bánh mì|banh mi/.test(n)) return "Mặn nhẹ kiểu Việt, hợp cà phê sữa / bạc xỉu"
+  if (/hạt|hat |điều|dieu/.test(n)) return "Snack giòn, hợp trà trái cây / cold brew"
   return "Ăn kèm có trên menu chi nhánh này"
 }
 
@@ -49,7 +49,7 @@ function localSoftCoffeePicks(q: string, menu: AiMenuItem[]): Suggestion[] {
       productId: m.id,
       name: m.name,
       price: m.price,
-      reason: "Êm hơn, ít đắng — hợp yêu cầu của bạn",
+      reason: "Êm hơn, ít đắng, hợp yêu cầu của bạn",
     }))
 }
 
@@ -129,7 +129,7 @@ function localPregnancyPicks(q: string, menu: AiMenuItem[]): Suggestion[] {
       productId: m.id,
       name: m.name,
       price: m.price,
-      reason: "Không caffeine — phù hợp mẹ bầu / trẻ nhỏ",
+      reason: "Không caffeine, phù hợp mẹ bầu / trẻ nhỏ",
     }))
 }
 
@@ -152,7 +152,7 @@ function localNamedProduct(q: string, menu: AiMenuItem[]): Suggestion[] {
     productId: m.id,
     name: m.name,
     price: m.price,
-    reason: "Đúng món bạn hỏi — có trên menu chi nhánh này",
+    reason: "Đúng món bạn hỏi, có trên menu chi nhánh này",
   }))
 }
 
@@ -321,7 +321,7 @@ export function AiChat({ tenantCode, branchId, branchName, menuItems, history = 
   function send(q: string) {
     if (!q.trim() || ask.isPending || cooldown > 0) return
     if (!menuReady) {
-      setMsgs((m) => [...m, { role: "user", text: q.trim() }, { role: "ai", text: "Menu chi nhánh chưa sẵn sàng. Đợi món hiện ra rồi hỏi lại nhé — mình chỉ gợi ý đúng món đang bán tại đây.", failed: true }])
+      setMsgs((m) => [...m, { role: "user", text: q.trim() }, { role: "ai", text: "Menu chi nhánh chưa sẵn sàng. Đợi món hiện ra rồi hỏi lại nhé, mình chỉ gợi ý đúng món đang bán tại đây.", failed: true }])
       setText("")
       return
     }
@@ -357,7 +357,7 @@ export function AiChat({ tenantCode, branchId, branchName, menuItems, history = 
         <div ref={end} />
       </div>
       <div className="border-t border-border p-3">
-        {!menuReady && <p className="mb-2 text-xs text-state-danger">Đang tải menu chi nhánh — trợ lý chỉ trả lời khi đã có món tại đây.</p>}
+        {!menuReady && <p className="mb-2 text-xs text-state-danger">Đang tải menu chi nhánh, trợ lý chỉ trả lời khi đã có món tại đây.</p>}
         <div className="mb-2 flex flex-wrap gap-1.5">{QUICK.map((q) => <button key={q} disabled={!menuReady || ask.isPending || cooldown > 0} onClick={() => send(q)} className="rounded-full bg-sand px-3 py-1 text-xs text-text-secondary disabled:opacity-50">{q}</button>)}</div>
         <form onSubmit={(e) => { e.preventDefault(); send(text) }} className="flex gap-2">
           <input aria-label="Câu hỏi" value={text} maxLength={200} onChange={(e) => setText(e.target.value)} className="min-w-0 flex-1 rounded-[10px] border border-border px-3 py-2 text-sm" placeholder="Hỏi về món..." />

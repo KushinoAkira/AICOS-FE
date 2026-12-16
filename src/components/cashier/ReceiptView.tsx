@@ -168,9 +168,9 @@ export function ReceiptPaper({ data }: { data: ReceiptData }) {
       <div className="my-3 border-t border-dashed border-border" />
       <p className="text-center text-[11px] font-semibold text-text-primary">Cảm ơn quý khách!</p>
       <p className="mt-1 text-center text-[10px] text-text-secondary">
-        Hẹn gặp lại · Giữ hóa đơn khi cần hỗ trợ
+        Hẹn gặp lại
       </p>
-      <p className="mt-2 text-center text-[9px] text-text-secondary">AICOS · In khổ K80</p>
+      <p className="mt-2 text-center text-[9px] text-text-secondary">AICOS</p>
     </div>
   )
 }
@@ -278,9 +278,6 @@ export function ReceiptModal({
           </>
         }
       >
-        <p className="mb-4 text-sm text-text-secondary">
-          Khổ K80 · xem trước rồi in. Trong hộp thoại in chọn máy nhiệt (hoặc PDF) và lề tối thiểu — không thu thêm tiền.
-        </p>
         <ReceiptPaper data={data} />
       </Modal>
     </>

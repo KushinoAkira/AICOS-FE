@@ -76,7 +76,7 @@ export default function MyShifts({ navigate }: { navigate: (p: Page) => void }) 
   const requestOf = (s: Shift) => (reps.data ?? []).find((r) => r.shift.id === s.id && r.status === "open")
 
   return (
-    <PageFrame page="cashier-shift" navigate={navigate} uc="UC-46" title="Ca của tôi" subtitle={role === "cashier" ? "Lịch làm của bạn, báo bận cho quản lý, và nhận két đầu ca." : "Lịch làm của bạn và báo bận cho quản lý."}>
+    <PageFrame page="cashier-shift" navigate={navigate} uc="UC-46" title="Ca của tôi">
       <div className="space-y-10">
         <section>
           <h2 className="font-serif text-lg text-text-primary">Lịch làm của tôi</h2>

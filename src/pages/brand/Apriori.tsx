@@ -37,12 +37,12 @@ export default function BrandApriori({ navigate }: { navigate: (p: Page) => void
       navigate={navigate}
       uc="UC-AI"
       title="Mua kèm (Apriori)"
-      subtitle="Luật kết hợp từ đơn đã thanh toán: nếu khách hay gọi A thì thường gọi B — đủ mạnh sẽ tự tạo voucher combo."
+     
       action={<Button loading={run.isPending} onClick={() => run.mutate()}>Chạy Apriori</Button>}
     >
       <QueryBoundary query={rules}>
         {(rows) => rows.length === 0
-          ? <EmptyState title="Chưa có luật" description="Cần vài đơn thanh toán có từ 2 món trở lên, rồi bấm Chạy Apriori (dịch vụ AI :8090 phải chạy)." />
+          ? <EmptyState title="Chưa có luật" description="Cần vài đơn có từ 2 món trở lên." />
           : <DataTable columns={columns} rows={rows} rowKey={(r) => r.id} />}
       </QueryBoundary>
     </PageFrame>

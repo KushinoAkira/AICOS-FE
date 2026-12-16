@@ -55,7 +55,6 @@ function AiInsightPanel({
   return (
     <StaffPanel
       title="Báo cáo AI cho quản lý"
-      hint="PhoBERT đọc cảm xúc / chủ đề; Knowledge Base F&B gắn issue vận hành, mức nghiêm trọng và đề xuất có bằng chứng cho quản lý & chủ quán."
     >
       {loading ? (
         <p className="text-sm text-text-secondary">Đang đọc và tổng hợp góp ý chữ…</p>
@@ -221,7 +220,7 @@ export default function ManagerFeedback({ navigate }: { navigate: (p: Page) => v
       uc="UC-37"
       eyebrow="Theo dõi"
       title="Phản hồi khách hàng"
-      subtitle="AI đọc góp ý chữ, tổng hợp cảm xúc / chủ đề và gợi ý cải thiện cho quản lý & chủ quán. Trả lời để khách thấy ở trang Đánh giá của họ."
+     
     >
       <QueryBoundary query={list}>
         {(rows) => {
@@ -267,7 +266,7 @@ export default function ManagerFeedback({ navigate }: { navigate: (p: Page) => v
                 onRetry={() => void analysis.refetch()}
               />
 
-              <StaffPanel title="Bộ lọc" hint="Lọc theo nhóm cảm xúc (theo sao) hoặc số sao.">
+              <StaffPanel title="Bộ lọc">
                 <div className="space-y-3">
                   <div role="radiogroup" aria-label="Lọc theo nhóm" className="flex flex-wrap gap-2">
                     <button role="radio" aria-checked={filter === "all"} onClick={() => setFilter("all")} className={chip(filter === "all")}>
@@ -289,7 +288,7 @@ export default function ManagerFeedback({ navigate }: { navigate: (p: Page) => v
                 </div>
               </StaffPanel>
 
-              <StaffPanel title="Danh sách" hint={`${shown.length} phản hồi đang hiện.`}>
+              <StaffPanel title="Danh sách">
                 {shown.length === 0 ? (
                   <p className="rounded-[14px] border border-dashed border-border p-8 text-center text-sm text-text-secondary">
                     Không có phản hồi nào trong nhóm này.

@@ -51,7 +51,7 @@ export default function CashierServe({ navigate }: { navigate: (p: Page) => void
       uc="UC-45"
       eyebrow="Vận hành quầy"
       title="Phục vụ và giao món"
-      subtitle="Món đã pha xong để mang ra bàn hoặc giao cho khách lấy mang đi."
+     
     >
       <div className="mb-5 max-w-sm">
         <Field label="Tìm theo mã đơn hoặc bàn" value={search} onChange={(e) => setSearch(e.target.value)} />
@@ -70,7 +70,6 @@ export default function CashierServe({ navigate }: { navigate: (p: Page) => void
               <StaffPanel
                 tone="warm"
                 title="Sẵn sàng giao"
-                hint={`${ready.length} đơn quầy pha chế đã làm xong, đang chờ mang ra bàn hoặc giao mang đi.`}
               >
                 {ready.length === 0 ? (
                   <EmptyState title="Chưa có món nào cần giao" />
@@ -118,7 +117,7 @@ export default function CashierServe({ navigate }: { navigate: (p: Page) => void
                 )}
               </StaffPanel>
 
-              <StaffPanel title="Đã mang ra bàn" hint={`${served.length} đơn đã mang ra trong 3 giờ qua.`}>
+              <StaffPanel title="Đã mang ra bàn">
                 {served.length === 0 ? (
                   <EmptyState title="Chưa mang đơn nào ra bàn" />
                 ) : (
@@ -137,7 +136,7 @@ export default function CashierServe({ navigate }: { navigate: (p: Page) => void
 
               <details className="rounded-[14px] border border-border/70 bg-surface/60 p-4">
                 <summary className="cursor-pointer text-sm text-text-secondary">
-                  {waiting.length} đơn quầy pha chế chưa làm xong — chưa cần mang ra. Mở ra khi cần hủy đơn.
+                  {waiting.length} đơn pha chế chưa xong
                 </summary>
                 <div className="mt-3">
                 {waiting.length === 0 ? (

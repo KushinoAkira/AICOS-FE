@@ -39,7 +39,7 @@ export default function PlatformPlans({ navigate }: { navigate: (p: Page) => voi
   }
 
   return (
-    <PlatformPage page="platform-plans" navigate={navigate} uc="UC-06" title="Gói dịch vụ" subtitle="Phí và giới hạn áp dụng cho mọi tenant dùng gói.">
+    <PlatformPage page="platform-plans" navigate={navigate} uc="UC-06" title="Gói dịch vụ">
       <QueryBoundary query={plans}>
         {(rows) => (
           <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">

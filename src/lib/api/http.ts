@@ -73,7 +73,7 @@ function buildUrl(path: string, query?: Query): string {
 const CODE_MESSAGES: Record<string, string> = {
   "cashier.password_change_required": "Tài khoản này đang dùng mật khẩu do quản trị cấp, cần đổi mật khẩu trước khi thu tiền. Vào Tài khoản → Đổi mật khẩu, rồi đăng nhập lại.",
   "cashier.actor_changed": "Quyền hoặc chi nhánh của tài khoản vừa thay đổi. Hãy đăng xuất rồi đăng nhập lại để thu tiền.",
-  "billing.session_required": "Đơn gắn phiên bàn — hệ thống phải thu theo hóa đơn phiên, không thu từng order. Thử lại Chuyển khoản QR hoặc thu tiền mặt.",
+  "billing.session_required": "Đơn gắn phiên bàn, hệ thống phải thu theo hóa đơn phiên, không thu từng order. Thử lại Chuyển khoản QR hoặc thu tiền mặt.",
   "dependency_unavailable": "Cổng thanh toán tạm thời không dùng được. Thử lại hoặc thu tiền mặt.",
 }
 

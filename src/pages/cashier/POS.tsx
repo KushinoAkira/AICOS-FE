@@ -116,9 +116,6 @@ export default function CashierPOS({ navigate }: { navigate: (p: Page, params?: 
         <div>
           <p className="text-sm font-medium text-clay">Bán hàng</p>
           <h1 className="mt-1 font-serif text-[2rem] font-normal text-ink sm:text-[2.35rem]">Tạo đơn tại quầy</h1>
-          <p className="mt-1.5 text-sm text-text-secondary">
-            Chọn bàn hoặc khách tại quầy bên trái — menu và giỏ bên phải. Khách mang đi thu ngay sau khi đặt; bàn dùng nút Thu tiền trong khối «Món đã đặt».
-          </p>
         </div>
         <span className="rounded-full border border-border bg-surface px-4 py-2 text-sm font-semibold text-text-primary">
           Đang chọn: {selectedLabel}

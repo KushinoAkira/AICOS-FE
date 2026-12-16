@@ -45,6 +45,15 @@ export interface BranchReport {
   from: string; to: string; branchId: string; branchName: string; totals: RevenueTotals
   paymentMethods: MethodRevenue[]; orderTypes: { orderType: string; orders: number }[]; hours: HourCount[]; peakHours: HourCount[]; days: DayRevenue[]
 }
+export interface FinanceReport {
+  from: string; to: string
+  breakdown: { listRevenue: number; discount: number; netRevenue: number; paidOrders: number }
+  /** Paid, then cancelled: the money went back outside the system and is not revenue. */
+  paidThenCancelled: { orders: number; amount: number }
+  /** weekday 1 = Monday ... 7 = Sunday; `days` is how many such days the period holds. */
+  weekdays: { weekday: number; days: number; orders: number; revenue: number }[]
+  orderTypes: { orderType: string; orders: number; revenue: number }[]
+}
 /** Payment method names from the report, as the shop reads them. */
 export const PAYMENT_METHOD_LABEL: Record<string, string> = { Cash: "Tiền mặt", Online: "Trực tuyến", Mock: "Mock", VietQR: "VietQR", Momo: "Momo", ZaloPay: "ZaloPay" }
 
@@ -52,6 +61,17 @@ export const reportApi = {
   chain: (q: { from: string; to: string }) => http.get<ChainReport>("/reporting/chain", { query: q }),
   branch: (q: { from: string; to: string; branchId?: string }) => http.get<BranchReport>("/reporting/branch", { query: q }),
   insights: (q: { from: string; to: string; branchId?: string }) => http.get<ReportInsights>("/reporting/insights", { query: q }),
+  /** Older reporting images have no finance route: the page then simply leaves those figures out. */
+  finance: async (q: { from: string; to: string; branchId?: string }): Promise<FinanceReport | null> => {
+    try {
+      return await http.get<FinanceReport>("/reporting/finance", { query: q })
+    } catch (e) {
+      if (e instanceof ApiError && e.status === 404) return null
+      throw e
+    }
+  },
+  paymentMethods: (q: { from: string; to: string; branchId?: string }) => http.get<MethodRevenue[]>("/reporting/payment-methods", { query: q }),
+  peakHours: (q: { from: string; to: string; branchId?: string }) => http.get<HourCount[]>("/reporting/peak-hours", { query: q }),
   exportChain: (q: { from: string; to: string }) => downloadFile("/reporting/chain/export", q, `bao-cao-chuoi-${q.from}-${q.to}.csv`),
   exportBranch: (q: { from: string; to: string; branchId?: string }) => downloadFile("/reporting/branch/export", q, `bao-cao-chi-nhanh-${q.from}-${q.to}.csv`),
 }

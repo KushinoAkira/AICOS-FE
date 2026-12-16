@@ -241,7 +241,7 @@ export default function InternalLayout({ activePage, navigate, children, headerR
             <UserMenu variant="staff" navigate={navigate} />
           </div>
         </header>
-        <main className="flex-1 overflow-auto bg-gradient-to-b from-bg-warm/40 via-bg-base to-bg-base p-4 sm:p-6 lg:p-8">{children}</main>
+        <main className={`flex-1 overflow-auto p-4 sm:p-6 lg:p-8 ${role === "superAdmin" ? "bg-gradient-to-b from-bg-warm/40 via-bg-base to-bg-base" : "bg-[#FCF9F4]"}`}>{children}</main>
       </div>
     </div>
   )
@@ -366,8 +366,8 @@ function Sidebar({ role, activePage, navigate, onClose }: { role: StaffRole; act
   const closeRef = useRef<HTMLButtonElement>(null)
   const shop = role !== "superAdmin" && brand.kind === "ready" ? brand.brand : null
   const markColor = shop?.brandColor || "#C97B4A"
-  /** POS counter roles match Windows DesktopColors.primaryDark (#4A2F1F). */
-  const posShell = role === "barista" || role === "cashier"
+  /** Every brand role uses the frame of the Windows app (DesktopColors.sidebar #4A2F1F); only the platform admin keeps its own. */
+  const posShell = role !== "superAdmin"
   useEffect(() => { closeRef.current?.focus() }, [])
   return (
     <div
@@ -483,10 +483,17 @@ function Sidebar({ role, activePage, navigate, onClose }: { role: StaffRole; act
           <span aria-hidden className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-terracotta font-serif text-sm">{(user?.fullName ?? "?").charAt(0).toUpperCase()}</span>
           <span className="min-w-0 flex-1">
             <span className="block truncate text-xs font-medium">{user?.fullName ?? "Tài khoản"}</span>
-            <span className="block truncate text-xs text-bg-base/55">Cài đặt tài khoản</span>
+            <span className="block truncate text-xs text-bg-base/55">{roleLabel[role]}</span>
           </span>
         </button>
-        <button type="button" onClick={() => void logout()} className="mt-2 w-full rounded-xl p-2 text-left text-xs font-medium text-bg-base/65 hover:text-bg-base">
+        <button
+          type="button"
+          onClick={() => void logout()}
+          className="mt-2 flex w-full items-center justify-center gap-2 rounded-xl border border-[#CDB8A8] px-3 py-2 text-sm font-medium text-[#F6EBDF] transition-colors hover:bg-white/10"
+        >
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+            <path d="M9 21H5a2 2 0 01-2-2V5a2 2 0 012-2h4M16 17l5-5-5-5M21 12H9" />
+          </svg>
           Đăng xuất
         </button>
       </div>

@@ -285,4 +285,21 @@ describe("bePublicApi", () => {
     expect(await bePublicApi.registerBrand({ phone: "" } as never)).toEqual({ code: "ch", message: "ok" })
     expect(await bePublicApi.qrBrand("tok")).toEqual({ token: "tok", tenantSlug: "", brandName: "", branchId: "" })
   })
+
+  it("creates a plan payment link and reads whether it was paid", async () => {
+    routes["POST /payments/plan-payments"] = () => ({ reference: "9007199254000001", amount: 490000, checkoutUrl: "https://pay.payos.vn/web/x", qrPayload: "", expiresAtUtc: "2099-01-01T00:00:00Z" })
+    routes["GET /payments/plan-payments/9007199254000001"] = () => ({ reference: "9007199254000001", status: "paid", amount: 490000 })
+    expect(await bePublicApi.createPlanPayment("p1")).toEqual({
+      reference: "9007199254000001", amount: 490000, checkoutUrl: "https://pay.payos.vn/web/x", qrPayload: undefined, expiresAtUtc: "2099-01-01T00:00:00Z",
+    })
+    expect(calls.at(-1)!.body).toEqual({ planId: "p1" })
+    expect(calls.at(-1)!.opts).toEqual({ anonymous: true })
+    expect(await bePublicApi.planPaymentStatus("9007199254000001", "p1")).toEqual({ reference: "9007199254000001", status: "paid", amount: 490000 })
+    expect(calls.at(-1)!.opts).toEqual({ query: { planId: "p1" }, anonymous: true })
+  })
+
+  it("reads any status it does not know as still pending", async () => {
+    routes["GET /payments/plan-payments/1"] = () => ({ status: "weird", amount: 1 })
+    expect((await bePublicApi.planPaymentStatus("1", "p1")).status).toBe("pending")
+  })
 })

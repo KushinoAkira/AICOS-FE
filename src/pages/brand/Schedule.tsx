@@ -153,6 +153,11 @@ export default function BranchSchedule({ navigate }: { navigate: (p: Page) => vo
                                             </p>
                                           )
                                         })}
+                                        {t.isActive && !past && (() => {
+                                          const have = (r: string) => people.filter((s) => roleOf(s.userId) === r).length
+                                          const lack = [["barista", t.baristasNeeded, "pha chế"], ["cashier", t.cashiersNeeded, "thu ngân"]].map(([r, n, label]) => ({ n: (n as number) - have(r as string), label })).filter((x) => x.n > 0)
+                                          return lack.length > 0 ? <span className="text-[11px] leading-tight text-state-danger">Thiếu {lack.map((x) => `${x.n} ${x.label}`).join(", ")}</span> : null
+                                        })()}
                                         {t.isActive && !past && (
                                           <button onClick={() => { setCell({ date: d, template: t }); setUserId(""); setError(null) }} aria-label={`Thêm người vào ${dayLabel(d)} ${t.name}`}
                                             className={`rounded-md text-xs text-clay hover:bg-sand/70 ${people.length === 0 ? "flex flex-1 items-center justify-center border border-dashed border-border" : "py-0.5 text-left"}`}>

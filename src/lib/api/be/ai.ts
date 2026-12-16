@@ -65,7 +65,7 @@ async function post<T>(path: string, body: unknown): Promise<T> {
   } catch {
     throw new ApiError(0, "Không kết nối được dịch vụ AI", "network")
   }
-  if (!res.ok) throw new ApiError(res.status, res.status === 429 ? "Bạn hỏi quá nhanh. Vui lòng thử lại sau ít phút." : "Trợ lý AI tạm thời không khả dụng", "ai_error")
+  if (!res.ok) throw new ApiError(res.status, res.status === 429 ? "Bạn hỏi quá nhanh. Vui lòng thử lại sau ít phút." : "Trợ lý tạm thời không khả dụng", "ai_error")
   return (await res.json()) as T
 }
 

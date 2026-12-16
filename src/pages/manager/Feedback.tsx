@@ -54,7 +54,7 @@ function AiInsightPanel({
 }) {
   return (
     <StaffPanel
-      title="Báo cáo AI cho quản lý"
+      title="Báo cáo cho quản lý"
     >
       {loading ? (
         <p className="text-sm text-text-secondary">Đang đọc và tổng hợp góp ý chữ…</p>
@@ -72,10 +72,10 @@ function AiInsightPanel({
           <p className="text-sm leading-relaxed text-text-primary">{summary.headline}</p>
           {summary.available && (
             <div className="grid gap-3 sm:grid-cols-3">
-              <KpiCard label="AI tích cực" value={summary.bySentiment.positive} />
-              <KpiCard label="AI trung tính" value={summary.bySentiment.neutral} />
+              <KpiCard label="Tích cực" value={summary.bySentiment.positive} />
+              <KpiCard label="Trung tính" value={summary.bySentiment.neutral} />
               <KpiCard
-                label="AI tiêu cực"
+                label="Tiêu cực"
                 value={summary.bySentiment.negative}
                 tone={summary.bySentiment.negative > 0 ? "danger" : "neutral"}
               />
@@ -149,13 +149,6 @@ function AiInsightPanel({
                 ))}
               </ul>
             </div>
-          )}
-          {(summary.model || summary.kbVersion) && (
-            <p className="text-[11px] text-text-secondary">
-              {[summary.model ? `Mô hình: ${summary.model}` : null, summary.kbVersion ? `KB: ${summary.kbVersion}` : null]
-                .filter(Boolean)
-                .join(" · ")}
-            </p>
           )}
         </div>
       )}
@@ -316,7 +309,7 @@ export default function ManagerFeedback({ navigate }: { navigate: (p: Page) => v
                             <StatusPill tone={g.tone}>{g.label}</StatusPill>
                             {ai && (
                               <StatusPill tone={sentimentTone(ai.sentiment)}>
-                                AI · {sentimentLabel(ai.sentiment)}
+                                {sentimentLabel(ai.sentiment)}
                               </StatusPill>
                             )}
                           </div>

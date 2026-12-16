@@ -339,9 +339,9 @@ export function AiChat({ tenantCode, branchId, branchName, menuItems, history = 
     })
   }
 
-  if (!open) return <button onClick={() => setOpen(true)} aria-label="Mở trợ lý AI" className="fixed bottom-20 right-4 z-40 rounded-full lg:bottom-5 lg:right-5 bg-espresso px-5 py-3 text-sm font-medium text-white shadow-lg">Hỏi AI</button>
+  if (!open) return <button onClick={() => setOpen(true)} aria-label="Mở trợ lý" className="fixed bottom-20 right-4 z-40 rounded-full lg:bottom-5 lg:right-5 bg-espresso px-5 py-3 text-sm font-medium text-white shadow-lg">Hỏi trợ lý</button>
   return (
-    <section data-uc="UC-52" aria-label="Trợ lý AI" className="fixed bottom-20 right-4 z-40 flex h-[480px] w-[min(92vw,360px)] flex-col overflow-hidden rounded-[20px] border border-border bg-surface shadow-xl">
+    <section data-uc="UC-52" aria-label="Trợ lý" className="fixed bottom-20 right-4 z-40 flex h-[480px] w-[min(92vw,360px)] flex-col overflow-hidden rounded-[20px] border border-border bg-surface shadow-xl">
       <header className="flex items-center justify-between bg-espresso px-4 py-3 text-white">
         <span className="font-serif">Trợ lý AICOS{branchName ? ` · ${branchName}` : ""}</span>
         <button aria-label="Đóng" onClick={() => setOpen(false)}>✕</button>

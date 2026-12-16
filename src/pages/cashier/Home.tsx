@@ -34,7 +34,7 @@ type Quick = { label: string; sub: string; icon: string; page?: Page; primary?: 
 
 const QUICK: Quick[] = [
   { label: "Đơn tại bàn", sub: "Sơ đồ bàn và bill phiên", icon: "M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h3v3h-3z", page: "cashier-tables", primary: true },
-  { label: "Đơn mang về", sub: "Takeaway / mang đi", icon: "M5 8h11v6a5 5 0 01-5 5h-1a5 5 0 01-5-5zM16 10h2a2 2 0 010 4h-2M8 3v2M11 3v2", page: "staff-orders" },
+  { label: "Đơn mang về", sub: "Đơn đặt trước", icon: "M5 8h11v6a5 5 0 01-5 5h-1a5 5 0 01-5-5zM16 10h2a2 2 0 010 4h-2M8 3v2M11 3v2", page: "staff-orders" },
   { label: "Bán tại quầy", sub: "POS tạo đơn nhanh", icon: "M4 6h16v12H4zM8 10h8M8 14h5", page: "cashier-pos" },
   { label: "Tra cứu hóa đơn", sub: "Lịch sử đơn tại chi nhánh", icon: "M4 6h16M4 12h16M4 18h10", page: "staff-orders" },
   { label: "Lịch sử giao dịch", sub: "Khoản thu đã xác nhận", icon: "M3 12a9 9 0 109-9 9 9 0 00-7 3.4M3 4v4h4M12 8v4l3 2", page: "cashier-overview" },

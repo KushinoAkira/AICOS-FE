@@ -16,6 +16,8 @@ import { formatVND } from "../../lib/format"
 import { pollWhile, useBranchRealtime } from "../../lib/realtime"
 import { seatingStore } from "../../lib/seatingStore"
 
+const BILL_STATUS_VI: Record<string, string> = { DRAFT: "Chưa thu", UNPAID: "Chưa thanh toán", PAID: "Đã thanh toán", CLOSED: "Đã đóng" }
+
 /**
  * Session bill workspace (Mobile SessionBillDetail parity).
  * Prefers Payments session bill; falls back to order-level cash/QR on the table.
@@ -285,7 +287,7 @@ export default function CashierSessionBill({ navigate }: { navigate: (p: Page, p
                         </p>
                       </div>
                       <StatusPill tone={collectDue <= 0 ? "success" : "danger"}>
-                        {collectDue <= 0 ? "PAID" : view.status || "UNPAID"}
+                        {collectDue <= 0 ? BILL_STATUS_VI.PAID : BILL_STATUS_VI[view.status?.toUpperCase()] ?? BILL_STATUS_VI.UNPAID}
                       </StatusPill>
                     </div>
 
@@ -414,7 +416,7 @@ export default function CashierSessionBill({ navigate }: { navigate: (p: Page, p
             billId: bill.data?.billId,
           })
         }}
-        onClose={() => setDigital(false)}
+        onClose={() => { setDigital(false); refresh() }}
         onSettled={() => {
           setDigital(false)
           const slip = receiptFromBill("Chuyển khoản / QR", collectDue, null)

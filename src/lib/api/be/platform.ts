@@ -140,7 +140,11 @@ export const bePublicApi = {
   /** Creates the payOS link for the fee of a plan; the amount is decided by the server from the plan, never by the caller. */
   async createPlanPayment(planId: string): Promise<PlanPayment> {
     const r = rec(await http.post<Raw>("/payments/plan-payments", { planId }, { anonymous: true }))
-    return { reference: str(r.reference), amount: num(r.amount), checkoutUrl: str(r.checkoutUrl), qrPayload: str(r.qrPayload) || undefined, expiresAtUtc: str(r.expiresAtUtc) }
+    return { reference: str(r.reference), amount: num(r.amount), checkoutUrl: str(r.checkoutUrl), qrPayload: str(r.qrPayload) || undefined, expiresAtUtc: str(r.expiresAtUtc), demo: r.demo === true ? true : undefined }
+  },
+  /** Demo machines only: pretends the transfer arrived. */
+  async simulatePlanPaid(reference: string): Promise<void> {
+    await http.post<Raw>(`/payments/plan-payments/${encodeURIComponent(reference)}/simulate-paid`, {}, { anonymous: true })
   },
   /** Whether payOS holds the full fee for that link. */
   async planPaymentStatus(reference: string, planId: string): Promise<PlanPaymentStatus> {

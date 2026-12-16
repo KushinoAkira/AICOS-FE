@@ -67,6 +67,8 @@ export default function RegisterBrandWizard({ navigate, onConsult, initialPlanId
     onSuccess: (p, id) => { savePayment(id, p); setPayment(p) },
   })
 
+  const simulate = useMutation({ mutationFn: (reference: string) => publicApi.simulatePlanPaid(reference) })
+
   const status = useQuery({
     queryKey: ["public", "plan-payment", payment?.reference, planId],
     queryFn: () => publicApi.planPaymentStatus(payment!.reference, planId!),
@@ -243,6 +245,14 @@ export default function RegisterBrandWizard({ navigate, onConsult, initialPlanId
                       <Banner tone="success">{register.isError ? "Đã nhận tiền." : "Đã nhận tiền. Đang gửi đăng ký…"}</Banner>
                     ) : (
                       <p role="status" className="text-text-secondary">Đang chờ tiền về — trang tự cập nhật, không cần tải lại.</p>
+                    )}
+                    {payment.demo && state !== "paid" && (
+                      <div className="rounded-[10px] bg-sand p-3">
+                        <p>Máy này chưa cấu hình payOS nên đang ở chế độ demo.</p>
+                        <Button variant="secondary" className="mt-2" loading={simulate.isPending} onClick={() => simulate.mutate(payment.reference)}>
+                          Giả lập đã chuyển tiền
+                        </Button>
+                      </div>
                     )}
                     <p>
                       <a href={payment.checkoutUrl} target="_blank" rel="noreferrer" className="underline underline-offset-2">Mở trang thanh toán payOS</a>

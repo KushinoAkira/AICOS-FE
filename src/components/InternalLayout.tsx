@@ -118,6 +118,7 @@ const navMap: Record<StaffRole, NavGroup[]> = {
     { label: "Nhân sự", items: [
       item("manager-staff", "Nhân sự", "users"),
       item("branch-schedule", "Lịch làm việc", "calendar"),
+      item("branch-shifts", "Quản lý ca", "clock"),
       item("branch-shift-requests", "Ca thay", "swap"),
       item("branch-staff-support", "Hỗ trợ cao điểm", "users"),
       item("branch-attendance", "Chấm công", "calendar"),

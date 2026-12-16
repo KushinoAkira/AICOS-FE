@@ -58,7 +58,7 @@ export default function PlatformSubscriptions({ navigate }: { navigate: (p: Page
   ]
 
   return (
-    <PlatformPage page="platform-subscriptions" navigate={navigate} uc="UC-07" title="Đăng ký của tenant">
+    <PlatformPage page="platform-subscriptions" navigate={navigate} uc="UC-07" title="Đăng ký của thương hiệu">
       <QueryBoundary query={subs}>{(rows) => <DataTable rows={rows} rowKey={(s) => s.id} columns={columns} />}</QueryBoundary>
       <Modal open={!!paying} title={`Ghi nhận thanh toán: ${paying?.tenantName ?? ""}`} onClose={() => setPaying(null)}
         footer={<><Button variant="secondary" onClick={() => setPaying(null)}>Hủy</Button><Button loading={record.isPending} disabled={!amount} onClick={() => record.mutate()}>Lưu</Button></>}>
@@ -78,7 +78,7 @@ export default function PlatformSubscriptions({ navigate }: { navigate: (p: Page
           <Field label="Mã tham chiếu" hint={paying?.tenantStatus === "AwaitingPayment" ? "Kiểm tra tiền đã về rồi mới lưu: thương hiệu được mở ngay khi gói được thanh toán đủ." : "Không bắt buộc."} value={reference} onChange={(e) => setReference(e.target.value)} />
         </div>
       </Modal>
-      <ConfirmDialog open={!!suspend} danger title={`Tạm ngưng ${suspend?.tenantName ?? ""}?`} message="Thương hiệu sẽ bị chặn đăng nhập, API, QR và takeaway cho đến khi thanh toán." onCancel={() => setSuspend(null)} onConfirm={() => suspend && change.mutate({ id: suspend.id, suspend: true })} />
+      <ConfirmDialog open={!!suspend} danger title={`Tạm ngưng ${suspend?.tenantName ?? ""}?`} message="Thương hiệu sẽ bị chặn đăng nhập, đặt món và đặt mang đi cho đến khi thanh toán." onCancel={() => setSuspend(null)} onConfirm={() => suspend && change.mutate({ id: suspend.id, suspend: true })} />
     </PlatformPage>
   )
 }

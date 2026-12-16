@@ -147,7 +147,7 @@ function starBasedBrief(rows: Feedback[], withoutComment: number): FeedbackInsig
     findings.push({
       title: `Điểm thấp theo sao (${negative} đơn 1 sao, ${neutral} đơn 2–3 sao)`,
       detail:
-        "Mô hình đọc chữ chưa sẵn sàng nên báo cáo dựa trên số sao. Các dòng có chữ ở mức ≤3 sao cần đọc tay và trả lời trước.",
+        "Chưa đọc được nội dung góp ý nên báo cáo dựa trên số sao. Các dòng có chữ ở mức ≤3 sao cần đọc tay và trả lời trước.",
       quotes: lowRows.slice(0, 3).map((r) => clipQuote(`${r.rating}★: ${r.comment}`)),
       action: "Mở từng đánh giá ≤3 sao, xin lỗi ngắn và hỏi rõ món / ca / thời điểm để xử lý.",
       tone: negative > 0 ? "danger" : "warn",
@@ -171,17 +171,17 @@ function starBasedBrief(rows: Feedback[], withoutComment: number): FeedbackInsig
     focus.push("Khách đang hài lòng theo sao, giữ ổn định pha chế / phục vụ và tận dụng câu khen khi trả lời.")
   }
   if (withoutComment === rows.length && rows.length > 0) {
-    focus.push("Chưa có góp ý chữ, khuyến khích khách viết thêm khi đánh giá để AI phân tích sâu hơn.")
+    focus.push("Chưa có góp ý chữ, khuyến khích khách viết thêm khi đánh giá để phân tích sâu hơn.")
   } else if (withoutComment > 0) {
-    focus.push(`${withoutComment} phản hồi chỉ có sao, AI chỉ phân tích được các dòng có chữ.`)
+    focus.push(`${withoutComment} phản hồi chỉ có sao, chỉ phân tích được các dòng có chữ.`)
   }
 
   const headline =
     rows.length === 0
       ? "Chưa có phản hồi để tổng hợp."
       : withoutComment === rows.length
-        ? `Có ${rows.length} phản hồi (điểm TB ${avg.toFixed(1)}★) nhưng khách chưa viết góp ý chữ để AI đọc.`
-        : `Báo cáo nhanh theo sao: TB ${avg.toFixed(1)}★ trên ${rows.length} phản hồi (${positive} tích cực, ${neutral} trung tính, ${negative} tiêu cực). Mô hình AI đọc chữ chưa sẵn sàng: vẫn ưu tiên xử lý các điểm thấp.`
+        ? `Có ${rows.length} phản hồi (điểm TB ${avg.toFixed(1)}★) nhưng khách chưa viết góp ý chữ.`
+        : `Báo cáo nhanh theo sao: TB ${avg.toFixed(1)}★ trên ${rows.length} phản hồi (${positive} tích cực, ${neutral} trung tính, ${negative} tiêu cực). Chưa đọc được nội dung góp ý: vẫn ưu tiên xử lý các điểm thấp.`
 
   return emptySummary({ headline, findings, focus, withoutComment })
 }
@@ -295,11 +295,7 @@ export function summarizeFeedbackAnalysis(
     toneOf("tiêu cực", bySentiment.negative, analyzed),
   ].filter(Boolean)
 
-  const modelNote =
-    analysis.model && !/phobert/i.test(analysis.model)
-      ? ` (bộ gán nhãn ${analysis.model}; gắn PhoBERT ONNX để chính xác hơn)`
-      : ""
-  let headline = `AI đã đọc ${analyzed} góp ý chữ${modelNote} (KB ${KB_VERSION}). Phân bổ cảm xúc: ${parts.join(", ")}.`
+  let headline = `Đã đọc ${analyzed} góp ý chữ. Phân bổ cảm xúc: ${parts.join(", ")}.`
   if (mixedCount > 0) {
     headline += ` ${mixedCount} dòng có sắc thái kết hợp (ví dụ ngon nhưng chờ lâu).`
   }
@@ -311,7 +307,7 @@ export function summarizeFeedbackAnalysis(
   if (bySentiment.negative > 0) {
     headline += ` Có ${bySentiment.negative} góp ý mang sắc thái tiêu cực, phần dưới liệt kê nguyên văn và việc cần làm.`
   } else if (concernTotal > 0) {
-    headline += ` Có ${concernAspects.length} chủ đề khách nhắc theo hướng cần cải thiện (ồn, chờ, giá…) dù AI gắn trung tính, xem nguyên văn bên dưới.`
+    headline += ` Có ${concernAspects.length} chủ đề khách nhắc theo hướng cần cải thiện (ồn, chờ, giá…) dù xếp mức trung tính, xem nguyên văn bên dưới.`
   } else if (bySentiment.positive >= analyzed * 0.6) {
     headline += " Phần lớn khách đang khen; vẫn nên trả lời các điểm trung tính / chưa phản hồi."
   }
@@ -334,8 +330,8 @@ export function summarizeFeedbackAnalysis(
       title: `${iss.code} · ${iss.name} (${iss.ids.length} góp ý · mức ${severityLabel(iss.severity)})`,
       detail:
         iss.severity === "CRITICAL"
-          ? "Cảnh báo cần người xác minh, AI không tự kết luận sự cố sức khỏe / an toàn thực phẩm."
-          : `KB gắn mã vận hành ${iss.code} từ bằng chứng trong góp ý (không suy diễn nguyên nhân nếu chưa đủ dữ liệu).`,
+          ? "Cảnh báo cần người xác minh, hệ thống không tự kết luận sự cố sức khỏe / an toàn thực phẩm."
+          : `Vấn đề vận hành ${iss.code} rút ra từ nội dung góp ý.`,
       quotes,
       action: iss.recommendation,
       tone: severityTone(iss.severity),
@@ -375,13 +371,13 @@ export function summarizeFeedbackAnalysis(
       hard > 0
         ? `${a.label}: ${hard}/${a.count} góp ý tiêu cực` +
           (soft > 0 ? `, thêm ${soft} dòng trung tính cần xem` : ` (${Math.round((hard / a.count) * 100)}%)`)
-        : `${a.label}: ${a.concernIds.length} góp ý cần xem (phàn nàn nhẹ / AI gắn trung tính)`
+        : `${a.label}: ${a.concernIds.length} góp ý cần xem (phàn nàn nhẹ)`
     const sev: Severity = hard >= 2 ? "HIGH" : "MEDIUM"
     findings.push({
       title,
       detail:
         quotes.length > 0
-          ? `Khách nhắc «${a.label}». PhoBERT + KB đối chiếu từ điển F&B; nguyên văn bên dưới để quản lý xử lý có bằng chứng.`
+          ? `Khách nhắc «${a.label}». Nguyên văn ở bên dưới.`
           : `Khách gắn chủ đề «${a.label}» nhưng câu chữ ngắn, vẫn nên kiểm tra ca gần đây.`,
       quotes,
       action: a.recommendation ?? `Ưu tiên kiểm tra quy trình liên quan «${a.label}» và trả lời từng khách đã góp ý.`,
@@ -396,7 +392,7 @@ export function summarizeFeedbackAnalysis(
   if (bareNeg.length > 0 && findings.length < 6) {
     findings.push({
       title: `${bareNeg.length} góp ý tiêu cực chưa gắn chủ đề rõ`,
-      detail: "AI/KB chưa tách được khía cạnh (câu quá chung). Vẫn nên đọc và trả lời.",
+      detail: "Chưa tách được chủ đề (câu quá chung). Vẫn nên đọc và trả lời.",
       quotes: bareNeg.slice(0, 3).map((c) => clipQuote(c.text)),
       action: "Trả lời xin lỗi ngắn, hỏi khách muốn cải thiện món / phục vụ / không gian / tốc độ khâu nào.",
       tone: "warn",
@@ -446,7 +442,7 @@ export function summarizeFeedbackAnalysis(
   if (withoutComment > 0) {
     findings.push({
       title: `${withoutComment} phản hồi chỉ có sao, không có chữ`,
-      detail: "AI không đọc được các dòng không có góp ý chữ, chỉ dựa được vào số sao.",
+      detail: "Các dòng không có góp ý chữ chỉ dựa được vào số sao.",
       quotes: [],
       action: "Khi trả lời hoặc trên hóa đơn/QR, nhắc khách viết thêm 1 câu để lần sau phân tích sâu hơn.",
       tone: "ok",

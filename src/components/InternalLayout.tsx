@@ -86,7 +86,7 @@ const navMap: Record<StaffRole, NavGroup[]> = {
       item("brand-toppings", "Topping", "tag"),
       item("brand-pickup", "Khung giờ lấy hàng", "clock"),
       item("brand-promotions", "Khuyến mãi", "tag"),
-      item("brand-apriori", "Mua kèm AI", "list"),
+      item("brand-apriori", "Mua kèm", "list"),
       item("brand-loyalty", "Tích điểm", "heart"),
     ] },
     { label: "Theo dõi", items: [

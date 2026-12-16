@@ -47,7 +47,7 @@ export default function PlatformRevenue({ navigate }: { navigate: (p: Page) => v
 }
 
 function Report({ a, aLabel, b, bLabel, comparing }: { a: RevenueReport; aLabel: string; b?: RevenueReport; bLabel: string; comparing: boolean }) {
-  if (a.total === 0 && (!b || b.total === 0)) return <EmptyState title="Chưa có doanh thu trong kỳ này" description="Khi ghi nhận thanh toán của tenant, doanh thu sẽ hiện ở đây." />
+  if (a.total === 0 && (!b || b.total === 0)) return <EmptyState title="Chưa có doanh thu trong kỳ này" description="Khi ghi nhận thanh toán của thương hiệu, doanh thu sẽ hiện ở đây." />
   const months = a.byMonth.length || 1
   const payments = a.byPlan.reduce((s, p) => s + p.payments, 0)
   const top = [...a.byPlan].sort((x, y) => y.payments - x.payments || y.amount - x.amount)[0]

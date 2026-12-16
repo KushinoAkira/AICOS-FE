@@ -383,7 +383,7 @@ const mockSessionOpsApi = {
     void billId
     return {
       billId, sessionId, version: 0, fingerprint: "", editable: false, unavailable: true,
-      unavailableMessage: "Mock: tách bill nháp chưa bật.",
+      unavailableMessage: "Chưa dùng được tách bill.",
       lines: [], groups: [], allocatedSubtotal: 0, unallocatedSubtotal: 0, allocationComplete: false,
       paymentBlockedReason: "Chỉ nhóm nháp, chưa thu tiền theo nhóm.",
     }

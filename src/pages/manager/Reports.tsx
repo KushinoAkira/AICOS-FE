@@ -291,7 +291,7 @@ export default function ManagerReports({ navigate }: { navigate: (p: Page) => vo
       title="Báo cáo"
       action={
         <div className="flex flex-wrap gap-2 print:hidden">
-          <Button variant="secondary" loading={exportCsv.isPending} onClick={() => exportCsv.mutate()}>Xuất CSV</Button>
+          <Button variant="secondary" loading={exportCsv.isPending} onClick={() => exportCsv.mutate()}>Xuất Excel</Button>
           <Button variant="secondary" disabled={!totals} onClick={exportExcel}>Xuất Excel</Button>
           <Button variant="secondary" onClick={() => window.print()}>In / Lưu PDF</Button>
         </div>

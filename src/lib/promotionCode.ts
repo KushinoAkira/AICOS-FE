@@ -53,8 +53,8 @@ export function orderErrorMessage(e: ErrorLike, sentCode = ""): string {
   if (e.code === "billing.session_required" || /verified open table session/i.test(e.message)) {
     return "Bàn chưa có phiên phục vụ hợp lệ. Thử đặt lại, hệ thống sẽ mở phiên qua mã QR bàn."
   }
-  if (e.code === "qr.session_changed") return "Phiên bàn đã đổi hoặc đóng. Tải lại và đặt món lại."
-  if (e.code === "billing.session_frozen") return "Bill phiên đang khóa thu tiền, không thêm/sửa đơn được."
+  if (e.code === "qr.session_changed") return "Bàn đã đổi hoặc đã đóng. Tải lại và đặt món lại."
+  if (e.code === "billing.session_frozen") return "Bill đang khóa thu tiền, không thêm hoặc sửa đơn được."
   return e.message
 }
 

@@ -28,7 +28,7 @@ export default function BrandApriori({ navigate }: { navigate: (p: Page) => void
     { key: "lift", header: "Lift", sort: (r) => r.lift, render: (r) => r.lift.toFixed(2) },
     { key: "n", header: "Giỏ", sort: (r) => r.transactionCount, render: (r) => String(r.transactionCount) },
     { key: "voucher", header: "Voucher", render: (r) => <StatusPill tone={r.voucherCreated ? "success" : "pending"}>{r.voucherCreated ? "Đã tạo" : "Chưa"}</StatusPill> },
-    { key: "at", header: "Mine lúc", sort: (r) => r.minedAtUtc, render: (r) => formatDateTime(r.minedAtUtc) },
+    { key: "at", header: "Cập nhật lúc", sort: (r) => r.minedAtUtc, render: (r) => formatDateTime(r.minedAtUtc) },
   ]
 
   return (
@@ -36,9 +36,9 @@ export default function BrandApriori({ navigate }: { navigate: (p: Page) => void
       page="brand-apriori"
       navigate={navigate}
       uc="UC-AI"
-      title="Mua kèm (Apriori)"
+      title="Mua kèm"
      
-      action={<Button loading={run.isPending} onClick={() => run.mutate()}>Chạy Apriori</Button>}
+      action={<Button loading={run.isPending} onClick={() => run.mutate()}>Cập nhật gợi ý</Button>}
     >
       <QueryBoundary query={rules}>
         {(rows) => rows.length === 0

@@ -51,4 +51,16 @@ describe("staff shift registration mock", () => {
     expect((await call("GET", "/staff/my-shifts", BARISTA)).json.find((s: any) => s.id === b.id)?.status).toBe("rejected")
     expect((await call("POST", "/staff/shifts/register", BARISTA, { workShiftId: "ws-morning", date: day(-2) })).status).toBe(400)
   })
+  it("shows colleagues' shifts on the team calendar with name and role only", async () => {
+    const date = day(12)
+    const reg = (await call("POST", "/staff/shifts/register", BARISTA, { workShiftId: "ws-afternoon", date })).json
+    const rows = (await call("GET", `/staff/team-shifts?from=${day(0)}`, "u5")).json as any[]
+    const seeded = rows.find((r) => r.workShiftId === "ws-morning")
+    expect(seeded).toMatchObject({ userName: "Thu ngân Lan", role: "cashier", isMine: true })
+    const pending = rows.find((r) => r.id === reg.id)
+    expect(pending).toBeUndefined()
+    const later = (await call("GET", `/staff/team-shifts?from=${date}`, "u5")).json as any[]
+    expect(later.find((r) => r.id === reg.id)).toMatchObject({ role: "barista", status: "requested", isMine: false })
+    expect(Object.keys(later[0]).sort()).toEqual(["date", "id", "isMine", "role", "status", "userName", "workShiftId"])
+  })
 })

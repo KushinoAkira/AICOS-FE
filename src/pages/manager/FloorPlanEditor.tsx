@@ -206,7 +206,7 @@ export default function FloorPlanEditor({ navigate }: { navigate: (p: Page) => v
     setDraftWall([])
     setTool("select")
     if (!env.useMock) {
-      showToast("Tường chỉ hiện trên máy này — máy chủ chưa lưu tường.", "info")
+      showToast("Tường chỉ hiện trên máy này, máy chủ chưa lưu tường.", "info")
     }
   }
 
@@ -267,7 +267,7 @@ export default function FloorPlanEditor({ navigate }: { navigate: (p: Page) => v
         return
       }
       if (!env.useMock && LOCAL_ONLY_DECOR.includes(tool)) {
-        showToast("Tường / cửa sổ chưa lưu lên máy chủ — chỉ hiện trên máy này đến khi tải lại.", "info")
+        showToast("Tường / cửa sổ chưa lưu lên máy chủ, chỉ hiện trên máy này đến khi tải lại.", "info")
       }
       commit(addPlaced(layout, tool, x, y, bounds, layout.gridSize))
       setTool("select")
@@ -318,7 +318,7 @@ export default function FloorPlanEditor({ navigate }: { navigate: (p: Page) => v
     },
     onSuccess: (row) => {
       setWarnings(row.warnings ?? [])
-      showToast("Đã công bố sơ đồ — bàn và mã QR đã có ở trang Bàn & QR.", "success")
+      showToast("Đã công bố sơ đồ, bàn và mã QR đã có ở trang Bàn & QR.", "success")
       // The same tables and floors are read by Bàn & QR, the cashier and the guest map: refresh them all.
       void qc.invalidateQueries({ queryKey: ["floor-layout", activeFloor?.id] })
       void qc.invalidateQueries({ queryKey: ["floor-tables"] })
@@ -393,7 +393,7 @@ export default function FloorPlanEditor({ navigate }: { navigate: (p: Page) => v
 
   if (needsSelection) {
     return (
-      <PageFrame page="branch-floor-plan" navigate={navigate} uc="UC-25" title="Sơ đồ tầng" subtitle="Chọn chi nhánh để chỉnh sơ đồ.">
+      <PageFrame page="branch-floor-plan" navigate={navigate} uc="UC-25" title="Sơ đồ tầng">
         <EmptyState title="Chưa chọn chi nhánh" description="Chọn chi nhánh trên thanh bên." />
       </PageFrame>
     )
@@ -405,7 +405,7 @@ export default function FloorPlanEditor({ navigate }: { navigate: (p: Page) => v
       navigate={navigate}
       uc="UC-25"
       title="Sơ đồ tầng"
-      subtitle={branch ? `${branch.name} — kéo thả bàn, lưu nháp rồi công bố.` : "Chỉnh sơ đồ mặt bằng chi nhánh."}
+      subtitle={branch?.name}
       action={
         <div className="flex flex-wrap gap-2">
           <Button variant="secondary" disabled={!hist || !canUndo(hist)} onClick={() => { setHist((h) => (h ? undoHistory(h) : h)); setDirty(true) }}>

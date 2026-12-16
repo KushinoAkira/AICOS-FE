@@ -17,7 +17,7 @@ const columns: Column<PlatformAuditEntry>[] = [
 export default function PlatformAudit({ navigate }: { navigate: (p: Page) => void }) {
   const audit = useQuery({ queryKey: ["platform", "audit"], queryFn: platformApi.audit })
   return (
-    <PlatformPage page="platform-audit" navigate={navigate} uc="UC-11" title="Nhật ký nền tảng" subtitle="Thay đổi tenant, đăng ký và cấu hình cấp nền tảng. Không thể sửa hoặc xóa.">
+    <PlatformPage page="platform-audit" navigate={navigate} uc="UC-11" title="Nhật ký nền tảng">
       <QueryBoundary query={audit}>{(rows) => <DataTable rows={rows} rowKey={(e) => e.id} columns={columns} pageSize={15} />}</QueryBoundary>
     </PlatformPage>
   )

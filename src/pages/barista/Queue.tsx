@@ -226,9 +226,7 @@ export default function BaristaQueue({ navigate }: { navigate: (p: Page) => void
           <h1 className="mt-1 font-serif text-[2rem] font-normal leading-[1.1] tracking-[-0.02em] text-ink sm:text-[2.35rem]">
             Hàng chờ pha chế
           </h1>
-          <p className="mt-1.5 text-sm text-text-secondary">
-            Xin chào {greetName} — chọn phiếu để xem chi tiết; thao tác nằm ở panel bên phải.
-          </p>
+          <p className="mt-1.5 text-sm text-text-secondary">Xin chào {greetName}</p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <label className="flex items-center gap-2 rounded-[12px] border border-border bg-surface px-3 py-2 text-sm text-text-primary">
@@ -260,12 +258,6 @@ export default function BaristaQueue({ navigate }: { navigate: (p: Page) => void
           </Button>
         </div>
       </header>
-
-      {s?.unavailable && (
-        <div className="mb-4 rounded-[14px] border border-[#F3D9B8] bg-[#FFF1E0] px-4 py-3 text-sm leading-relaxed text-[#5E4636]">
-          Backend chưa bật luồng tiếp nhận/in của Barista. Danh sách phiếu vẫn dùng được khi backend trả về.
-        </div>
-      )}
 
       {tickets.data?.hasMore && (
         <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-[14px] border border-[#F3D9B8] bg-[#FFF1E0] px-4 py-3 text-sm text-[#5E4636]">

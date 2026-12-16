@@ -81,7 +81,6 @@ export default function BranchFloorPlan({
           value={branchId}
           onChange={pickBranch}
           label="Chi nhánh"
-          hint="Sơ đồ bàn và khu vực theo từng chi nhánh."
         />
       )}
       {branchId && planQ.isPending && <LoadingState label="Đang tải sơ đồ…" />}
@@ -113,10 +112,7 @@ export default function BranchFloorPlan({
               </button>
             ))}
           </div>
-          <p className="mb-3 text-sm text-text-secondary">
-            {branch?.name} · {active.name}. Vuốt hoặc lăn chuột để xem toàn bộ mặt bằng; mã trên ô là số bàn.
-          </p>
-          <p className="mb-3 text-sm text-text-secondary">Sơ đồ chỉ để định hướng — trạng thái bàn trống/đang ngồi chỉ nhân viên thấy.</p>
+          <p className="mb-3 text-sm text-text-secondary">{branch?.name} · {active.name}</p>
           <div className="mt-4">
             <FloorPlanCanvas
               className="h-[min(70vh,640px)] min-h-[360px]"
@@ -149,7 +145,7 @@ export default function BranchFloorPlan({
 
   if (!isPublic) {
     return (
-      <CustomerFrame page="customer-floor-plan" navigate={navigate} uc="UC-25" title="Sơ đồ quán" subtitle="Xem mặt bằng từng chi nhánh.">
+      <CustomerFrame page="customer-floor-plan" navigate={navigate} uc="UC-25" title="Sơ đồ quán">
         {body}
       </CustomerFrame>
     )

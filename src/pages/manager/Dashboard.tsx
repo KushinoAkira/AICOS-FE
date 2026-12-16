@@ -140,11 +140,6 @@ export default function ManagerDashboard({ navigate, scope = "branch" }: Props) 
               </>
             ) : null}
           </h1>
-          <p className="mt-2 max-w-xl text-base leading-relaxed text-text-secondary">
-            {brand
-              ? "Tổng quan toàn chuỗi — doanh thu, đơn và điểm nóng cần xử lý."
-              : "Hoạt động chi nhánh hôm nay — theo dõi ca, đơn chờ và chốt số liệu."}
-          </p>
         </div>
         <div className="flex flex-wrap gap-2">
           {waitingOrders.length > 0 && (
@@ -301,7 +296,7 @@ export default function ManagerDashboard({ navigate, scope = "branch" }: Props) 
       {/* Ops first (orders + issues), chart beside — balanced heights, no empty left gutter. */}
       <div className="grid gap-5 lg:grid-cols-2">
         <div className="space-y-5">
-          <StaffPanel title="Đơn đang chờ" hint="Ưu tiên đơn pha chế / giao món.">
+          <StaffPanel title="Đơn đang chờ">
             {waitingOrders.length === 0 ? (
               <p className="text-sm text-text-secondary">{orders.isLoading ? "Đang tải…" : orders.isError ? "Không tải được đơn hàng." : "Không có đơn nào đang chờ."}</p>
             ) : (
@@ -323,7 +318,6 @@ export default function ManagerDashboard({ navigate, scope = "branch" }: Props) 
 
           <StaffPanel
             title={brand ? "Doanh thu theo chi nhánh" : "Thanh toán 7 ngày"}
-            hint={brand ? "Tỷ trọng doanh thu từng quán trong 7 ngày." : "Theo phương thức thanh toán."}
           >
             {(brand ? (chain?.branches ?? []).length : paymentMethods.length) === 0 ? (
               <p className="text-sm text-text-secondary">{reportLoading ? "Đang tải…" : "Chưa có giao dịch trong 7 ngày."}</p>
@@ -359,7 +353,6 @@ export default function ManagerDashboard({ navigate, scope = "branch" }: Props) 
         <StaffPanel
           tone="warm"
           title={brand ? "Doanh thu 7 ngày theo chi nhánh" : "Doanh thu 7 ngày"}
-          hint={brand ? "Từng quán, đến hôm nay" : "Đến hôm nay"}
           action={<span className="font-serif text-xl text-terracotta tabular-nums">{formatVND(weekTotal)}</span>}
           className="min-h-0"
         >
@@ -430,7 +423,7 @@ export default function ManagerDashboard({ navigate, scope = "branch" }: Props) 
           </div>
         </StaffPanel>
 
-        <StaffPanel title="Ca hôm nay" hint="Khung giờ đã xếp.">
+        <StaffPanel title="Ca hôm nay">
           {todayShifts.length === 0 && (
             <p className="text-sm text-text-secondary">{brand ? "Ca làm do từng quản lý chi nhánh xếp." : shifts.isLoading ? "Đang tải…" : "Hôm nay chưa xếp ca nào."}</p>
           )}

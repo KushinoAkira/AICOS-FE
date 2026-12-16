@@ -73,7 +73,7 @@ export default function ManagerSalaries({ navigate }: { navigate: (p: Page) => v
   const bonusTotal = paid.reduce((sum, s) => sum + amountOf(bonus[s.employeeId] ?? ""), 0)
 
   return (
-    <PageFrame page="brand-manager-payroll" navigate={navigate} uc="UC-32" title="Lương quản lý" subtitle="Bạn trả lương tháng cho quản lý các chi nhánh. Lương nhân viên do quản lý chi nhánh chốt và trả.">
+    <PageFrame page="brand-manager-payroll" navigate={navigate} uc="UC-32" title="Lương quản lý">
       <QueryBoundary query={periods}>
         {() => {
           const finalized = live ? detail.data ?? null : null

@@ -14,8 +14,8 @@ const STATE_OF: Record<string, State> = { Paid: "paid", Pending: "pending", Fail
 const TEXT: Record<State, { title: string; body: string; tone: string; mark: string }> = {
   paid: { title: "Thanh toán thành công", body: "Quán đã nhận tiền và đang chuẩn bị đơn của bạn.", tone: "bg-success-bg text-state-success", mark: "✓" },
   pending: { title: "Đang chờ xác nhận thanh toán", body: "Cổng thanh toán chưa báo kết quả. Nếu bạn đã chuyển tiền, đơn sẽ tự cập nhật sau ít phút.", tone: "bg-pending-bg text-[#8A5A2B]", mark: "…" },
-  failed: { title: "Chưa thanh toán được", body: "Giao dịch đã hủy hoặc không thành công. Bạn chưa bị trừ tiền — có thể quay lại trang đặt món để thanh toán lại.", tone: "bg-danger-bg text-state-danger", mark: "!" },
-  invalid: { title: "Không tìm thấy giao dịch", body: "Đường dẫn trả về không hợp lệ hoặc đã hết hạn. Quay lại đơn của bạn để kiểm tra hoặc thanh toán lại.", tone: "bg-danger-bg text-state-danger", mark: "?" },
+  failed: { title: "Chưa thanh toán được", body: "Giao dịch đã hủy hoặc không thành công. Bạn chưa bị trừ tiền.", tone: "bg-danger-bg text-state-danger", mark: "!" },
+  invalid: { title: "Không tìm thấy giao dịch", body: "Đường dẫn không hợp lệ hoặc đã hết hạn.", tone: "bg-danger-bg text-state-danger", mark: "?" },
 }
 
 const PAY_RETURN_KEY = "aicos.payReturnTo"

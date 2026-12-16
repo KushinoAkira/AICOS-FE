@@ -230,7 +230,7 @@ function layoutFromArea(
     layout: { unit: "grid", gridSize: 10, elements },
     updatedBy: null,
     updatedAtUtc: new Date().toISOString(),
-    warnings: maxX > 1200 || maxY > 900 ? ["Sơ đồ rộng — thu phóng để xem hết bàn."] : undefined,
+    warnings: maxX > 1200 || maxY > 900 ? ["Sơ đồ rộng, thu phóng để xem hết bàn."] : undefined,
   }
 }
 
@@ -347,7 +347,7 @@ const beFloorsApi: typeof mockFloorsApi = {
     ])
     const warnings: string[] = []
     if (body.layout.elements.some((e) => e.type === "wall" || e.type === "window")) {
-      warnings.push("Tường và cửa sổ chỉ hiện trên máy này — máy chủ chưa lưu hai loại đó.")
+      warnings.push("Tường và cửa sổ chỉ hiện trên máy này, máy chủ chưa lưu hai loại đó.")
     }
     const row = layoutFromArea(floorId, nextTables, nextFacilities, "Draft")
     return { ...row, warnings: [...(row.warnings ?? []), ...warnings] }

@@ -111,9 +111,6 @@ export default function ShopPicker({ navigate }: { navigate: (p: Page) => void }
             <h1 className="type-display m-0 text-5xl text-[#F6EBDC] sm:text-6xl lg:text-[4.6rem]">
               Hôm nay bạn <em className="text-[#D98B54]" style={{ fontStyle: "italic" }}>ghé quán nào?</em>
             </h1>
-            <p className="type-lead m-0 max-w-[560px] text-[#E3D2BB]">
-              Đăng nhập một lần trên AICOS, rồi vào quán bạn muốn đặt món hoặc tích điểm.
-            </p>
             {brand.kind === "ready" && (
               <p className="m-0 text-sm text-[#CDB9A0]">
                 Đang ở <span className="font-medium text-[#F6EBDC]">{brand.brand.name}</span>

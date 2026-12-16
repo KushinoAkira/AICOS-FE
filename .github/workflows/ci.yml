@@ -38,7 +38,18 @@ jobs:
         run: pnpm lint
 
       - name: Unit tests
-        run: pnpm test
+        run: pnpm test:coverage
+
+      - name: Upload coverage
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: frontend-coverage
+          path: |
+            coverage/lcov.info
+            coverage/cobertura-coverage.xml
+          if-no-files-found: warn
+          retention-days: 7
 
       - name: Production build (mock demo, same as Firebase)
         env:

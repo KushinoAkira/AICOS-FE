@@ -68,9 +68,9 @@ export function voucherCheckMessage(e: ErrorLike): string {
 
 /** What a voucher takes off an order. Mirrors the server rule for previews and the demo data only; the server's number wins. */
 export function voucherDiscount(v: { kind: "percent" | "amount"; value: number; minOrder: number }, amount: number): number {
-  if (amount <= 0 || amount < v.minOrder) return 0
+  if (!(amount > 0) || amount < v.minOrder) return 0
   const raw = v.kind === "percent" ? Math.round((amount * v.value) / 100) : v.value
-  return Math.max(0, Math.min(amount, raw))
+  return Number.isNaN(raw) ? 0 : Math.max(0, Math.min(amount, raw))
 }
 
 /** One line for the toast after an order: "Đã giảm 10.000 ₫ (mã SAVE10)." or "" when nothing was taken off. */

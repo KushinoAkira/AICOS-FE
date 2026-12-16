@@ -31,10 +31,16 @@ export const monthRange = (month: string) => {
 // ---------- reports
 export interface RevenueTotals { orders: number; paidOrders: number; grossRevenue: number; refunded: number; netRevenue: number; averageOrderValue: number }
 export interface BranchRevenue extends RevenueTotals { branchId: string; branchName: string; revenueShare: number }
-export interface ChainReport { from: string; to: string; totals: RevenueTotals; branches: BranchRevenue[] }
+export interface ChainReport { from: string; to: string; totals: RevenueTotals; branches: BranchRevenue[]; days: DayRevenue[] }
 export interface MethodRevenue { method: string; orders: number; grossRevenue: number; refunded: number; netRevenue: number; share: number }
 export interface HourCount { hour: number; orders: number }
 export interface DayRevenue { date: string; orders: number; grossRevenue: number }
+export interface ReportInsights {
+  products: { productId: string; name: string; category: string; qty: number; revenue: number }[]
+  categories: { category: string; qty: number; revenue: number; share: number }[]
+  discount: { orders: number; amount: number; byCode: { code: string; orders: number; amount: number }[] }
+  cancelled: { orders: number; rate: number; value: number; byReason: { reason: string; orders: number }[] }
+}
 export interface BranchReport {
   from: string; to: string; branchId: string; branchName: string; totals: RevenueTotals
   paymentMethods: MethodRevenue[]; orderTypes: { orderType: string; orders: number }[]; hours: HourCount[]; peakHours: HourCount[]; days: DayRevenue[]
@@ -45,17 +51,20 @@ export const PAYMENT_METHOD_LABEL: Record<string, string> = { Cash: "Tiền mặ
 export const reportApi = {
   chain: (q: { from: string; to: string }) => http.get<ChainReport>("/reporting/chain", { query: q }),
   branch: (q: { from: string; to: string; branchId?: string }) => http.get<BranchReport>("/reporting/branch", { query: q }),
+  insights: (q: { from: string; to: string; branchId?: string }) => http.get<ReportInsights>("/reporting/insights", { query: q }),
   exportChain: (q: { from: string; to: string }) => downloadFile("/reporting/chain/export", q, `bao-cao-chuoi-${q.from}-${q.to}.csv`),
   exportBranch: (q: { from: string; to: string; branchId?: string }) => downloadFile("/reporting/branch/export", q, `bao-cao-chi-nhanh-${q.from}-${q.to}.csv`),
 }
 
 // ---------- staff records
 export type ContractType = "FullTime" | "PartTime"
-export interface Employee { id: string; branchId: string; userId: string; fullName: string; role: string; position: string | null; hireDate: string | null; contractType: ContractType; status: "Active" | "Inactive" }
+export interface Employee { id: string; branchId: string; userId: string; fullName: string; role: string; position: string | null; hireDate: string | null; contractType: ContractType; status: "Active" | "Inactive"; baseSalary?: number | null; hourlyRate?: number | null }
+/** Pay of one employee: a monthly base salary (full-time) or an hourly rate (part-time); null falls back to the brand pay rules. */
+export interface EmployeePay { baseSalary: number | null; hourlyRate: number | null }
 export const employeeApi = {
   list: async () => itemsOf(await http.get<Employee[]>("/workforce/employees")),
-  create: (b: { userId: string; branchId: string | null; fullName: string; position: string | null; hireDate: string | null; contractType: ContractType }) => http.post<Employee>("/workforce/employees", b),
-  update: (id: string, b: { fullName: string; position: string | null; hireDate: string | null; contractType: ContractType }) => http.put<Employee>(`/workforce/employees/${id}`, b),
+  create: (b: { userId: string; branchId: string | null; fullName: string; position: string | null; hireDate: string | null; contractType: ContractType } & Partial<EmployeePay>) => http.post<Employee>("/workforce/employees", b),
+  update: (id: string, b: { fullName: string; position: string | null; hireDate: string | null; contractType: ContractType } & Partial<EmployeePay>) => http.put<Employee>(`/workforce/employees/${id}`, b),
   setStatus: (id: string, status: Employee["status"]) => http.patch<Employee>(`/workforce/employees/${id}/status`, { status }),
 }
 
@@ -147,31 +156,50 @@ export const cashClosingApi = {
 }
 
 // ---------- payroll
-export interface PayrollLine {
+/**
+ * The salary components of a line (live, frozen or on a payslip). Older workforce images leave them out: read them through `payrollPeriod.ts`
+ * (`payParts`, `incomeOf`, `deductionsOf`), which treats a missing field as 0. Every amount is positive; deductions are subtracted.
+ */
+export interface PayBreakdown {
+  /** Working days paid: attendance days plus paid leave days, without double counting. */
+  paidDays?: number; paidLeaveDays?: number
+  allowance?: number; bonus?: number; insuranceDeduction?: number; penalty?: number; advance?: number
+}
+export interface PayrollLine extends PayBreakdown {
   employeeId: string; employeeName: string; branchId: string; contractType: ContractType; workedDays: number; regularHours: number; overtimeHours: number; replacementHours: number
-  absences: number; unreviewedRecords: number; basePay: number; overtimePay: number; replacementPay: number; adjustments: number; totalPay: number
+  absences: number; unreviewedRecords: number; basePay: number; overtimePay: number; replacementPay: number; adjustments: number
+  /** Net pay: income minus deductions, never below 0. */
+  totalPay: number
+  totalIncome?: number; totalDeductions?: number
 }
 export interface PayrollSummary {
   from: string; to: string
   rules: { isConfigured: boolean; fullTimeDayRate?: number | null; partTimeHourRate?: number | null; replacementHourRate?: number | null; overtimeAfterHours?: number | null; overtimeMultiplier?: number | null }
   lines: PayrollLine[]
-  totals: { basePay: number; overtimePay: number; replacementPay: number; adjustments: number; totalPay: number; unreviewedRecords: number }
+  totals: { basePay: number; overtimePay: number; replacementPay: number; adjustments: number; totalPay: number; unreviewedRecords: number; allowance?: number; bonus?: number; insuranceDeduction?: number; penalty?: number; advance?: number; totalIncome?: number; totalDeductions?: number }
 }
-export interface PayrollAdjustment { id: string; employeeId: string; employeeName: string; workDate: string; amount: number; reason: string; createdAtUtc: string }
+/** Bonus and Allowance are positive amounts, Penalty and Advance negative; Other keeps either sign. */
+export type AdjustmentCategory = "Bonus" | "Penalty" | "Advance" | "Allowance" | "Other"
+export interface PayrollAdjustment { id: string; employeeId: string; employeeName: string; workDate: string; amount: number; reason: string; createdAtUtc: string; category?: AdjustmentCategory }
+export interface PaidLeaveDay { id: string; employeeId: string; employeeName: string; date: string; reason: string; createdAtUtc: string }
 export const payrollApi = {
   /** `branchId`: only read for the brand admin (a manager always gets their own branch). */
   summary: (q: { from: string; to: string; branchId?: string }) => http.get<PayrollSummary>("/workforce/payroll/summary", { query: q }),
   exportSummary: (q: { from: string; to: string; branchId?: string }) => downloadFile("/workforce/payroll/export", { ...q, format: "xlsx" }, `bang-luong-${q.from}.xlsx`),
   exportRecords: (q: { from: string; to: string; branchId?: string }) => downloadFile("/workforce/payroll/records/export", { ...q, format: "xlsx" }, `cham-cong-${q.from}.xlsx`),
   adjustments: async (q: { from: string; to: string; employeeId?: string }) => itemsOf(await http.get<PayrollAdjustment[]>("/workforce/payroll/adjustments", { query: q })),
-  addAdjustment: (b: { employeeId: string; workDate: string; amount: number; reason: string }) => http.post<PayrollAdjustment>("/workforce/payroll/adjustments", b),
+  addAdjustment: (b: { employeeId: string; workDate: string; amount: number; reason: string; category?: AdjustmentCategory }) => http.post<PayrollAdjustment>("/workforce/payroll/adjustments", b),
   removeAdjustment: (id: string) => http.delete<void>(`/workforce/payroll/adjustments/${id}`),
+  /** Paid leave days of full-time staff: counted as paid working days. */
+  paidLeave: async (q: { from: string; to: string; employeeId?: string }) => emptyIfMissing(async () => itemsOf(await http.get<PaidLeaveDay[]>("/workforce/payroll/paid-leave", { query: q }))),
+  addPaidLeave: (b: { employeeId: string; date: string; reason: string }) => http.post<PaidLeaveDay>("/workforce/payroll/paid-leave", b),
+  removePaidLeave: (id: string) => http.delete<void>(`/workforce/payroll/paid-leave/${id}`),
 }
 
 // ---------- payroll periods: finalize (the pay freezes and the days lock), pay, reopen
 export type PayrollPeriodStatus = "Finalized" | "Paid" | "Reopened"
 export type PayoutMethod = "BankTransfer" | "Cash"
-export interface PayrollPeriodLine {
+export interface PayrollPeriodLine extends PayBreakdown {
   employeeId: string; employeeName: string; contractType: ContractType; workedDays: number; regularHours: number; overtimeHours: number; replacementHours: number
   basePay: number; overtimePay: number; replacementPay: number; adjustments: number; grossPay: number; netPay: number
   bankName: string | null; bankAccountNumber: string | null; bankAccountName: string | null
@@ -216,7 +244,7 @@ export const managerPayrollApi = {
 }
 
 // ---------- the signed-in employee's own pay
-export interface Payslip {
+export interface Payslip extends PayBreakdown {
   periodId: string; branchId: string; kind?: PayrollKind; from: string; to: string; periodStatus: PayrollPeriodStatus; workedDays: number; regularHours: number; overtimeHours: number
   replacementHours: number; basePay: number; overtimePay: number; replacementPay: number; adjustments: number; grossPay: number; netPay: number
   bankName: string | null; bankAccountHint: string | null; isPaid: boolean; paidAtUtc: string | null; payoutMethod: PayoutMethod | null; payoutReference: string | null
@@ -241,6 +269,8 @@ const PAYROLL_ERRORS: Record<string, string> = {
   "payroll.period_reopened": "Kỳ lương đang mở lại để sửa. Chốt lại trước khi trả lương.",
   "payroll.rules_missing": "Thương hiệu chưa cấu hình quy tắc lương.",
   "payroll.manager_pays_staff": "Lương nhân viên do quản lý chi nhánh chốt và trả. Chủ thương hiệu chỉ xem.",
+  "payroll.paid_leave_full_time_only": "Ngày nghỉ phép có lương chỉ áp dụng cho nhân viên toàn thời gian.",
+  "payroll.paid_leave_duplicate": "Nhân viên này đã có ngày nghỉ phép có lương vào ngày đó.",
   "payroll.manager_adjustment": "Thưởng hoặc trừ lương của quản lý được nhập khi chủ thương hiệu chốt lương quản lý.",
   "payroll.no_managers": "Chưa quản lý nào có mức lương tháng. Nhập mức lương trước khi chốt.",
 }

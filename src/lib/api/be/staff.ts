@@ -29,6 +29,7 @@ function toShift(a: Raw, users: Map<string, string>): Shift {
   return {
     id: str(a.id), date: str(a.workDate).slice(0, 10), period: periodOf(str(a.startTime, "07:00")), ...templateOf(a), userId: users.get(employeeId) ?? employeeId,
     userName: str(a.employeeName), branchId: str(a.branchId), ...workedTimes(a), reviewed: str(a.reviewStatus) === "Approved", absent: bool(a.isAbsent), replaced: str(a.status) === "Replaced",
+    status: str(a.status).toLowerCase() as Shift["status"], rejectReason: str(a.declineReason) || undefined,
   }
 }
 
@@ -68,6 +69,27 @@ export const beStaffApi = {
     if (!template) return unsupported("xếp ca: chưa có ca mẫu cho buổi này (tạo ở mục Lịch làm việc)")
     const created = rec(await http.post<Raw>(`${W}/shift-assignments`, { employeeId: str(employee.id), workShiftId: str(template.id), workDate: b.date }))
     return toShift(created, new Map([[str(employee.id), b.userId]]))
+  },
+  async registerShift(b: { workShiftId: string; date: string }): Promise<Shift> {
+    return { ...toShift(rec(await http.post<Raw>(`${W}/shift-assignments/register`, { workShiftId: b.workShiftId, workDate: b.date })), new Map()), userId: tokenStore.get()?.user.id ?? "" }
+  },
+  async withdrawShift(id: string): Promise<{ ok: true }> {
+    await http.delete<Raw>(`${W}/shift-assignments/${id}/registration`)
+    return { ok: true }
+  },
+  /** Manager: shifts employees registered for that nobody has decided yet. */
+  async pendingShifts(from: string): Promise<Shift[]> {
+    const [list, users] = await Promise.all([http.get<Raw[]>(`${W}/shift-assignments`, { query: { status: "Requested", from, pageSize: 200 } }), userIdByEmployee()])
+    return recs(itemsOf(list)).map((a) => toShift(a, users))
+  },
+  async approveShift(id: string): Promise<Shift> {
+    return toShift(rec(await http.post<Raw>(`${W}/shift-assignments/${id}/approve`, {})), new Map())
+  },
+  async rejectShift(id: string, reason: string): Promise<Shift> {
+    return toShift(rec(await http.post<Raw>(`${W}/shift-assignments/${id}/reject`, { reason })), new Map())
+  },
+  async editShift(id: string, b: { workShiftId: string; date: string }): Promise<Shift> {
+    return toShift(rec(await http.put<Raw>(`${W}/shift-assignments/${id}`, { workShiftId: b.workShiftId, workDate: b.date })), new Map())
   },
   async unassign(id: string): Promise<{ ok: true }> {
     await http.delete<Raw>(`${W}/shift-assignments/${id}`)

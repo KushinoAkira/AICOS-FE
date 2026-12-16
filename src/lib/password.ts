@@ -34,13 +34,21 @@ export function scorePassword(password: string): { level: Strength; met: number;
   return { level, met, label: LABELS[level] }
 }
 
+function randomBelow(n: number): number {
+  const limit = 0x100000000 - (0x100000000 % n)
+  const buf = new Uint32Array(1)
+  do crypto.getRandomValues(buf)
+  while (buf[0] >= limit)
+  return buf[0] % n
+}
+
 export function generateTempPassword(length = 12): string {
   const sets = ["ABCDEFGHJKLMNPQRSTUVWXYZ", "abcdefghijkmnpqrstuvwxyz", "23456789", "@#$%&*!?"]
   const all = sets.join("")
-  const pick = (chars: string) => chars[crypto.getRandomValues(new Uint32Array(1))[0] % chars.length]
+  const pick = (chars: string) => chars[randomBelow(chars.length)]
   const out = [...sets.map(pick), ...Array.from({ length: length - sets.length }, () => pick(all))]
   for (let i = out.length - 1; i > 0; i--) {
-    const j = crypto.getRandomValues(new Uint32Array(1))[0] % (i + 1)
+    const j = randomBelow(i + 1)
     ;[out[i], out[j]] = [out[j], out[i]]
   }
   return out.join("")

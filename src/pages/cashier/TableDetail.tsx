@@ -550,7 +550,7 @@ export default function CashierTableDetail({ navigate }: { navigate: (p: Page, p
         footer={<Button variant="secondary" onClick={() => setOrderHistoryOpen(false)}>Đóng</Button>}
       >
         <p className="mb-3 text-sm text-text-secondary">
-          Đơn hôm nay gắn bàn này (kể cả đã thanh toán) — giống tab lịch sử trên máy quầy Windows.
+          Đơn hôm nay gắn bàn này (kể cả đã thanh toán) — giống tab lịch sử trên ứng dụng Windows.
         </p>
         <QueryBoundary query={orderHistory}>
           {() =>

@@ -170,7 +170,7 @@ export function ReceiptPaper({ data }: { data: ReceiptData }) {
       <p className="mt-1 text-center text-[10px] text-text-secondary">
         Hẹn gặp lại · Giữ hóa đơn khi cần hỗ trợ
       </p>
-      <p className="mt-2 text-center text-[9px] text-text-secondary">AICOS Quầy · In khổ K80</p>
+      <p className="mt-2 text-center text-[9px] text-text-secondary">AICOS · In khổ K80</p>
     </div>
   )
 }

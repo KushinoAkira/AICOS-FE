@@ -33,3 +33,15 @@ export function scorePassword(password: string): { level: Strength; met: number;
   const level: Strength = met <= 2 ? "weak" : met === 3 ? "fair" : met === 4 ? "good" : "strong"
   return { level, met, label: LABELS[level] }
 }
+
+export function generateTempPassword(length = 12): string {
+  const sets = ["ABCDEFGHJKLMNPQRSTUVWXYZ", "abcdefghijkmnpqrstuvwxyz", "23456789", "@#$%&*!?"]
+  const all = sets.join("")
+  const pick = (chars: string) => chars[crypto.getRandomValues(new Uint32Array(1))[0] % chars.length]
+  const out = [...sets.map(pick), ...Array.from({ length: length - sets.length }, () => pick(all))]
+  for (let i = out.length - 1; i > 0; i--) {
+    const j = crypto.getRandomValues(new Uint32Array(1))[0] % (i + 1)
+    ;[out[i], out[j]] = [out[j], out[i]]
+  }
+  return out.join("")
+}

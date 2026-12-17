@@ -2,8 +2,8 @@ import { useEffect, useState } from "react"
 import { formatVND } from "../../lib/format"
 
 const LINES = [
-  { qty: 2, name: "Cà phê sữa đá", opts: "Size L, ít đá", price: 64000 },
-  { qty: 1, name: "Trà đào cam sả", opts: "Size M, đường 50%", price: 42000 },
+  { qty: 2, name: "Cà phê sữa đá", opts: "Cỡ L, ít đá", price: 64000 },
+  { qty: 1, name: "Trà đào cam sả", opts: "Cỡ M, đường 50%", price: 42000 },
 ]
 const STEPS = ["Đã nhận", "Đang pha", "Sẵn sàng"]
 

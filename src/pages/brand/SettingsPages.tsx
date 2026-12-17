@@ -31,11 +31,11 @@ export function BrandLoyalty({ navigate }: P) {
     <PageFrame page="brand-loyalty" navigate={navigate} uc="UC-16" title="Chương trình tích điểm">
       <SettingsForm<LoyaltySettings>
         queryKey={["brand", "loyalty"]} load={brandApi.loyalty} save={brandApi.saveLoyalty}
-        note="Khách đổi điểm thành voucher theo tỷ lệ bên dưới."
+        note="Khách đổi điểm thành mã giảm giá theo tỷ lệ bên dưới."
         fields={[
           { key: "earnPer10k", label: "Điểm cộng cho mỗi 10.000 ₫", kind: "number", suffix: "điểm", min: 0, max: 100 },
-          { key: "redeemPoints", label: "Số điểm cần để đổi 1 voucher", kind: "number", suffix: "điểm", min: 1 },
-          { key: "voucherValue", label: "Giá trị mỗi voucher đổi điểm", kind: "number", suffix: "₫", min: 1000 },
+          { key: "redeemPoints", label: "Số điểm cần để đổi 1 mã giảm giá", kind: "number", suffix: "điểm", min: 1 },
+          { key: "voucherValue", label: "Giá trị mỗi mã giảm giá đổi điểm", kind: "number", suffix: "₫", min: 1000 },
           { key: "expiryMonths", label: "Điểm hết hạn sau", kind: "number", suffix: "tháng", min: 1, max: 60 },
         ]}
       />

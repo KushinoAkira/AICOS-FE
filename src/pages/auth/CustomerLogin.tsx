@@ -152,7 +152,7 @@ function CustomerLoginForm({ navigate }: Props) {
 
       {demo && (
         <div className="mt-8 border-t border-border pt-5">
-          <p className="mb-3 text-xs font-medium uppercase tracking-wide text-text-secondary">Tài khoản demo</p>
+          <p className="mb-3 text-xs font-medium uppercase tracking-wide text-text-secondary">Tài khoản dùng thử</p>
           <button
             type="button"
             disabled={submitting}

@@ -63,7 +63,7 @@ export default function PlatformProviders({ navigate }: { navigate: (p: Page) =>
               <div className="mb-4">
                 {active.length > 0
                   ? <Banner tone="success">Khách đang thanh toán qua: {active.map((p) => `${p.name} (${p.mode === "mock" ? "Giả lập" : "Thử nghiệm"})`).join(", ")}.</Banner>
-                  : <Banner tone="warn">Chưa bật cổng nào: khách không thể thanh toán online.</Banner>}
+                  : <Banner tone="warn">Chưa bật cổng nào: khách không thể thanh toán trực tuyến.</Banner>}
                 <p className="mt-2 text-xs text-text-secondary">Thương hiệu cần khai báo tài khoản nhận tiền thì khách mới thấy cổng này.</p>
               </div>
               {missing.length > 0 && (

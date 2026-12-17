@@ -218,7 +218,7 @@ export default function ManagerDashboard({ navigate, scope = "branch" }: Props) 
                 onClick={() => navigate("branch-floor-plan")}
               />
               <StaffActionTile
-                label="Kiosk"
+                label="Máy gọi món"
                 hint="Khách tự gọi món"
                 icon={ic("M7 3h10v18H7zM10 18h4")}
                 onClick={() => navigate("kiosk")}
@@ -242,7 +242,7 @@ export default function ManagerDashboard({ navigate, scope = "branch" }: Props) 
               />
               <StaffActionTile
                 label="Thực đơn"
-                hint="Menu toàn chuỗi"
+                hint="Thực đơn toàn chuỗi"
                 icon={ic("M4 6h16M4 12h10M4 18h14")}
                 onClick={() => navigate("manager-menu")}
               />
@@ -271,7 +271,7 @@ export default function ManagerDashboard({ navigate, scope = "branch" }: Props) 
                 onClick={() => navigate("branch-floor-plan")}
               />
               <StaffActionTile
-                label="Kiosk"
+                label="Máy gọi món"
                 hint="Khách tự gọi món"
                 icon={ic("M7 3h10v18H7zM10 18h4")}
                 onClick={() => navigate("kiosk")}

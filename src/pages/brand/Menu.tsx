@@ -118,7 +118,7 @@ function BrandMenu({ rows, branches, categories, toppings, onChanged, onManageCa
         {pending > 0 ? <Banner tone="warn" action={<Button className="px-3 py-1.5 text-xs" onClick={() => { setTargets(branches.map((b) => b.id)); setConfirmPublish(true) }}>Áp dụng</Button>}>Có {pending} thay đổi chưa áp dụng. Khách chưa thấy các thay đổi này.</Banner> : <Banner tone="success" action={<Button variant="secondary" className="px-3 py-1.5 text-xs" onClick={() => { setTargets(branches.map((b) => b.id)); setConfirmPublish(true) }}>Áp dụng thực đơn</Button>}>Thực đơn dùng chung cho {branches.length} chi nhánh. Chi nhánh mới tạo chỉ có món sau khi bấm Áp dụng.</Banner>}
         <div className="flex flex-wrap gap-2">
           <Button variant="secondary" onClick={onManageCategories}>Danh mục</Button>
-          <Button variant="secondary" onClick={onManageToppings}>Topping</Button>
+          <Button variant="secondary" onClick={onManageToppings}>Món thêm</Button>
           <Button onClick={() => { setServerError(null); setEditing("new") }}>Thêm món</Button>
         </div>
       </div>

@@ -370,7 +370,7 @@ const mockSessionOpsApi = {
     return {
       sessionId, branchId: "", tableCode: "", fingerprint: "mock", revision: 0,
       subtotal: 0, discount: 0, total: 0, canEdit: false, reasonCode: "discount.locked",
-      mode: null, value: null, unavailable: true, unavailableMessage: "Mock: giảm giá phiên chưa bật.",
+      mode: null, value: null, unavailable: true, unavailableMessage: "Giả lập: giảm giá phiên chưa bật.",
     }
   },
 
@@ -383,7 +383,7 @@ const mockSessionOpsApi = {
     void billId
     return {
       billId, sessionId, version: 0, fingerprint: "", editable: false, unavailable: true,
-      unavailableMessage: "Chưa dùng được tách bill.",
+      unavailableMessage: "Chưa dùng được tách hóa đơn.",
       lines: [], groups: [], allocatedSubtotal: 0, unallocatedSubtotal: 0, allocationComplete: false,
       paymentBlockedReason: "Chỉ nhóm nháp, chưa thu tiền theo nhóm.",
     }

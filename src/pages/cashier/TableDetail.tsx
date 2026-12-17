@@ -317,7 +317,7 @@ export default function CashierTableDetail({ navigate }: { navigate: (p: Page, p
           <Button variant="secondary" onClick={() => navigate("cashier-tables")}>Sơ đồ bàn</Button>
           {table && state !== "Empty" && (
             <Button onClick={() => navigate("cashier-session-bill", { tableCode })}>
-              {state === "settled" ? "Đóng phiên" : "Thu tiền / Bill"}
+              {state === "settled" ? "Đóng phiên" : "Thu tiền / Hóa đơn"}
             </Button>
           )}
         </div>
@@ -352,7 +352,7 @@ export default function CashierTableDetail({ navigate }: { navigate: (p: Page, p
                       {seatingMembers.length > 0 && (
                         <StatusPill tone="info">
                           Ghép chỗ với {seatingMembers.map((m) => m.tableCode).join(", ")}
-                          {groupBillMode === "combined" ? " · bill gộp" : " · bill riêng"}
+                          {groupBillMode === "combined" ? " · hóa đơn gộp" : " · hóa đơn riêng"}
                         </StatusPill>
                       )}
                     </div>
@@ -462,16 +462,16 @@ export default function CashierTableDetail({ navigate }: { navigate: (p: Page, p
                       disabledReason="Bàn trống"
                       onClick={() => navigate("cashier-session-bill", { tableCode })}
                     >
-                      {state === "settled" ? "Hoàn thành / đóng phiên" : "Mở bill & thu tiền"}
+                      {state === "settled" ? "Hoàn thành / đóng phiên" : "Mở hóa đơn & thu tiền"}
                     </Button>
                   </div>
                 </StaffPanel>
 
                 {table.billRequested && state !== "settled" && (
-                  <Banner tone="warn">Khách đã gọi tính tiền. Ưu tiên mở bill và thu.</Banner>
+                  <Banner tone="warn">Khách đã gọi tính tiền. Ưu tiên mở hóa đơn và thu.</Banner>
                 )}
                 {seatingMembers.length > 0 && groupBillMode === "combined" && (
-                  <Banner tone="warn">Bill gộp: đơn của mọi bàn trong nhóm hiện chung ở đây. Thu tiền theo tổng nhóm.</Banner>
+                  <Banner tone="warn">Hóa đơn gộp: đơn của mọi bàn trong nhóm hiện chung ở đây. Thu tiền theo tổng nhóm.</Banner>
                 )}
               </aside>
             </div>
@@ -667,7 +667,7 @@ export default function CashierTableDetail({ navigate }: { navigate: (p: Page, p
           </div>
 
           <div>
-            <p className="mb-2 text-xs font-medium uppercase tracking-wide text-text-secondary">Cách tính bill</p>
+            <p className="mb-2 text-xs font-medium uppercase tracking-wide text-text-secondary">Cách tính hóa đơn</p>
             <div className="grid gap-2 sm:grid-cols-2">
               {(
                 [

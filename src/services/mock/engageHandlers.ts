@@ -41,11 +41,11 @@ function reply(message: string, snap?: Snap[]): AiReply {
   let r: { reply: string; suggestions: AiReply["suggestions"] }
   if (/ít ngọt|ít đường|không ngọt/.test(m)) { r = pick(["Cà phê", "Trà"], "Có thể chọn mức đường 0-30%"); r.reply = "Bạn có thể chọn các món này và hạ mức đường xuống 0-30%:" }
   else if (/không đắng|dễ uống|nhẹ/.test(m)) { r = pick(["Trà sữa", "Đá xay", "Bánh"], "Vị béo, ít đắng"); r.reply = "Nếu bạn không thích vị đắng, thử các món béo và ngọt dịu này:" }
-  else if (/ăn kèm|bánh|combo/.test(m)) { r = pick(["Bánh", "Ăn vặt"], "Hay gọi kèm đồ uống"); r.reply = "Trong menu chi nhánh này, bạn có thể gọi kèm:" }
+  else if (/ăn kèm|bánh|combo/.test(m)) { r = pick(["Bánh", "Ăn vặt"], "Hay gọi kèm đồ uống"); r.reply = "Trong thực đơn chi nhánh này, bạn có thể gọi kèm:" }
   else if (/trà|mát|nóng bức|mùa/.test(m)) { r = pick(["Trà", "Nước"], "Thanh mát"); r.reply = "Các món mát đang có tại chi nhánh:" }
   else if (/cà phê|caffeine|tỉnh/.test(m)) { r = pick(["Cà phê"], "Cà phê pha tại quán"); r.reply = "Một vài lựa chọn cà phê cho bạn:" }
   else {
-    r = { reply: "Mình chỉ tư vấn món trong menu chi nhánh bạn đang xem. Thử hỏi ít ngọt, không đắng, đồ mát hoặc ăn kèm nhé.", suggestions: live.slice(0, 3).map((p) => ({ productId: p.id, name: p.name, price: p.price, reason: "Có trong menu chi nhánh này" })) }
+    r = { reply: "Mình chỉ tư vấn món trong thực đơn chi nhánh bạn đang xem. Thử hỏi ít ngọt, không đắng, đồ mát hoặc ăn kèm nhé.", suggestions: live.slice(0, 3).map((p) => ({ productId: p.id, name: p.name, price: p.price, reason: "Có trong thực đơn chi nhánh này" })) }
   }
   return r
 }

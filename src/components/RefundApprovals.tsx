@@ -195,7 +195,7 @@ export function RefundApprovals({ orderCodes: given = {}, title = "Hoàn tiền 
                 <p className="mt-1 text-xs text-text-secondary">Nội dung chuyển khoản gợi ý: Hoan tien don {deciding ? orderCodes[deciding.refund.orderId] ?? deciding.refund.orderId.slice(0, 8) : ""}</p>
               </div>
               <Field label="Mã giao dịch chuyển khoản (bắt buộc)" value={reference} maxLength={80} placeholder="Ví dụ: FT26111512345" onChange={(e) => setReference(e.target.value)} />
-              <p className="text-xs text-text-secondary">Chuyển khoản trong app ngân hàng của quán trước, rồi nhập mã giao dịch và bấm duyệt. Khách sẽ thấy đơn chuyển sang "Đã hoàn".</p>
+              <p className="text-xs text-text-secondary">Chuyển khoản trong ứng dụng ngân hàng của quán trước, rồi nhập mã giao dịch và bấm duyệt. Khách sẽ thấy đơn chuyển sang "Đã hoàn".</p>
             </div>
           ) : deciding?.approve
             ? <p className="text-xs text-text-secondary">Tiền được hoàn qua cổng thanh toán ngay khi duyệt. Cổng không có hoàn tiền tự động (payOS) thì khoản hoàn chuyển sang chờ chuyển trả. Đơn trả tiền mặt thì thu ngân đã thu đơn đó trả lại tại quầy và khoản này được trừ vào tiền mặt của thu ngân.</p>

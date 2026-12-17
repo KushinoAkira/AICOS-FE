@@ -152,7 +152,7 @@ function ShiftSummaryPanel({ shifts }: { shifts: Shift[] }) {
           return (
             <div className="space-y-4 rounded-[16px] border border-border bg-surface p-5">
               <dl className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-                {([["Bàn đã phục vụ", String(s.tables)], ["Số đơn", String(s.orders)], ["Thu tiền mặt", formatVND(s.cash)], ["Thu chuyển khoản/online", formatVND(s.online)]] as const).map(([k, v]) => (
+                {([["Bàn đã phục vụ", String(s.tables)], ["Số đơn", String(s.orders)], ["Thu tiền mặt", formatVND(s.cash)], ["Thu chuyển khoản/trực tuyến", formatVND(s.online)]] as const).map(([k, v]) => (
                   <div key={k} className="rounded-[12px] bg-sand p-3"><dt className="text-xs text-text-secondary">{k}</dt><dd className="mt-1 font-serif text-xl text-text-primary">{v}</dd></div>
                 ))}
               </dl>

@@ -76,7 +76,7 @@ export function CashierMoneyShiftPanel() {
                     [
                       ["Két đầu ca", formatVND(openShift.openingCash)],
                       ["Cash trong ca", formatVND(openShift.cashCollected)],
-                      ["Bill đã thu", String(openShift.paidBills)],
+                      ["Hóa đơn đã thu", String(openShift.paidBills)],
                       ["Dự kiến trong két", formatVND(openShift.expectedCash)],
                     ] as const
                   ).map(([k, v]) => (
@@ -280,7 +280,7 @@ function CloseShiftModal({
           <dl className="grid grid-cols-[1fr_auto] gap-x-4 gap-y-1.5 text-sm">
             <dt className="text-text-secondary">Két đầu ca</dt>
             <dd className="text-right text-text-primary">{formatVND(shift.openingCash)}</dd>
-            <dt className="text-text-secondary">Cash thu trong ca</dt>
+            <dt className="text-text-secondary">Tiền mặt thu trong ca</dt>
             <dd className="text-right text-text-primary">+{formatVND(shift.cashCollected)}</dd>
             <dt className="border-t border-border pt-1.5 font-medium text-text-primary">Két phải có</dt>
             <dd className="border-t border-border pt-1.5 text-right font-serif text-lg text-text-primary">

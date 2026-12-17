@@ -101,7 +101,7 @@ export default function Kiosk({ navigate }: { navigate: (p: Page) => void }) {
       <Shell onHoldStart={startHold} onHoldEnd={endHold}>
         <ErrorState
           title={noBranch ? "Tài khoản này chưa gắn chi nhánh" : "Chưa có chi nhánh nào đang mở bán"}
-          description={noBranch ? "Đăng nhập kiosk bằng tài khoản thu ngân hoặc quản lý của một chi nhánh, hoặc tài khoản chủ thương hiệu." : "Chi nhánh của tài khoản này đang tạm ngưng. Kiểm tra ở mục Chi nhánh."}
+          description={noBranch ? "Đăng nhập máy gọi món bằng tài khoản thu ngân hoặc quản lý của một chi nhánh, hoặc tài khoản chủ thương hiệu." : "Chi nhánh của tài khoản này đang tạm ngưng. Kiểm tra ở mục Chi nhánh."}
         />
       </Shell>
     )
@@ -254,7 +254,7 @@ function Shell({ children, step = null, onCancel, onHoldStart, onHoldEnd }: { ch
       <header className="border-b border-border/80 bg-surface/95 px-4 py-3.5 backdrop-blur-sm sm:px-8">
         <div className="mx-auto flex max-w-6xl items-center justify-between gap-4">
           <div
-            aria-label="Giữ 2 giây để thoát kiosk (dành cho nhân viên)"
+            aria-label="Giữ 2 giây để thoát máy gọi món (dành cho nhân viên)"
             className="select-none" onPointerDown={onHoldStart} onPointerUp={onHoldEnd} onPointerLeave={onHoldEnd} onContextMenu={(e) => e.preventDefault()}
           >
             <Logo />

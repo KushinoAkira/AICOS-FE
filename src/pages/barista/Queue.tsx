@@ -248,7 +248,7 @@ export default function BaristaQueue({ navigate }: { navigate: (p: Page) => void
           </label>
           <span
             className={`inline-flex items-center gap-2 rounded-full border border-border bg-surface px-3 py-2 text-xs font-medium ${live ? "text-state-success" : "text-text-secondary"}`}
-            title={live ? "Realtime đang kết nối" : "Đang dùng làm mới định kỳ"}
+            title={live ? "Thời gian thực đang kết nối" : "Đang dùng làm mới định kỳ"}
           >
             <span className={`h-2 w-2 rounded-full ${live ? "bg-state-success" : "bg-state-warning"}`} aria-hidden />
             {live ? "Realtime" : "Polling"}

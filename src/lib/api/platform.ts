@@ -187,6 +187,8 @@ export interface PlanPayment {
   /** VietQR payload a banking app can scan; may be missing, then the checkout link is the way to pay. */
   qrPayload?: string
   expiresAtUtc: string
+  /** True when the server has no payOS keys and offers a simulated transfer button (demo machines only). */
+  demo?: boolean
 }
 
 export type PlanPaymentState = "pending" | "paid" | "failed"
@@ -205,6 +207,7 @@ const mockPublicApi = {
   contact: (body: ContactInput) => http.post<{ received: true }>(`${PUB}/contact`, body, { anonymous: true }),
   registerBrand: (body: RegisterBrandInput) => http.post<{ code: string; message: string }>(`${PUB}/register-brand`, body, { anonymous: true }),
   createPlanPayment: (planId: string) => http.post<PlanPayment>("/payments/plan-payments", { planId }, { anonymous: true }),
+  simulatePlanPaid: (reference: string) => http.post<unknown>(`/payments/plan-payments/${encodeURIComponent(reference)}/simulate-paid`, {}, { anonymous: true }),
   planPaymentStatus: (reference: string, planId: string) =>
     http.get<PlanPaymentStatus>(`/payments/plan-payments/${encodeURIComponent(reference)}`, { query: { planId }, anonymous: true }),
 }

@@ -29,12 +29,27 @@ export function StaffHero({
   title,
   subtitle,
   action,
+  flat = false,
 }: {
   eyebrow?: string
   title: string
   subtitle?: string
   action?: ReactNode
+  /** Windows-app look: plain bold sans title, no entrance animation. */
+  flat?: boolean
 }) {
+  if (flat) {
+    return (
+      <header className="mb-6 flex flex-wrap items-center justify-between gap-4">
+        <div className="min-w-0 max-w-2xl">
+          {eyebrow && <p className="mb-1 text-sm font-semibold text-[#835418]">{eyebrow}</p>}
+          <h1 className="font-sans text-[1.6rem] font-extrabold leading-tight text-[#553722] sm:text-[1.75rem]">{title}</h1>
+          {subtitle && <p className="mt-1 max-w-xl text-sm leading-relaxed text-text-secondary">{subtitle}</p>}
+        </div>
+        {action && <div className="flex shrink-0 flex-wrap items-center gap-2">{action}</div>}
+      </header>
+    )
+  }
   return (
     <header className="mb-8 flex flex-wrap items-end justify-between gap-5 motion-safe:animate-[rise-in_0.55s_ease_both]">
       <div className="min-w-0 max-w-2xl">

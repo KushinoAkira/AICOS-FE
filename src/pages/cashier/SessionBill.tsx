@@ -309,7 +309,7 @@ export default function CashierSessionBill({ navigate }: { navigate: (p: Page, p
                                 <span className="text-text-secondary"> · {l.orderCode}</span>
                                 {options && <span className="mt-0.5 block text-xs text-text-secondary">{options}</span>}
                                 {toppings.length > 0 && (
-                                  <span className="mt-0.5 block text-xs text-text-secondary">Topping: {toppings.join(", ")}</span>
+                                  <span className="mt-0.5 block text-xs text-text-secondary">Món thêm: {toppings.join(", ")}</span>
                                 )}
                               </span>
                               <span className="shrink-0 tabular-nums text-text-primary">{formatVND(l.total)}</span>

@@ -126,7 +126,7 @@ export default function CashierPOS({ navigate }: { navigate: (p: Page, params?: 
         {() => (
           <>
             {(kiosk.data?.length ?? 0) > 0 && (
-              <section aria-label="Đơn từ kiosk chờ thu tiền" data-testid="kiosk-queue" className="mb-5 rounded-[14px] border border-border bg-surface p-4">
+              <section aria-label="Đơn từ máy gọi món chờ thu tiền" data-testid="kiosk-queue" className="mb-5 rounded-[14px] border border-border bg-surface p-4">
                 <h2 className="mb-2 font-medium text-text-primary">Đơn từ kiosk chờ thu tiền ({kiosk.data?.length})</h2>
                 <ul className="divide-y divide-border">
                   {kiosk.data?.map((o) => (
@@ -351,7 +351,7 @@ function TablePicker({
                   <p className="text-[11px] font-semibold uppercase tracking-wide text-clay">Cụm ghép chỗ</p>
                   <p className="text-sm font-extrabold text-text-primary">{block.label}</p>
                   <p className="text-xs text-text-secondary">
-                    {block.seats} chỗ · {block.group.billMode === "combined" ? "bill gộp" : "bill riêng"}
+                    {block.seats} chỗ · {block.group.billMode === "combined" ? "hóa đơn gộp" : "hóa đơn riêng"}
                     {busyCount > 0 ? ` · ${busyCount}/${block.tables.length} bàn có đơn` : ""}
                   </p>
                 </div>

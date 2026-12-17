@@ -169,7 +169,7 @@ export default function BranchTables({ navigate }: { navigate: (p: Page) => void
   if (needsSelection) {
     return (
       <PageFrame page="branch-tables" navigate={navigate} uc="UC-23" title="Bàn và mã QR">
-        <EmptyState title="Chưa chọn chi nhánh" description={canSwitch ? "Dùng bộ chọn chi nhánh ở sidebar." : "Tài khoản chưa gán chi nhánh."} />
+        <EmptyState title="Chưa chọn chi nhánh" description={canSwitch ? "Dùng bộ chọn chi nhánh ở thanh bên." : "Tài khoản chưa gán chi nhánh."} />
       </PageFrame>
     )
   }

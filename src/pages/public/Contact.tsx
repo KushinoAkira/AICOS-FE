@@ -10,7 +10,7 @@ import { CONTACT } from "../../lib/siteInfo"
 
 const TOPICS: { id: ContactInput["topic"]; label: string }[] = [
   { id: "consult", label: "Cần tư vấn chọn gói" },
-  { id: "demo", label: "Đặt lịch xem demo" },
+  { id: "demo", label: "Đặt lịch xem thử" },
   { id: "pricing", label: "Hỏi về bảng giá" },
   { id: "support", label: "Cần hỗ trợ kỹ thuật" },
   { id: "other", label: "Khác" },

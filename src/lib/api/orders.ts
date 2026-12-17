@@ -248,7 +248,7 @@ const mockOrdersApi = {
   guestPaySimulate: async (_token: string, c: DigitalCharge): Promise<DigitalCharge> => mockOrdersApi.chargeSimulate(c),
   counterPayMethods: async (): Promise<PayMethod[]> => [
     { code: "PayOS", name: "PayOS (QR chuyển khoản)" },
-    { code: "Mock", name: "Mock (giả lập demo)" },
+    { code: "Mock", name: "Giả lập (dùng thử)" },
   ],
   tablePayStart: async (tableId: string, _provider: string): Promise<DigitalCharge[]> => {
     const tables = await mockOrdersApi.tables()

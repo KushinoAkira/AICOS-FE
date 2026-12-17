@@ -143,7 +143,7 @@ export default function CashierTables({ navigate }: { navigate: (p: Page, params
                                 <p className="text-[11px] font-semibold uppercase tracking-wide text-clay">Cụm ghép chỗ</p>
                                 <p className="font-serif text-lg text-text-primary">{block.label}</p>
                                 <p className="text-xs text-text-secondary">
-                                  {block.seats} chỗ · {block.group.billMode === "combined" ? "bill gộp" : "bill riêng"}
+                                  {block.seats} chỗ · {block.group.billMode === "combined" ? "hóa đơn gộp" : "hóa đơn riêng"}
                                 </p>
                               </div>
                               <StatusPill tone="info">{block.tables.length} bàn</StatusPill>

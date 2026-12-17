@@ -3,7 +3,7 @@
  * Returns a data URL (about 30-120 KB for a drink photo), or throws when the file is not an image the browser can read.
  */
 export async function shrinkImage(file: File, maxSide = 640, quality = 0.82): Promise<string> {
-  if (!file.type.startsWith("image/")) throw new Error("Chỉ chọn được file ảnh (JPG, PNG, WebP).")
+  if (!file.type.startsWith("image/")) throw new Error("Chỉ chọn được tệp ảnh (JPG, PNG, WebP).")
   const url = URL.createObjectURL(file)
   try {
     const img = await new Promise<HTMLImageElement>((resolve, reject) => {

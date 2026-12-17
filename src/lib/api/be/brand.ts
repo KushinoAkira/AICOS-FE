@@ -226,8 +226,8 @@ export const beMenuApi = {
   toppings: listToppings,
   async saveTopping(id: string | null, body: CatalogToppingInput): Promise<CatalogTopping> {
     const label = body.label.trim()
-    if (label.length < 2) throw new ApiError(422, "Tên topping cần ít nhất 2 ký tự.", "topping.name")
-    if (!(body.priceDelta >= 0)) throw new ApiError(422, "Giá topping không được âm.", "topping.price")
+    if (label.length < 2) throw new ApiError(422, "Tên món thêm cần ít nhất 2 ký tự.", "topping.name")
+    if (!(body.priceDelta >= 0)) throw new ApiError(422, "Giá món thêm không được âm.", "topping.price")
     const all = await listToppings()
     const dup = all.find((t) => toppingKey(t.label) === toppingKey(label) && t.id !== id)
     if (dup) throw new ApiError(409, `Topping "${label}" đã có trong danh mục.`, "topping.duplicate")

@@ -133,7 +133,7 @@ export default function PlatformTenants({ navigate }: { navigate: (p: Page) => v
         open={!!action}
         danger={action?.status !== "Active"}
         title={action ? `${verb(action)} ${action.tenant.name}?` : ""}
-        message={approving ? "Thương hiệu chuyển sang Chờ thanh toán (gói chủ quán đã chọn được gán luôn). Chủ quán đăng nhập được sau khi bạn ghi nhận thanh toán ở mục Đăng ký." : action?.status === "Rejected" ? "Lý do sẽ được gửi tới email của chủ quán." : suspending ? "Tạm ngưng sẽ chặn đăng nhập, gọi món tại bàn và đặt mang đi của toàn bộ thương hiệu này." : action?.status === "Closed" ? "Đóng tenant là hành động khó hoàn tác." : "Thương hiệu sẽ hoạt động trở lại."}
+        message={approving ? "Thương hiệu chuyển sang Chờ thanh toán (gói chủ quán đã chọn được gán luôn). Chủ quán đăng nhập được sau khi bạn ghi nhận thanh toán ở mục Đăng ký." : action?.status === "Rejected" ? "Lý do sẽ được gửi tới email của chủ quán." : suspending ? "Tạm ngưng sẽ chặn đăng nhập, gọi món tại bàn và đặt mang đi của toàn bộ thương hiệu này." : action?.status === "Closed" ? "Đóng thương hiệu là hành động khó hoàn tác." : "Thương hiệu sẽ hoạt động trở lại."}
         requireReason={action?.status === "Rejected" || action?.status === "Closed"}
         reason={reason}
         onReason={setReason}

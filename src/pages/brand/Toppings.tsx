@@ -26,12 +26,12 @@ export default function BrandToppings({ navigate }: { navigate: (p: Page) => voi
 
   const save = useMutation({
     mutationFn: (body: CatalogToppingInput) => brandApi.saveTopping(editing && editing !== "new" ? editing.id : null, body),
-    onSuccess: () => { refresh(); setEditing(null); showToast("Đã lưu topping", "success") },
+    onSuccess: () => { refresh(); setEditing(null); showToast("Đã lưu món thêm", "success") },
     onError: (e) => setError(e.message),
   })
   const remove = useMutation({
     mutationFn: (id: string) => brandApi.removeTopping(id),
-    onSuccess: () => { refresh(); setRemoving(null); showToast("Đã xóa topping", "success") },
+    onSuccess: () => { refresh(); setRemoving(null); showToast("Đã xóa món thêm", "success") },
     onError: (e) => { setRemoving(null); showToast(e.message, "error") },
   })
 
@@ -43,14 +43,14 @@ export default function BrandToppings({ navigate }: { navigate: (p: Page) => voi
   function submit() {
     const label = form.label.trim()
     const priceDelta = Number(form.price || "0")
-    if (label.length < 2) return setError("Tên topping cần ít nhất 2 ký tự")
-    if (!(priceDelta >= 0)) return setError("Giá topping không được âm")
+    if (label.length < 2) return setError("Tên món thêm cần ít nhất 2 ký tự")
+    if (!(priceDelta >= 0)) return setError("Giá món thêm không được âm")
     setError(null)
     save.mutate({ label, priceDelta })
   }
 
   const columns: Column<CatalogTopping>[] = [
-    { key: "label", header: "Topping", sort: (t) => t.label, render: (t) => <span className="font-medium text-text-primary">{t.label}</span> },
+    { key: "label", header: "Món thêm", sort: (t) => t.label, render: (t) => <span className="font-medium text-text-primary">{t.label}</span> },
     { key: "price", header: "Giá thêm", sort: (t) => t.priceDelta, render: (t) => formatVND(t.priceDelta) },
     { key: "count", header: "Đang dùng trên", sort: (t) => t.productCount, render: (t) => `${t.productCount} món` },
     {
@@ -69,18 +69,18 @@ export default function BrandToppings({ navigate }: { navigate: (p: Page) => voi
       page="brand-toppings"
       navigate={navigate}
       uc="UC-14"
-      title="Topping"
+      title="Món thêm"
      
-      action={<Button onClick={() => open("new")}>Thêm topping</Button>}
+      action={<Button onClick={() => open("new")}>Thêm món thêm</Button>}
     >
       <QueryBoundary query={toppings}>
-        {(rows) => <DataTable rows={rows} rowKey={(t) => t.id} columns={columns} emptyTitle="Chưa có topping nào" />}
+        {(rows) => <DataTable rows={rows} rowKey={(t) => t.id} columns={columns} emptyTitle="Chưa có món thêm nào" />}
       </QueryBoundary>
 
-      <Modal open={!!editing} title={editing === "new" ? "Thêm topping" : "Sửa topping"} onClose={() => setEditing(null)} footer={<><Button variant="secondary" onClick={() => setEditing(null)}>Hủy</Button><Button loading={save.isPending} onClick={submit}>Lưu</Button></>}>
+      <Modal open={!!editing} title={editing === "new" ? "Thêm món thêm" : "Sửa món thêm"} onClose={() => setEditing(null)} footer={<><Button variant="secondary" onClick={() => setEditing(null)}>Hủy</Button><Button loading={save.isPending} onClick={submit}>Lưu</Button></>}>
         <div className="space-y-4">
           {error && <Banner>{error}</Banner>}
-          <Field label="Tên topping" value={form.label} onChange={(e) => setForm({ ...form, label: e.target.value })} placeholder="Ví dụ: Trân châu" />
+          <Field label="Tên món thêm" value={form.label} onChange={(e) => setForm({ ...form, label: e.target.value })} placeholder="Ví dụ: Trân châu" />
           <Field label="Giá thêm (₫)" inputMode="numeric" value={form.price} onChange={(e) => setForm({ ...form, price: digits(e.target.value) })} placeholder="0" />
           {editing && editing !== "new" && editing.productCount > 0 && (
             <p className="text-xs text-text-secondary">Đổi tên hoặc giá sẽ cập nhật trên {editing.productCount} món đang dùng topping này.</p>
@@ -94,7 +94,7 @@ export default function BrandToppings({ navigate }: { navigate: (p: Page) => voi
         title={`Xóa topping ${removing?.label ?? ""}?`}
         message={removing && removing.productCount > 0
           ? `Topping sẽ bị gỡ khỏi ${removing.productCount} món đang dùng.`
-          : "Topping sẽ bị xóa khỏi danh mục dùng chung."}
+          : "Món thêm sẽ bị xóa khỏi danh mục dùng chung."}
         confirmLabel="Xóa"
         onCancel={() => setRemoving(null)}
         onConfirm={() => removing && remove.mutate(removing.id)}

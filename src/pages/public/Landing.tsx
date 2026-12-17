@@ -39,7 +39,7 @@ export default function Landing({ navigate }: { navigate: (p: Page) => void }) {
                 {protectOrphans("Từ lúc khách gọi món tới khi chủ quán xem số liệu")}
               </h1>
               <p className="type-lead mt-7 max-w-lg text-[1.05rem] text-white/80 sm:text-lg">
-                {protectOrphans("Nền tảng cho chuỗi cà phê: QR, kiosk, mang đi, quầy pha, thu ngân và báo cáo trên một hệ thống.")}
+                {protectOrphans("Nền tảng cho chuỗi cà phê: QR, máy gọi món, mang đi, quầy pha, thu ngân và báo cáo trên một hệ thống.")}
               </p>
               <div className="mt-11 flex flex-wrap gap-3">
                 <Button className="min-h-12 px-8 text-[15px] font-semibold tracking-[-0.01em]" onClick={() => navigate("register-brand")}>

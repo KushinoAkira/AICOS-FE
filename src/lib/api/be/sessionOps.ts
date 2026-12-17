@@ -677,7 +677,7 @@ export const beSessionOpsApi: SessionOpsApi = {
       if (isUnavailable(e)) {
         return {
           billId, sessionId, version: 0, fingerprint: "", editable: false, unavailable: true,
-          unavailableMessage: "Chưa dùng được tách bill.",
+          unavailableMessage: "Chưa dùng được tách hóa đơn.",
           lines: [], groups: [], allocatedSubtotal: 0, unallocatedSubtotal: 0, allocationComplete: false,
           paymentBlockedReason: "Chỉ nhóm nháp, chưa thu tiền theo nhóm.",
         }

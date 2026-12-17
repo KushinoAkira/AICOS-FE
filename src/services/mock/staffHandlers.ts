@@ -266,7 +266,7 @@ export const staffHandlers = [
     return ok(loyalty(meOf(request)))
   }),
   http.get("*/api/v1/loyalty/hunts", () => ok([])),
-  http.post("*/api/v1/loyalty/hunts/:id/claim", () => problem(404, "Không tìm thấy voucher")),
+  http.post("*/api/v1/loyalty/hunts/:id/claim", () => problem(404, "Không tìm thấy mã giảm giá")),
   http.post("*/api/v1/loyalty/redeem", ({ request }) => {
     const denied = denyUnless(request, CUSTOMER_ONLY)
     if (denied) return denied
@@ -275,10 +275,10 @@ export const staffHandlers = [
     const { redeemPoints, voucherValue } = bdb.settings.loyalty
     if (cur.points < redeemPoints) return problem(409, `Cần tối thiểu ${redeemPoints} điểm để đổi voucher`)
     const s = spent.get(me) ?? { points: 0, vouchers: [], history: [] }
-    const v: LoyaltyVoucher = { id: `v${s.vouchers.length + 1}`, code: `LOY${Math.floor(Math.random() * 9000 + 1000)}`, title: "Voucher đổi điểm", value: voucherValue, expiresAtUtc: new Date(Date.now() + 30 * 86_400_000).toISOString() }
+    const v: LoyaltyVoucher = { id: `v${s.vouchers.length + 1}`, code: `LOY${Math.floor(Math.random() * 9000 + 1000)}`, title: "Mã giảm giá đổi điểm", value: voucherValue, expiresAtUtc: new Date(Date.now() + 30 * 86_400_000).toISOString() }
     s.points += redeemPoints
     s.vouchers.unshift(v)
-    s.history.push({ id: `x${s.history.length + 1}`, delta: -redeemPoints, reason: "Đổi voucher", atUtc: new Date().toISOString() })
+    s.history.push({ id: `x${s.history.length + 1}`, delta: -redeemPoints, reason: "Đổi mã giảm giá", atUtc: new Date().toISOString() })
     spent.set(me, s)
     return ok(loyalty(me))
   }),

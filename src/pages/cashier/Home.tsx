@@ -33,7 +33,7 @@ const ic = (d: string, size = 20) => (
 type Quick = { label: string; sub: string; icon: string; page?: Page; primary?: boolean; disabledReason?: string }
 
 const QUICK: Quick[] = [
-  { label: "Đơn tại bàn", sub: "Sơ đồ bàn và bill phiên", icon: "M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h3v3h-3z", page: "cashier-tables", primary: true },
+  { label: "Đơn tại bàn", sub: "Sơ đồ bàn và hóa đơn phiên", icon: "M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h3v3h-3z", page: "cashier-tables", primary: true },
   { label: "Đơn mang về", sub: "Đơn đặt trước", icon: "M5 8h11v6a5 5 0 01-5 5h-1a5 5 0 01-5-5zM16 10h2a2 2 0 010 4h-2M8 3v2M11 3v2", page: "staff-orders" },
   { label: "Bán tại quầy", sub: "POS tạo đơn nhanh", icon: "M4 6h16v12H4zM8 10h8M8 14h5", page: "cashier-pos" },
   { label: "Tra cứu hóa đơn", sub: "Lịch sử đơn tại chi nhánh", icon: "M4 6h16M4 12h16M4 18h10", page: "staff-orders" },
@@ -392,7 +392,7 @@ export default function CashierHome({ navigate }: { navigate: (p: Page, params?:
                   {(
                     [
                       { label: "TIỀN MẶT", value: formatVND(dash.cashTotal), icon: "M3 7h18v10H3zM12 14a2 2 0 100-4 2 2 0 000 4z" },
-                      { label: "QR / ONLINE", value: formatVND(dash.qrTotal), icon: "M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h3v3h-3z" },
+                      { label: "QR / TRỰC TUYẾN", value: formatVND(dash.qrTotal), icon: "M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h3v3h-3z" },
                       { label: "TỔNG", value: formatVND(totalToday), icon: "M5 20V10M12 20V4M19 20v-7" },
                     ] as const
                   ).map((k, i) => (
@@ -430,7 +430,7 @@ export default function CashierHome({ navigate }: { navigate: (p: Page, params?:
           <section className="flex min-w-0 flex-[1.3_1_28rem] flex-col gap-4 rounded-[28px] border border-border bg-surface p-7 motion-safe:animate-[rise-in_0.55s_ease_both] [animation-delay:220ms]">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div className="flex items-center gap-3">
-                <h2 className="font-serif text-2xl font-normal text-text-primary">Bill cần xử lý</h2>
+                <h2 className="font-serif text-2xl font-normal text-text-primary">Hóa đơn cần xử lý</h2>
                 {pendingCount > 0 && (
                   <span className="inline-flex min-w-[26px] items-center justify-center rounded-full bg-[#FBE3CF] px-2 py-0.5 text-[13px] font-semibold text-clay">
                     {pendingCount}
@@ -450,7 +450,7 @@ export default function CashierHome({ navigate }: { navigate: (p: Page, params?:
             <QueryBoundary query={pending}>
               {(rows) =>
                 rows.length === 0 ? (
-                  <EmptyState title="Không còn bill chờ" description="Các bàn đang trống hoặc đã thanh toán." />
+                  <EmptyState title="Không còn hóa đơn chờ" description="Các bàn đang trống hoặc đã thanh toán." />
                 ) : (
                   <ul className="space-y-3">
                     {[...rows]

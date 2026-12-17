@@ -241,7 +241,7 @@ export default function FloorPlanViewer({ navigate }: { navigate: (p: Page) => v
                   })}
                 </ul>
                 {!canBill && (
-                  <p className="mt-4 text-xs text-text-secondary">Chỉ thu ngân mới mở được bill từ sơ đồ.</p>
+                  <p className="mt-4 text-xs text-text-secondary">Chỉ thu ngân mới mở được hóa đơn từ sơ đồ.</p>
                 )}
               </aside>
             </div>

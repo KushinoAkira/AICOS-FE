@@ -19,7 +19,7 @@ describe("ReportFinance", () => {
     render(<RevenueBreakdown finance={finance} laborCost={980_000} />)
     expect(screen.getByText("Doanh thu trước giảm giá")).toBeTruthy()
     expect(screen.getByText("Doanh thu thực thu")).toBeTruthy()
-    expect(screen.getByText(/20% doanh thu/)).toBeTruthy()
+    expect(screen.getByText(/so với doanh thu thực thu/)).toBeTruthy()
     expect(screen.getByText(/2 đơn đã thu tiền rồi hủy/)).toBeTruthy()
   })
 

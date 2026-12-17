@@ -20,3 +20,21 @@ export function weekdayRows(rows: FinanceReport["weekdays"]): WeekdayRow[] {
   const spread = present.length > 1 && max > min
   return base.map((r) => ({ ...r, best: spread && r.days > 0 && r.average === max, weakest: spread && r.days > 0 && r.average === min }))
 }
+
+export interface OpenWindow { from: number; to: number }
+
+const hourOf = (t: string | null | undefined) => (t && /^\d{1,2}:\d{2}/.test(t) ? Number(t.split(":")[0]) : null)
+
+/** The hours a shop is open as the first and last hour columns (closing 22:00 means the last column is 21h). Several branches: the widest span. Null when no hours are known. */
+export function openWindow(branches: { openingTime: string | null; closingTime: string | null }[]): OpenWindow | null {
+  const spans = branches.flatMap((b) => {
+    const from = hourOf(b.openingTime)
+    const close = hourOf(b.closingTime)
+    if (from === null || close === null) return []
+    const closeMinutes = Number((b.closingTime as string).split(":")[1])
+    const to = closeMinutes > 0 ? close : close - 1
+    return to >= from ? [{ from, to }] : []
+  })
+  if (spans.length === 0) return null
+  return { from: Math.min(...spans.map((s) => s.from)), to: Math.max(...spans.map((s) => s.to)) }
+}

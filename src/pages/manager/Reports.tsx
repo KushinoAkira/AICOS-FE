@@ -9,7 +9,7 @@ import { useToast } from "../../context/ToastContext"
 import { branchesApi } from "../../lib/api/identity"
 import { addDays, payrollApi, PAYMENT_METHOD_LABEL, reportApi, today, type BranchRevenue, type ChainReport, type DayRevenue, type HourCount, type MethodRevenue, type ReportInsights } from "../../lib/api/manage"
 import { formatVND, formatVNDShort } from "../../lib/format"
-import { pctText, ratioPct, weekdayRows } from "../../lib/financeMath"
+import { openWindow, pctText, ratioPct, weekdayRows } from "../../lib/financeMath"
 import { TopProducts } from "./ReportProducts"
 import { ORDER_TYPE_LABEL, OrderTypeSales, RevenueBreakdown, WeekdayChart } from "./ReportFinance"
 import { bucketDays, changeText, pctChange, previousRange, type Granularity } from "../../lib/reportMath"
@@ -59,12 +59,15 @@ function Methods({ rows }: { rows: MethodRevenue[] }) {
 }
 
 /** Orders per hour of the day as columns; the three busiest hours stand out. */
-function PeakHours({ rows, peak }: { rows: HourCount[]; peak: HourCount[] }) {
-  const active = rows.filter((h) => h.orders > 0)
+function PeakHours({ rows, peak, open }: { rows: HourCount[]; peak: HourCount[]; open?: { from: number; to: number } | null }) {
+  const inside = (h: HourCount) => !open || (h.hour >= open.from && h.hour <= open.to)
+  const shown = rows.filter(inside)
+  const shownPeak = peak.filter(inside)
+  const active = shown.filter((h) => h.orders > 0)
   if (active.length === 0) return <EmptyState title="Chưa có đơn" />
-  const first = Math.max(0, Math.min(...active.map((h) => h.hour)) - 1)
-  const last = Math.min(23, Math.max(...active.map((h) => h.hour)) + 1)
-  const data = rows.filter((h) => h.hour >= first && h.hour <= last).map((h) => ({ label: `${String(h.hour).padStart(2, "0")}h`, orders: h.orders, peak: peak.some((p) => p.hour === h.hour) }))
+  const first = open ? open.from : Math.max(0, Math.min(...active.map((h) => h.hour)) - 1)
+  const last = open ? open.to : Math.min(23, Math.max(...active.map((h) => h.hour)) + 1)
+  const data = shown.filter((h) => h.hour >= first && h.hour <= last).map((h) => ({ label: `${String(h.hour).padStart(2, "0")}h`, orders: h.orders, peak: shownPeak.some((p) => p.hour === h.hour) }))
   return (
     <>
       <ResponsiveContainer width="100%" height={220}>
@@ -78,7 +81,7 @@ function PeakHours({ rows, peak }: { rows: HourCount[]; peak: HourCount[] }) {
           </Bar>
         </BarChart>
       </ResponsiveContainer>
-      <p className="mt-2 text-xs text-text-secondary">Giờ cao điểm: {peak.map((p) => `${String(p.hour).padStart(2, "0")}:00 (${p.orders} đơn)`).join(" · ")}</p>
+      <p className="mt-2 text-xs text-text-secondary">Giờ cao điểm: {shownPeak.map((p) => `${String(p.hour).padStart(2, "0")}:00 (${p.orders} đơn)`).join(" · ")}</p>
     </>
   )
 }
@@ -187,13 +190,19 @@ export default function ManagerReports({ navigate }: { navigate: (p: Page) => vo
   const [granularity, setGranularity] = useState<Granularity>("day")
   const [compare, setCompare] = useState(true)
   const prevRange = useMemo(() => previousRange(from, to), [from, to])
-  const branches = useQuery({ queryKey: ["branches", "active"], queryFn: branchesApi.listActive, enabled: brand })
+  const branches = useQuery({ queryKey: ["branches", "active"], queryFn: branchesApi.listActive, retry: false })
   const showChain = brand && !branchId
 
   const chain = useQuery({ queryKey: ["reports", "chain", from, to], queryFn: () => reportApi.chain({ from, to }), enabled: showChain })
   const chainPrev = useQuery({ queryKey: ["reports", "chain", prevRange.from, prevRange.to], queryFn: () => reportApi.chain(prevRange), enabled: showChain && compare })
   const branch = useQuery({ queryKey: ["reports", "branch", from, to, branchId], queryFn: () => reportApi.branch({ from, to, branchId: branchId || undefined }), enabled: !showChain })
   const branchPrev = useQuery({ queryKey: ["reports", "branch", prevRange.from, prevRange.to, branchId], queryFn: () => reportApi.branch({ ...prevRange, branchId: branchId || undefined }), enabled: !showChain && compare })
+
+  const hoursBranch = branchId || branch.data?.branchId
+  const openHours = useMemo(() => {
+    const list = branches.data ?? []
+    return openWindow(showChain ? list : list.filter((b) => b.id === hoursBranch))
+  }, [branches.data, showChain, hoursBranch])
 
   const insights = useQuery({ queryKey: ["reports", "insights", from, to, branchId], queryFn: () => reportApi.insights({ from, to, branchId: branchId || undefined }) })
   const stats = insights.data
@@ -378,7 +387,7 @@ export default function ManagerReports({ navigate }: { navigate: (p: Page) => vo
               <DataTable rows={r.branches} rowKey={(b) => b.branchId} columns={chainColumns} emptyTitle="Chưa có dữ liệu trong khoảng này" />
               <div className="grid gap-6 lg:grid-cols-2">
                 <div className="lg:col-span-2"><h2 className="mb-3 font-serif text-lg text-text-primary">Hình thức thanh toán</h2><Methods rows={chainMethods.data ?? []} /></div>
-                <Card><h2 className="mb-4 font-serif text-lg text-text-primary">Giờ cao điểm</h2>{chainHours.data ? <PeakHours rows={chainHours.data} peak={[...chainHours.data].filter((h) => h.orders > 0).sort((a, b) => b.orders - a.orders || a.hour - b.hour).slice(0, 3)} /> : <EmptyState title="Chưa có đơn" />}</Card>
+                <Card><h2 className="mb-4 font-serif text-lg text-text-primary">Giờ cao điểm</h2>{chainHours.data ? <PeakHours rows={chainHours.data} peak={[...chainHours.data].filter((h) => h.orders > 0).sort((a, b) => b.orders - a.orders || a.hour - b.hour).slice(0, 3)} open={openHours} /> : <EmptyState title="Chưa có đơn" />}</Card>
                 {fin && <Card><h2 className="mb-4 font-serif text-lg text-text-primary">Loại đơn</h2><OrderTypeSales rows={fin.orderTypes} /></Card>}
               </div>
               <p className="text-xs text-text-secondary">Bấm tên chi nhánh để xem biểu đồ theo ngày, giờ cao điểm và hình thức thanh toán của chi nhánh đó.</p>
@@ -399,7 +408,7 @@ export default function ManagerReports({ navigate }: { navigate: (p: Page) => vo
                 <RevenueTrend days={r.days} previousDays={compare ? branchPrev.data?.days : undefined} from={from} to={to} granularity={granularity} />
               </Card>
               <div className="lg:col-span-2"><h2 className="mb-3 font-serif text-lg text-text-primary">Hình thức thanh toán</h2><Methods rows={r.paymentMethods} /></div>
-              <Card><h2 className="mb-4 font-serif text-lg text-text-primary">Giờ cao điểm</h2><PeakHours rows={r.hours} peak={r.peakHours} /></Card>
+              <Card><h2 className="mb-4 font-serif text-lg text-text-primary">Giờ cao điểm</h2><PeakHours rows={r.hours} peak={r.peakHours} open={openHours} /></Card>
               <Card><h2 className="mb-4 font-serif text-lg text-text-primary">Loại đơn</h2>{fin ? <OrderTypeSales rows={fin.orderTypes} /> : <OrderTypes rows={r.orderTypes} />}</Card>
             </div>
           )}

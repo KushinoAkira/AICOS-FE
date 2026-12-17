@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { pctText, ratioPct, weekdayRows } from "./financeMath"
+import { openWindow, pctText, ratioPct, weekdayRows } from "./financeMath"
 
 describe("financeMath", () => {
   it("measures a cost against revenue", () => {
@@ -25,5 +25,13 @@ describe("financeMath", () => {
   it("marks nothing when every day is equal", () => {
     const rows = weekdayRows([{ weekday: 1, days: 1, orders: 1, revenue: 10 }, { weekday: 2, days: 1, orders: 1, revenue: 10 }])
     expect(rows.some((r) => r.best || r.weakest)).toBe(false)
+  })
+})
+
+describe("openWindow", () => {
+  it("turns opening hours into hour columns and takes the widest span of several branches", () => {
+    expect(openWindow([{ openingTime: "07:00", closingTime: "22:00" }])).toEqual({ from: 7, to: 21 })
+    expect(openWindow([{ openingTime: "07:00", closingTime: "22:00" }, { openingTime: "06:30", closingTime: "23:30" }])).toEqual({ from: 6, to: 23 })
+    expect(openWindow([{ openingTime: null, closingTime: null }])).toBeNull()
   })
 })

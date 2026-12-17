@@ -1,4 +1,4 @@
-import { Bar, BarChart, CartesianGrid, Cell, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts"
+import { Bar, BarChart, CartesianGrid, Cell, Pie, PieChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts"
 import { Card, EmptyState } from "../../components/ui"
 import type { FinanceReport } from "../../lib/api/manage"
 import { formatVND, formatVNDShort } from "../../lib/format"
@@ -74,18 +74,43 @@ export function WeekdayChart({ finance }: { finance: FinanceReport }) {
   )
 }
 
+const TYPE_COLORS = ["var(--color-terracotta)", "var(--color-clay)", "#8a6a4f", "#c9b79c"]
+const typeName = (t: string) => ORDER_TYPE_LABEL[t] ?? (t.trim() === "" ? "Chưa rõ loại" : t)
+
+/** Revenue by order type as a donut, with each type's orders and share beside it. */
 export function OrderTypeSales({ rows }: { rows: FinanceReport["orderTypes"] }) {
-  const orders = rows.reduce((s, r) => s + r.orders, 0)
   const revenue = rows.reduce((s, r) => s + r.revenue, 0)
+  const orders = rows.reduce((s, r) => s + r.orders, 0)
   if (orders === 0 && revenue === 0) return <EmptyState title="Chưa có đơn" />
+  const data = rows.map((r, i) => ({ name: typeName(r.orderType), orders: r.orders, revenue: r.revenue, color: TYPE_COLORS[i % TYPE_COLORS.length] }))
   return (
-    <ul className="space-y-2 text-sm">
-      {rows.map((r) => (
-        <li key={r.orderType} className="flex items-center justify-between gap-3">
-          <span className="text-text-primary">{ORDER_TYPE_LABEL[r.orderType] ?? r.orderType}</span>
-          <span className="text-text-secondary">{r.orders} đơn · {formatVND(r.revenue)} · {pctText(ratioPct(r.revenue, revenue))}</span>
-        </li>
-      ))}
-    </ul>
+    <div className="flex flex-col items-center gap-4 sm:flex-row">
+      <div className="relative h-44 w-44 shrink-0">
+        <ResponsiveContainer width="100%" height="100%">
+          <PieChart>
+            <Pie data={data} dataKey="revenue" nameKey="name" innerRadius="62%" outerRadius="100%" paddingAngle={data.length > 1 ? 2 : 0} stroke="none">
+              {data.map((d) => <Cell key={d.name} fill={d.color} />)}
+            </Pie>
+            <Tooltip {...tooltipStyle} formatter={(v, _n, item) => [`${formatVND(Number(v))} · ${(item.payload as { orders: number }).orders} đơn`, (item.payload as { name: string }).name]} />
+          </PieChart>
+        </ResponsiveContainer>
+        <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center text-center">
+          <span className="font-serif text-lg text-text-primary">{formatVNDShort(revenue)}</span>
+          <span className="text-xs text-text-secondary">{orders} đơn</span>
+        </div>
+      </div>
+      <ul className="w-full space-y-3 text-sm">
+        {data.map((d) => (
+          <li key={d.name} className="flex items-start gap-3">
+            <span className="mt-1.5 h-3 w-3 shrink-0 rounded-full" style={{ background: d.color }} />
+            <span className="flex-1">
+              <span className="block text-text-primary">{d.name}</span>
+              <span className="block text-text-secondary">{d.orders} đơn · {formatVND(d.revenue)}</span>
+            </span>
+            <span className="font-medium text-text-primary">{pctText(ratioPct(d.revenue, revenue))}</span>
+          </li>
+        ))}
+      </ul>
+    </div>
   )
 }

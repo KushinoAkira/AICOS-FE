@@ -34,6 +34,7 @@ export default function StaffSupport({ navigate }: { navigate: (p: Page) => void
   const [workShiftId, setWorkShiftId] = useState("")
   const [workDate, setWorkDate] = useState(todayKey())
   const [headcount, setHeadcount] = useState("1")
+  const [role, setRole] = useState<"" | "Barista" | "Cashier">("")
   const [reason, setReason] = useState("")
   const [error, setError] = useState<string | null>(null)
   const [picked, setPicked] = useState<Record<string, string[]>>({})
@@ -44,8 +45,8 @@ export default function StaffSupport({ navigate }: { navigate: (p: Page) => void
     void qc.invalidateQueries({ queryKey: ["shifts"] })
   }
   const create = useMutation({
-    mutationFn: () => staffSupportApi.create({ workShiftId, workDate, headcount: Number(headcount), reason: reason.trim() }),
-    onSuccess: () => { refresh(); setOpen(false); setReason(""); showToast("Đã gửi yêu cầu hỗ trợ", "success") },
+    mutationFn: () => staffSupportApi.create({ workShiftId, workDate, headcount: Number(headcount), reason: reason.trim(), role: role as "Barista" | "Cashier" }),
+    onSuccess: () => { refresh(); setOpen(false); setReason(""); setRole(""); showToast("Đã gửi yêu cầu hỗ trợ", "success") },
     onError: (e) => setError(e.message),
   })
   const assign = useMutation({
@@ -59,7 +60,7 @@ export default function StaffSupport({ navigate }: { navigate: (p: Page) => void
     },
     onError: (e) => {
       refresh()
-      showToast(e instanceof ApiError && e.code === "support.filled" ? "Chi nhánh khác vừa phân công đủ người. Suất còn lại không được ghi." : e.message, "error")
+      showToast(e instanceof ApiError && e.code === "support.filled" ? "Chi nhánh khác vừa phân công đủ người. Suất còn lại không được ghi." : e instanceof ApiError && e.code === "support.role_mismatch" ? "Nhân viên này không đúng vai trò mà yêu cầu cần." : e.message, "error")
     },
   })
   const withdraw = useMutation({
@@ -80,7 +81,7 @@ export default function StaffSupport({ navigate }: { navigate: (p: Page) => void
   function candidates(request: StaffSupportRequest) {
     const pool = home ? mineStaff : mineStaff.filter((e) => e.branchId !== request.branchId)
     const taken = new Set(request.assignments.filter((a) => a.status === "Assigned").map((a) => a.employeeId))
-    return pool.filter((e) => !taken.has(e.id))
+    return pool.filter((e) => !taken.has(e.id) && (!request.role || e.role === request.role))
   }
 
   function card(request: StaffSupportRequest, mode: "mine" | "help") {
@@ -94,7 +95,7 @@ export default function StaffSupport({ navigate }: { navigate: (p: Page) => void
     return (
       <li key={request.id} className={`rounded-[16px] border bg-surface p-5 ${waiting ? "border-clay" : "border-border"}`}>
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <p className="font-medium text-text-primary">{branchName(request.branchId, request.branchName)} · {dayLabel(request.workDate.slice(0, 10))} · {request.shiftName} ({hhmm(request.startTime)}–{hhmm(request.endTime)})</p>
+          <p className="font-medium text-text-primary">{branchName(request.branchId, request.branchName)} · {dayLabel(request.workDate.slice(0, 10))} · {request.shiftName} ({hhmm(request.startTime)}–{hhmm(request.endTime)}){request.role ? ` · Cần ${roleLabel(request.role).toLowerCase()}` : ""}</p>
           <StatusPill tone={request.status === "Filled" ? "success" : request.status === "Cancelled" ? "neutral" : "pending"}>
             {request.status === "Filled" ? "Đủ người" : request.status === "Cancelled" ? "Đã hủy" : `Còn thiếu ${request.headcount - request.filledCount}/${request.headcount}`}
           </StatusPill>
@@ -116,7 +117,7 @@ export default function StaffSupport({ navigate }: { navigate: (p: Page) => void
           <div className="mt-3">
             <p className="mb-1.5 text-sm font-medium text-text-primary">{home ? "Nhân viên của chi nhánh mình" : "Nhân viên chi nhánh khác"}</p>
             {people.length === 0 ? (
-              <p className="text-sm text-text-secondary">Không còn nhân viên phù hợp.</p>
+              <p className="text-sm text-text-secondary">{request.role ? `Không còn ${roleLabel(request.role).toLowerCase()} phù hợp.` : "Không còn nhân viên phù hợp."}</p>
             ) : slots > 1 ? (
               <>
                 <p className="mb-2 text-xs text-text-secondary">Chọn tối đa {slots} người, rồi phân công một lần.</p>
@@ -193,11 +194,11 @@ export default function StaffSupport({ navigate }: { navigate: (p: Page) => void
         open={open}
         title="Yêu cầu nhân viên hỗ trợ"
         onClose={() => setOpen(false)}
-        footer={<><Button variant="secondary" onClick={() => setOpen(false)}>Đóng</Button><Button loading={create.isPending} disabled={!workShiftId || !reason.trim() || Number(headcount) < 1} disabledReason="Chọn ca, số người và lý do" onClick={() => create.mutate()}>Gửi</Button></>}
+        footer={<><Button variant="secondary" onClick={() => setOpen(false)}>Đóng</Button><Button loading={create.isPending} disabled={!workShiftId || !role || !reason.trim() || Number(headcount) < 1} disabledReason="Chọn ca, vai trò, số người và lý do" onClick={() => create.mutate()}>Gửi</Button></>}
       >
         <div className="space-y-4">
           {error && <Banner>{error}</Banner>}
-          <p className="text-sm text-text-secondary">Các quản lý chi nhánh khác sẽ thấy yêu cầu này và phân công nhân viên của họ.</p>
+          <p className="text-sm text-text-secondary">Các quản lý chi nhánh khác sẽ thấy yêu cầu này và chỉ phân công nhân viên đúng vai trò bạn chọn. Cần cả hai vai trò thì gửi hai yêu cầu.</p>
           <Select
             label="Ngày"
             value={workDate}
@@ -210,6 +211,13 @@ export default function StaffSupport({ navigate }: { navigate: (p: Page) => void
             onChange={setWorkShiftId}
             placeholder="Chọn ca mẫu"
             options={templates.map((s) => ({ value: s.id, label: `${s.name} (${hhmm(s.startTime)}–${hhmm(s.endTime)})${home ? "" : ` · ${branchName(s.branchId, "")}`}` }))}
+          />
+          <Select
+            label="Vai trò cần"
+            value={role}
+            onChange={(v) => setRole(v as "" | "Barista" | "Cashier")}
+            placeholder="Chọn vai trò"
+            options={[{ value: "Barista", label: "Pha chế" }, { value: "Cashier", label: "Thu ngân" }]}
           />
           <Select
             label="Số người cần"

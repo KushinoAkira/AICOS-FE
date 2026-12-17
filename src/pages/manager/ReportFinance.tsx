@@ -3,6 +3,7 @@ import { Card, EmptyState } from "../../components/ui"
 import type { FinanceReport } from "../../lib/api/manage"
 import { formatVND, formatVNDShort } from "../../lib/format"
 import { pctText, ratioPct, weekdayRows } from "../../lib/financeMath"
+import { BarList, type BarRow } from "./ReportBars"
 
 const tooltipStyle = {
   contentStyle: { borderRadius: 12, border: "1px solid var(--color-border)", background: "var(--color-surface)", boxShadow: "0 12px 28px -16px rgb(61 40 23 / 0.55)" },
@@ -12,32 +13,19 @@ const tooltipStyle = {
 const axisTick = { fontSize: 11, fill: "var(--color-text-secondary)" }
 export const ORDER_TYPE_LABEL: Record<string, string> = { DineIn: "Tại chỗ", Takeaway: "Mang đi", Delivery: "Giao hàng" }
 
-function Line({ label, value, strong, minus }: { label: string; value: number; strong?: boolean; minus?: boolean }) {
-  return (
-    <li className={`flex justify-between gap-3 py-2 ${strong ? "border-t border-border font-medium text-text-primary" : "text-text-secondary"}`}>
-      <span>{label}</span>
-      <span className={strong ? "text-text-primary" : ""}>{minus && value > 0 ? "− " : ""}{formatVND(value)}</span>
-    </li>
-  )
-}
-
-/** List price, vouchers and the money actually taken; paid orders that were cancelled are shown apart. */
+/** List price, vouchers and the money actually taken as bars; paid orders that were cancelled are shown apart. */
 export function RevenueBreakdown({ finance, laborCost }: { finance: FinanceReport; laborCost?: number | null }) {
   const { breakdown, paidThenCancelled } = finance
+  const rows: BarRow[] = [
+    { key: "list", label: "Doanh thu trước giảm giá", value: breakdown.listRevenue, figure: formatVND(breakdown.listRevenue), tone: "soft" },
+    { key: "discount", label: "Giảm giá", value: breakdown.discount, figure: `− ${formatVND(breakdown.discount)}`, share: pctText(ratioPct(breakdown.discount, breakdown.listRevenue)), tone: "danger" },
+    { key: "net", label: "Doanh thu thực thu", value: breakdown.netRevenue, figure: formatVND(breakdown.netRevenue), share: pctText(ratioPct(breakdown.netRevenue, breakdown.listRevenue)) },
+  ]
+  if (laborCost !== undefined && laborCost !== null) rows.push({ key: "labor", label: "Chi phí nhân sự", value: laborCost, figure: formatVND(laborCost), share: pctText(ratioPct(laborCost, breakdown.netRevenue)), detail: "so với doanh thu thực thu", tone: "soft" })
   return (
     <Card>
       <h2 className="mb-2 font-serif text-lg text-text-primary">Cơ cấu doanh thu</h2>
-      <ul className="text-sm">
-        <Line label="Doanh thu trước giảm giá" value={breakdown.listRevenue} />
-        <Line label="Giảm giá" value={breakdown.discount} minus />
-        <Line label="Doanh thu thực thu" value={breakdown.netRevenue} strong />
-        {laborCost !== undefined && laborCost !== null && (
-          <li className="flex justify-between gap-3 py-2 text-text-secondary">
-            <span>Chi phí nhân sự</span>
-            <span>{formatVND(laborCost)} · {pctText(ratioPct(laborCost, breakdown.netRevenue))} doanh thu</span>
-          </li>
-        )}
-      </ul>
+      <BarList empty="Chưa có doanh thu trong khoảng này" rows={rows} />
       {paidThenCancelled.orders > 0 && (
         <p className="mt-3 rounded-xl bg-bg-warm px-3 py-2 text-sm text-text-secondary">
           {paidThenCancelled.orders} đơn đã thu tiền rồi hủy, {formatVND(paidThenCancelled.amount)} không tính vào doanh thu

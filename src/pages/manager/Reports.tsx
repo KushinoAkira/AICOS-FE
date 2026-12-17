@@ -10,6 +10,7 @@ import { branchesApi } from "../../lib/api/identity"
 import { addDays, payrollApi, PAYMENT_METHOD_LABEL, reportApi, today, type BranchRevenue, type ChainReport, type DayRevenue, type HourCount, type MethodRevenue, type ReportInsights } from "../../lib/api/manage"
 import { formatVND, formatVNDShort } from "../../lib/format"
 import { openWindow, pctText, ratioPct, weekdayRows } from "../../lib/financeMath"
+import { BarList } from "./ReportBars"
 import { TopProducts } from "./ReportProducts"
 import { ORDER_TYPE_LABEL, OrderTypeSales, RevenueBreakdown, WeekdayChart } from "./ReportFinance"
 import { bucketDays, changeText, pctChange, previousRange, type Granularity } from "../../lib/reportMath"
@@ -49,16 +50,9 @@ function Share({ value }: { value: number }) {
 }
 
 function Methods({ rows }: { rows: MethodRevenue[] }) {
-  const columns: Column<MethodRevenue>[] = [
-    { key: "m", header: "Hình thức", render: (m) => PAYMENT_METHOD_LABEL[m.method] ?? m.method },
-    { key: "o", header: "Đơn", sort: (m) => m.orders, render: (m) => m.orders },
-    { key: "g", header: "Doanh thu", sort: (m) => m.grossRevenue, render: (m) => formatVND(m.grossRevenue) },
-    { key: "s", header: "Tỷ trọng", sort: (m) => m.share, render: (m) => <Share value={m.share} /> },
-  ]
-  return <DataTable rows={rows} rowKey={(m) => m.method} columns={columns} emptyTitle="Chưa có thanh toán" />
+  return <BarList empty="Chưa có thanh toán" rows={rows.map((m) => ({ key: m.method, label: PAYMENT_METHOD_LABEL[m.method] ?? m.method, value: m.grossRevenue, figure: formatVND(m.grossRevenue), detail: `${m.orders} đơn`, share: `${String(m.share).replace(".", ",")}%` }))} />
 }
 
-/** Orders per hour of the day as columns; the three busiest hours stand out. */
 function PeakHours({ rows, peak, open }: { rows: HourCount[]; peak: HourCount[]; open?: { from: number; to: number } | null }) {
   const inside = (h: HourCount) => !open || (h.hour >= open.from && h.hour <= open.to)
   const shown = rows.filter(inside)
@@ -125,55 +119,28 @@ function BranchChart({ rows }: { rows: BranchRevenue[] }) {
 }
 
 function OrderTypes({ rows }: { rows: { orderType: string; orders: number }[] }) {
-  const total = rows.reduce((s, r) => s + r.orders, 0)
-  if (total === 0) return <EmptyState title="Chưa có đơn" />
-  return (
-    <ul className="space-y-2 text-sm">
-      {rows.map((r) => (
-        <li key={r.orderType} className="flex items-center justify-between gap-3">
-          <span className="text-text-primary">{ORDER_TYPE_LABEL[r.orderType] ?? r.orderType}</span>
-          <span className="flex items-center gap-3 text-text-secondary">{r.orders} đơn <Share value={Math.round((r.orders / total) * 1000) / 10} /></span>
-        </li>
-      ))}
-    </ul>
-  )
+  const total = rows.reduce((n, r) => n + r.orders, 0)
+  return <BarList empty="Chưa có đơn" rows={rows.map((r) => ({ key: r.orderType, label: ORDER_TYPE_LABEL[r.orderType] ?? r.orderType, value: r.orders, figure: `${r.orders} đơn`, share: pctText(ratioPct(r.orders, total)) }))} />
 }
 
 function Categories({ stats }: { stats: ReportInsights }) {
-  const columns: Column<ReportInsights["categories"][number]>[] = [
-    { key: "c", header: "Danh mục", sort: (c) => c.category, render: (c) => c.category },
-    { key: "q", header: "Số ly", sort: (c) => c.qty, render: (c) => c.qty },
-    { key: "r", header: "Doanh thu", sort: (c) => c.revenue, render: (c) => formatVND(c.revenue) },
-    { key: "s", header: "Tỷ trọng", sort: (c) => c.share, render: (c) => <Share value={c.share} /> },
-  ]
-  return <DataTable rows={stats.categories} rowKey={(c) => c.category} columns={columns} emptyTitle="Chưa có món nào được bán" />
+  return <BarList empty="Chưa có món nào được bán" rows={stats.categories.map((c) => ({ key: c.category, label: c.category, value: c.revenue, figure: formatVND(c.revenue), detail: `${c.qty} ly`, share: `${String(c.share).replace(".", ",")}%` }))} />
 }
 
 function DiscountAndCancel({ stats }: { stats: ReportInsights }) {
   const { discount, cancelled } = stats
+  const byCode = discount.byCode
   return (
     <div className="grid gap-6 lg:grid-cols-2">
       <Card>
-        <h2 className="mb-4 font-serif text-lg text-text-primary">Giảm giá và khuyến mãi</h2>
-        {discount.orders === 0 ? <EmptyState title="Không có đơn nào dùng mã giảm giá" /> : (
-          <>
-            <p className="mb-3 text-sm text-text-secondary">{discount.orders} đơn dùng mã · tổng giảm <span className="font-medium text-text-primary">{formatVND(discount.amount)}</span></p>
-            <ul className="space-y-2 text-sm">
-              {discount.byCode.map((c) => <li key={c.code} className="flex justify-between gap-3"><span className="text-text-primary">{c.code}</span><span className="text-text-secondary">{c.orders} đơn · {formatVND(c.amount)}</span></li>)}
-            </ul>
-          </>
-        )}
+        <h2 className="mb-1 font-serif text-lg text-text-primary">Giảm giá và khuyến mãi</h2>
+        {discount.orders > 0 && <p className="mb-2 text-sm text-text-secondary">{discount.orders} đơn dùng mã · tổng giảm <span className="font-medium text-text-primary">{formatVND(discount.amount)}</span></p>}
+        <BarList empty="Không có đơn nào dùng mã giảm giá" rows={byCode.map((c) => ({ key: c.code, label: c.code, value: c.amount, figure: formatVND(c.amount), detail: `${c.orders} đơn`, share: pctText(ratioPct(c.amount, discount.amount)) }))} />
       </Card>
       <Card>
-        <h2 className="mb-4 font-serif text-lg text-text-primary">Đơn hủy</h2>
-        {cancelled.orders === 0 ? <EmptyState title="Không có đơn hủy trong khoảng này" /> : (
-          <>
-            <p className="mb-3 text-sm text-text-secondary">{cancelled.orders} đơn hủy ({String(cancelled.rate).replace(".", ",")}% tổng số đơn) · giá trị <span className="font-medium text-text-primary">{formatVND(cancelled.value)}</span></p>
-            <ul className="space-y-2 text-sm">
-              {cancelled.byReason.slice(0, 6).map((r) => <li key={r.reason} className="flex justify-between gap-3"><span className="text-text-primary">{r.reason}</span><span className="text-text-secondary">{r.orders} đơn</span></li>)}
-            </ul>
-          </>
-        )}
+        <h2 className="mb-1 font-serif text-lg text-text-primary">Đơn hủy</h2>
+        {cancelled.orders > 0 && <p className="mb-2 text-sm text-text-secondary">{cancelled.orders} đơn hủy ({String(cancelled.rate).replace(".", ",")}% tổng số đơn) · giá trị <span className="font-medium text-text-primary">{formatVND(cancelled.value)}</span></p>}
+        <BarList empty="Không có đơn hủy trong khoảng này" rows={cancelled.byReason.slice(0, 6).map((r) => ({ key: r.reason, label: r.reason, value: r.orders, figure: `${r.orders} đơn`, share: pctText(ratioPct(r.orders, cancelled.orders)), tone: "danger" as const }))} />
       </Card>
     </div>
   )

@@ -188,7 +188,7 @@ export function MenuEditor({ product, branches, saving, serverError, onSave, onC
               {imageUrl && <button type="button" onClick={() => setImageUrl("")} className="text-left text-xs text-state-danger hover:underline">Xóa ảnh</button>}
             </div>
           </div>
-          {photoError ? <p className="mt-1 text-xs text-state-danger">{photoError}</p> : <p className="mt-1 text-xs text-text-secondary">JPG, PNG hoặc WebP. Ảnh được thu nhỏ tự động. Khách thấy ảnh này trên thực đơn QR, mang đi và máy bán hàng.</p>}
+          {photoError ? <p className="mt-1 text-xs text-state-danger">{photoError}</p> : <p className="mt-1 text-xs text-text-secondary">JPG, PNG hoặc WebP. Ảnh được thu nhỏ tự động. Khách thấy ảnh này trên thực đơn QR, mang đi và POS.</p>}
           {/* Toggle thay cho <details>: Chrome đóng nội dung <details> bằng content-visibility nên ô nhập
               vẫn chiếm chỗ trong flow và đè lên nhãn "Mô tả" bên dưới. */}
           <div className="mt-2 text-xs text-text-secondary">
@@ -254,13 +254,13 @@ export function MenuEditor({ product, branches, saving, serverError, onSave, onC
         <Field label="Mức đá (cách nhau bằng dấu phẩy)" value={ice} onChange={(e) => setIce(e.target.value)} />
 
         <fieldset>
-          <legend className="mb-1 text-sm font-medium text-text-primary">Món thêm</legend>
+          <legend className="mb-1 text-sm font-medium text-text-primary">Topping</legend>
           <p className="mb-2 text-xs text-text-secondary">Chọn topping có sẵn. Khách chọn thêm khi gọi món; giá topping cộng vào giá ly.</p>
           {toppingsCatalog.length === 0 ? (
             <p className="text-sm text-text-secondary">
               Chưa có topping.{" "}
               {onManageToppings
-                ? <button type="button" onClick={onManageToppings} className="text-clay underline">Tạo món thêm</button>
+                ? <button type="button" onClick={onManageToppings} className="text-clay underline">Tạo topping</button>
                 : "Tạo trong Quản lý topping."}
             </p>
           ) : (
@@ -279,7 +279,7 @@ export function MenuEditor({ product, branches, saving, serverError, onSave, onC
             </ul>
           )}
           {onManageToppings && toppingsCatalog.length > 0 && (
-            <button type="button" onClick={onManageToppings} className="mt-2 text-sm text-clay hover:underline">Quản lý món thêm</button>
+            <button type="button" onClick={onManageToppings} className="mt-2 text-sm text-clay hover:underline">Quản lý topping</button>
           )}
         </fieldset>
 

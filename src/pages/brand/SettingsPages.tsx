@@ -84,7 +84,7 @@ export function BrandPayRules({ navigate }: P) {
 
 export function BrandMerchant({ navigate }: P) {
   return (
-    <PageFrame page="brand-merchant" navigate={navigate} uc="UC-20" title="Tài khoản nhận tiền" subtitle="Thông tin nhận tiền và phương thức thanh toán chấp nhận (mock/sandbox).">
+    <PageFrame page="brand-merchant" navigate={navigate} uc="UC-20" title="Thanh toán merchant" subtitle="Thông tin nhận tiền và phương thức thanh toán chấp nhận (mock/sandbox).">
       <SettingsForm<MerchantSettings>
         queryKey={["brand", "merchant"]} load={brandApi.merchant} save={brandApi.saveMerchant}
         fields={[

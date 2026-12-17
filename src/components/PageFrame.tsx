@@ -3,7 +3,6 @@ import InternalLayout from "./InternalLayout"
 import { StaffAtmosphere, StaffHero } from "./staff/StaffChrome"
 import { env } from "../config/env"
 import { useAuth } from "../context/AuthContext"
-import { useTr } from "../i18n"
 import type { Page } from "../App"
 
 interface Props {
@@ -33,13 +32,12 @@ export function PageFrame({
   atmosphere = true,
 }: Props) {
   const { role } = useAuth()
-  const { tr } = useTr()
   // Owner and branch manager pages follow the Windows app: flat header, no blurred backdrop.
   const flat = role === "brandAdmin" || role === "branchManager"
   const body = (
     <div data-uc={uc}>
       {!bare && title && (
-        <StaffHero flat={flat} eyebrow={eyebrow && tr(eyebrow)} title={tr(title)} action={
+        <StaffHero flat={flat} eyebrow={eyebrow} title={title} action={
           <>
             {action}
             {env.showUcTags && <span className="rounded bg-sand px-2 py-0.5 text-xs text-clay">{uc}</span>}

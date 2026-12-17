@@ -142,7 +142,7 @@ export default function BrandVouchers({ navigate }: { navigate: (p: Page) => voi
       <ConfirmDialog open={!!deleting} danger title={`Xóa voucher ${deleting?.code ?? ""}?`} confirmLabel={remove.isPending ? "Đang xóa…" : "Xóa vĩnh viễn"}
         message={deleting?.hunt
           ? `Voucher săn này sẽ bị xóa vĩnh viễn và khách không lấy thêm được nữa. ${deleting.hunt.claimed ? `${deleting.hunt.claimed} mã khách đã lấy vẫn dùng được.` : ""} Không hoàn tác được.`
-          : deleting?.issuedTo ? `Mã này của ${deleting.issuedTo} sẽ bị xóa vĩnh viễn, khách sẽ không dùng được nữa. Không hoàn tác được.` : "Mã giảm giá sẽ bị xóa vĩnh viễn, khách không dùng được nữa. Không hoàn tác được."}
+          : deleting?.issuedTo ? `Mã này của ${deleting.issuedTo} sẽ bị xóa vĩnh viễn, khách sẽ không dùng được nữa. Không hoàn tác được.` : "Voucher sẽ bị xóa vĩnh viễn, khách không dùng được nữa. Không hoàn tác được."}
         onCancel={() => setDeleting(null)} onConfirm={() => deleting && !remove.isPending && remove.mutate(deleting)} />
       <ConfirmDialog open={allOpen} title="Cho mọi voucher dùng ở tất cả chi nhánh?" confirmLabel={allBranches.isPending ? "Đang đổi…" : "Áp dụng"}
         message="Mọi voucher chưa dùng (kể cả mã khách đã lấy) sẽ dùng được ở mọi chi nhánh của thương hiệu. Sau đó vẫn chỉnh từng voucher bằng nút Nơi."
@@ -189,7 +189,7 @@ export default function BrandVouchers({ navigate }: { navigate: (p: Page) => voi
                 checked={form.hunt === "1"}
                 onChange={(next) => setForm({ ...form, hunt: next ? "1" : "" })}
               />
-              <span>Cho khách săn mã giảm giá này<span className="block text-xs font-normal text-text-secondary">Khách mua đủ số đơn thì bấm "Lấy mã giảm giá" trong mục Tích điểm, mã mới vào "Mã giảm giá của bạn".</span></span>
+              <span>Cho khách săn voucher này<span className="block text-xs font-normal text-text-secondary">Khách mua đủ số đơn thì bấm "Lấy voucher" trong mục Tích điểm, voucher mới vào "Voucher của bạn".</span></span>
             </label>
             {form.hunt === "1" && (
               <div className="mt-3 grid grid-cols-2 gap-3">

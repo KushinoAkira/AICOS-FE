@@ -27,7 +27,7 @@ export default function BrandApriori({ navigate }: { navigate: (p: Page) => void
     { key: "conf", header: "Confidence", sort: (r) => r.confidence, render: (r) => `${(r.confidence * 100).toFixed(1)}%` },
     { key: "lift", header: "Lift", sort: (r) => r.lift, render: (r) => r.lift.toFixed(2) },
     { key: "n", header: "Giỏ", sort: (r) => r.transactionCount, render: (r) => String(r.transactionCount) },
-    { key: "voucher", header: "Mã giảm giá", render: (r) => <StatusPill tone={r.voucherCreated ? "success" : "pending"}>{r.voucherCreated ? "Đã tạo" : "Chưa"}</StatusPill> },
+    { key: "voucher", header: "Voucher", render: (r) => <StatusPill tone={r.voucherCreated ? "success" : "pending"}>{r.voucherCreated ? "Đã tạo" : "Chưa"}</StatusPill> },
     { key: "at", header: "Mine lúc", sort: (r) => r.minedAtUtc, render: (r) => formatDateTime(r.minedAtUtc) },
   ]
 

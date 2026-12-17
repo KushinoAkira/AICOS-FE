@@ -50,7 +50,7 @@ export default function BrandToppings({ navigate }: { navigate: (p: Page) => voi
   }
 
   const columns: Column<CatalogTopping>[] = [
-    { key: "label", header: "Món thêm", sort: (t) => t.label, render: (t) => <span className="font-medium text-text-primary">{t.label}</span> },
+    { key: "label", header: "Topping", sort: (t) => t.label, render: (t) => <span className="font-medium text-text-primary">{t.label}</span> },
     { key: "price", header: "Giá thêm", sort: (t) => t.priceDelta, render: (t) => formatVND(t.priceDelta) },
     { key: "count", header: "Đang dùng trên", sort: (t) => t.productCount, render: (t) => `${t.productCount} món` },
     {
@@ -69,7 +69,7 @@ export default function BrandToppings({ navigate }: { navigate: (p: Page) => voi
       page="brand-toppings"
       navigate={navigate}
       uc="UC-14"
-      title="Món thêm"
+      title="Topping"
       subtitle="Quản lý topping dùng chung. Khi thêm món, chỉ chọn topping có sẵn — không nhập tay trên form món."
       action={<Button onClick={() => open("new")}>Thêm topping</Button>}
     >
@@ -94,7 +94,7 @@ export default function BrandToppings({ navigate }: { navigate: (p: Page) => voi
         title={`Xóa topping ${removing?.label ?? ""}?`}
         message={removing && removing.productCount > 0
           ? `Topping sẽ bị gỡ khỏi ${removing.productCount} món đang dùng.`
-          : "Món thêm sẽ bị xóa khỏi danh mục dùng chung."}
+          : "Topping sẽ bị xóa khỏi danh mục dùng chung."}
         confirmLabel="Xóa"
         onCancel={() => setRemoving(null)}
         onConfirm={() => removing && remove.mutate(removing.id)}

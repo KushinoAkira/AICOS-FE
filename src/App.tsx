@@ -48,6 +48,7 @@ const CustomerForYou = lazy(() => import("./pages/customer/ForYou"))
 const CustomerLoyalty = lazy(() => import("./pages/customer/Loyalty"))
 const CustomerNotifications = lazy(() => import("./pages/customer/Notifications"))
 const BranchSchedule = lazy(() => import("./pages/brand/Schedule"))
+const ShiftTemplates = lazy(() => import("./pages/brand/ShiftTemplates"))
 const ShiftRequests = lazy(() => import("./pages/brand/ShiftRequests"))
 const StaffSupport = lazy(() => import("./pages/brand/StaffSupport"))
 const CashierPayments = lazy(() => import("./pages/cashier/Payments"))
@@ -239,6 +240,7 @@ export default function App() {
     "manager-dashboard": <ManagerDashboard navigate={navigate} />,
     "manager-staff": <ManagerEmployees navigate={navigate} />,
     "branch-schedule": <BranchSchedule navigate={navigate} />,
+    "branch-shifts": <ShiftTemplates navigate={navigate} />,
     "branch-shift-requests": <ShiftRequests navigate={navigate} />,
     "branch-staff-support": <StaffSupport navigate={navigate} />,
     "manager-payroll": <ManagerPayroll navigate={navigate} />,

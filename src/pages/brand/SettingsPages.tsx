@@ -20,7 +20,7 @@ export const pickupRule = (v: PickupSettings) => (env.useMock && v.lockMinutes <
 
 export function BrandPickup({ navigate }: P) {
   return (
-    <PageFrame page="brand-pickup" navigate={navigate} uc="UC-21" title="Khung giờ lấy hàng mặc định" subtitle="Áp dụng cho mọi chi nhánh. Quản lý chi nhánh có thể ghi đè riêng.">
+    <PageFrame page="brand-pickup" navigate={navigate} uc="UC-21" title="Khung giờ lấy hàng mặc định">
       <SettingsForm<PickupSettings> queryKey={["brand", "pickup"]} load={brandApi.pickupDefault} save={brandApi.savePickupDefault} fields={[...PICKUP_FIELDS]} validate={pickupRule} />
     </PageFrame>
   )
@@ -28,7 +28,7 @@ export function BrandPickup({ navigate }: P) {
 
 export function BrandLoyalty({ navigate }: P) {
   return (
-    <PageFrame page="brand-loyalty" navigate={navigate} uc="UC-16" title="Chương trình tích điểm" subtitle="Điểm chỉ được cộng khi đơn hoàn tất và đã thanh toán; đơn hủy/hoàn sẽ đảo điểm.">
+    <PageFrame page="brand-loyalty" navigate={navigate} uc="UC-16" title="Chương trình tích điểm">
       <SettingsForm<LoyaltySettings>
         queryKey={["brand", "loyalty"]} load={brandApi.loyalty} save={brandApi.saveLoyalty}
         note="Khách đổi điểm thành mã giảm giá theo tỷ lệ bên dưới."
@@ -45,7 +45,7 @@ export function BrandLoyalty({ navigate }: P) {
 
 export function BrandCancelPolicy({ navigate }: P) {
   return (
-    <PageFrame page="brand-cancel-policy" navigate={navigate} uc="UC-18" title="Chính sách hủy và hoàn tiền" subtitle="Áp dụng cho đơn mang đi đặt trước. Hoàn một phần đảo điểm theo tỷ lệ số tiền hoàn.">
+    <PageFrame page="brand-cancel-policy" navigate={navigate} uc="UC-18" title="Chính sách hủy và hoàn tiền">
       <SettingsForm<CancelPolicy>
         queryKey={["brand", "cancel"]} load={brandApi.cancelPolicy} save={brandApi.saveCancelPolicy}
         fields={[
@@ -61,7 +61,7 @@ export function BrandCancelPolicy({ navigate }: P) {
 
 export function BrandPayRules({ navigate }: P) {
   return (
-    <PageFrame page="brand-pay-rules" navigate={navigate} uc="UC-19" title="Cấu hình lương" subtitle="Quy tắc tính lương cho mọi chi nhánh của thương hiệu.">
+    <PageFrame page="brand-pay-rules" navigate={navigate} uc="UC-19" title="Cấu hình lương">
       <SettingsForm<PayRules>
         queryKey={["brand", "pay"]} load={brandApi.payRules} save={brandApi.savePayRules}
         fields={[
@@ -84,7 +84,7 @@ export function BrandPayRules({ navigate }: P) {
 
 export function BrandMerchant({ navigate }: P) {
   return (
-    <PageFrame page="brand-merchant" navigate={navigate} uc="UC-20" title="Tài khoản nhận tiền" subtitle="Thông tin nhận tiền và phương thức thanh toán chấp nhận (giả lập/thử nghiệm).">
+    <PageFrame page="brand-merchant" navigate={navigate} uc="UC-20" title="Tài khoản nhận tiền">
       <SettingsForm<MerchantSettings>
         queryKey={["brand", "merchant"]} load={brandApi.merchant} save={brandApi.saveMerchant}
         fields={[

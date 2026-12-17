@@ -78,7 +78,7 @@ export default function BrandCategories({ navigate }: { navigate: (p: Page) => v
       navigate={navigate}
       uc="UC-14"
       title="Danh mục"
-      subtitle="Tạo và chỉnh danh mục trước khi gán vào món. Form thêm món chỉ chọn danh mục có sẵn."
+     
       action={<Button onClick={() => open("new")}>Thêm danh mục</Button>}
     >
       <QueryBoundary query={categories}>

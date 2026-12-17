@@ -59,7 +59,7 @@ export default function AdminLogin({ navigate }: Props) {
     <AuthShell
       hero
       title={protectOrphans("Đăng nhập quản trị nền tảng")}
-      subtitle={protectOrphans("Cổng Quản trị nền tảng — không gắn với thương hiệu nào.")}
+     
     >
       <form onSubmit={(e) => { e.preventDefault(); void submit() }} className="space-y-4" noValidate>
         {failure?.kind === "network" && (

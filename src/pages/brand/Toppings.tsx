@@ -70,7 +70,7 @@ export default function BrandToppings({ navigate }: { navigate: (p: Page) => voi
       navigate={navigate}
       uc="UC-14"
       title="Món thêm"
-      subtitle="Quản lý món thêm dùng chung. Khi thêm món, chỉ chọn món thêm có sẵn — không nhập tay trên form món."
+     
       action={<Button onClick={() => open("new")}>Thêm món thêm</Button>}
     >
       <QueryBoundary query={toppings}>

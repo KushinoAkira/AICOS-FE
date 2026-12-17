@@ -147,13 +147,13 @@ export function ImportTablesDialog({ branchId, remaining, onClose, onDone }: Sha
   })
   const ready = !!parsed && parsed.errors.length === 0 && rows.length > 0 && !overPlan
   return (
-    <Modal open title="Nhập danh sách bàn từ CSV" onClose={onClose}
+    <Modal open title="Nhập danh sách bàn từ tệp" onClose={onClose}
       footer={<><Button variant="secondary" onClick={onClose}>Hủy</Button><Button loading={create.isPending} disabled={!ready} disabledReason="Chọn tệp hợp lệ trước" onClick={() => { setProblems([]); create.mutate() }}>Tạo {rows.length} bàn</Button></>}>
       <div className="space-y-4">
         <p className="text-sm text-text-secondary">File có các cột <b>khu_vuc, ma_ban, so_cho</b>. Khu vực chưa có sẽ được tạo mới. Có một dòng sai thì chưa bàn nào được tạo.</p>
         <Button variant="secondary" onClick={downloadCsvTemplate}>Tải tệp mẫu</Button>
         <div>
-          <label htmlFor="import-file" className="mb-1.5 block text-sm font-medium text-text-primary">Chọn tệp CSV</label>
+          <label htmlFor="import-file" className="mb-1.5 block text-sm font-medium text-text-primary">Chọn tệp</label>
           <input id="import-file" type="file" accept=".csv,text/csv" onChange={(e) => void read(e.target.files?.[0])} className="block w-full text-sm text-text-primary" />
         </div>
         <Problems items={[...(parsed?.errors ?? []), ...problems]} />

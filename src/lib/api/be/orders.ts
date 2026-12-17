@@ -126,7 +126,7 @@ async function startSessionBillQr(sessionId: string, provider: string, tableCode
     return charge ? [charge] : []
   } catch (e) {
     if (e instanceof ApiError && (e.status === 503 || e.code === "dependency_unavailable")) {
-      throw new ApiError(503, "PayOS cho hóa đơn phiên chưa sẵn sàng trên máy chủ. Thu tiền mặt, hoặc nhờ quản trị viên bật PayOS cho hóa đơn của nhân viên.", e.code ?? "dependency_unavailable")
+      throw new ApiError(503, "Chưa thu được qua PayOS. Hãy thu tiền mặt hoặc liên hệ quản trị.", e.code ?? "dependency_unavailable")
     }
     throw e
   }
@@ -160,7 +160,7 @@ export const beOrdersApi = {
     const branchId = tokenStore.get()?.user.branchId ?? getActiveBranchId() ?? ""
     const areas = recs(itemsOf(await http.get<Raw[]>("/tables/areas", { query: branchId ? { branchId } : undefined })))
     const area = areas.find((a) => str(a.id) === b.areaId) ?? areas[0]
-    if (!area) return unsupported("chưa có tầng nào — tạo tầng trong Sơ đồ tầng trước")
+    if (!area) return unsupported("chưa có tầng nào, tạo tầng trong Sơ đồ tầng trước")
     // The new table goes below what is already on that floor of the plan, so it never sits on top of another table.
     const onFloor = (await floorTables()).filter((x) => x.areaId === str(area.id)).map((x) => x.t)
     const ys = onFloor.map((t) => (typeof t.positionY === "number" ? t.positionY : 0))
@@ -213,7 +213,7 @@ export const beOrdersApi = {
     const dbId = match ? str(match.t.id) : ""
     const qrToken = match ? str(match.t.qrToken) : ""
     if (!dbId || !qrToken) {
-      throw new ApiError(422, `Không tìm thấy mã QR bàn ${code}. Kiểm tra sơ đồ bàn / tạo lại QR.`, "table.qr_missing")
+      throw new ApiError(422, `Không tìm thấy mã QR bàn ${code}. Kiểm tra sơ đồ bàn hoặc tạo lại mã QR.`, "table.qr_missing")
     }
     const scanned = rec(await http.post<Raw>("/orders/qr/scan", { qrToken }, { anonymous: true }))
     const sessionId = str(scanned.sessionId)
@@ -361,7 +361,7 @@ export const beOrdersApi = {
     }
     if (sessionIds.size > 0) {
       if (charges.length === 0) {
-        throw new ApiError(503, "PayOS cho hóa đơn phiên chưa sẵn sàng trên máy chủ. Thu tiền mặt, hoặc nhờ quản trị viên bật PayOS cho hóa đơn của nhân viên.", "dependency_unavailable")
+        throw new ApiError(503, "Chưa thu được qua PayOS. Hãy thu tiền mặt hoặc liên hệ quản trị.", "dependency_unavailable")
       }
       return charges
     }
@@ -385,7 +385,7 @@ export const beOrdersApi = {
     return toCharge(rec(await http.post<Raw>(`/payments/transactions/${c.id}/query`, {})), c.orderCode)
   },
   chargeSimulate: async (c: DigitalCharge): Promise<DigitalCharge> => {
-    if (c.billId) throw new ApiError(501, "Hóa đơn phiên không hỗ trợ giả lập thanh toán. Dùng «Kiểm tra giao dịch» sau khi khách chuyển khoản.", "not_implemented")
+    if (c.billId) throw new ApiError(501, "Hóa đơn cả bàn không hỗ trợ giả lập thanh toán. Dùng «Kiểm tra giao dịch» sau khi khách chuyển khoản.", "not_implemented")
     return toCharge(rec(await http.post<Raw>(`/payments/transactions/${c.id}/simulate`, { outcome: "success", notify: true })), c.orderCode)
   },
   /** A walk-in at the counter: no table, paid before the bar starts. */

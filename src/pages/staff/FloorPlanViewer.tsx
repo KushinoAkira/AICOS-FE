@@ -140,7 +140,7 @@ export default function FloorPlanViewer({ navigate }: { navigate: (p: Page) => v
 
   if (needsSelection) {
     return (
-      <PageFrame page="floor-plan-view" navigate={navigate} uc="UC-26" title="Sơ đồ tầng" subtitle="Chọn chi nhánh để xem sơ đồ đã công bố.">
+      <PageFrame page="floor-plan-view" navigate={navigate} uc="UC-26" title="Sơ đồ tầng">
         <EmptyState title="Chưa chọn chi nhánh" description="Chọn chi nhánh trên thanh bên." />
       </PageFrame>
     )
@@ -152,11 +152,7 @@ export default function FloorPlanViewer({ navigate }: { navigate: (p: Page) => v
       navigate={navigate}
       uc="UC-26"
       title="Sơ đồ tầng"
-      subtitle={
-        branch
-          ? `${branch.name} — xem sơ đồ đã công bố${canBill ? ", bấm bàn để mở hóa đơn" : ""}.`
-          : "Sơ đồ mặt bằng chi nhánh (chỉ xem)."
-      }
+      subtitle={branch?.name}
     >
       <div className="mb-3 flex flex-wrap items-center gap-3 text-xs text-text-secondary">
         <span className="inline-flex items-center gap-1.5">

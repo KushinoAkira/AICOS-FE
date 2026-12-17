@@ -89,8 +89,7 @@ function ConsultForm({ navigate, onRegister }: { navigate: (p: Page) => void; on
       <div className="mx-auto max-w-5xl px-4 py-12 sm:px-8">
         <h1 className="type-title text-4xl text-text-primary">Đăng ký tư vấn mở quán</h1>
         <p className="type-lead mt-4 max-w-2xl text-text-secondary">
-          Để lại số điện thoại — nhân viên AICOS sẽ gọi tư vấn gói phù hợp, rồi tạo tài khoản và cấu hình quán giúp bạn.
-          {CONTACT.responseTime}{" "}
+          Để lại số điện thoại, nhân viên AICOS sẽ gọi tư vấn gói phù hợp. {CONTACT.responseTime}{" "}
           <button type="button" className="underline underline-offset-2" onClick={onRegister}>Muốn tự đăng ký và thanh toán ngay?</button>
         </p>
 
@@ -138,7 +137,6 @@ function ConsultForm({ navigate, onRegister }: { navigate: (p: Page) => void; on
                     type="tel"
                     inputMode="tel"
                     autoComplete="tel"
-                    hint="Bắt buộc — AICOS gọi lại số này"
                     value={form.phone}
                     error={errors.phone}
                     onChange={(e) => set("phone", e.target.value.replace(/\D/g, "").slice(0, 10))}
@@ -148,7 +146,6 @@ function ConsultForm({ navigate, onRegister }: { navigate: (p: Page) => void; on
                   label="Email"
                   type="email"
                   autoComplete="email"
-                  hint="Để gửi xác nhận / tài liệu tư vấn"
                   value={form.email}
                   error={errors.email}
                   onChange={(e) => set("email", e.target.value)}

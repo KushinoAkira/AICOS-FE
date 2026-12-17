@@ -28,7 +28,7 @@ export default function BrandApriori({ navigate }: { navigate: (p: Page) => void
     { key: "lift", header: "Độ nâng", sort: (r) => r.lift, render: (r) => r.lift.toFixed(2) },
     { key: "n", header: "Giỏ", sort: (r) => r.transactionCount, render: (r) => String(r.transactionCount) },
     { key: "voucher", header: "Mã giảm giá", render: (r) => <StatusPill tone={r.voucherCreated ? "success" : "pending"}>{r.voucherCreated ? "Đã tạo" : "Chưa"}</StatusPill> },
-    { key: "at", header: "Phân tích lúc", sort: (r) => r.minedAtUtc, render: (r) => formatDateTime(r.minedAtUtc) },
+    { key: "at", header: "Cập nhật lúc", sort: (r) => r.minedAtUtc, render: (r) => formatDateTime(r.minedAtUtc) },
   ]
 
   return (
@@ -36,13 +36,13 @@ export default function BrandApriori({ navigate }: { navigate: (p: Page) => void
       page="brand-apriori"
       navigate={navigate}
       uc="UC-AI"
-      title="Mua kèm (Apriori)"
-      subtitle="Luật kết hợp từ đơn đã thanh toán: nếu khách hay gọi A thì thường gọi B — đủ mạnh sẽ tự tạo mã giảm giá combo."
-      action={<Button loading={run.isPending} onClick={() => run.mutate()}>Chạy Apriori</Button>}
+      title="Mua kèm"
+     
+      action={<Button loading={run.isPending} onClick={() => run.mutate()}>Cập nhật gợi ý</Button>}
     >
       <QueryBoundary query={rules}>
         {(rows) => rows.length === 0
-          ? <EmptyState title="Chưa có luật" description="Cần vài đơn thanh toán có từ 2 món trở lên, rồi bấm Chạy Apriori (dịch vụ AI :8090 phải chạy)." />
+          ? <EmptyState title="Chưa có luật" description="Cần vài đơn có từ 2 món trở lên." />
           : <DataTable columns={columns} rows={rows} rowKey={(r) => r.id} />}
       </QueryBoundary>
     </PageFrame>

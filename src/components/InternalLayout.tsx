@@ -86,7 +86,7 @@ const navMap: Record<StaffRole, NavGroup[]> = {
       item("brand-toppings", "Món thêm", "tag"),
       item("brand-pickup", "Khung giờ lấy hàng", "clock"),
       item("brand-promotions", "Khuyến mãi", "tag"),
-      item("brand-apriori", "Mua kèm AI", "list"),
+      item("brand-apriori", "Mua kèm", "list"),
       item("brand-loyalty", "Tích điểm", "heart"),
     ] },
     { label: "Theo dõi", items: [
@@ -118,6 +118,7 @@ const navMap: Record<StaffRole, NavGroup[]> = {
     { label: "Nhân sự", items: [
       item("manager-staff", "Nhân sự", "users"),
       item("branch-schedule", "Lịch làm việc", "calendar"),
+      item("branch-shifts", "Quản lý ca", "clock"),
       item("branch-shift-requests", "Ca thay", "swap"),
       item("branch-staff-support", "Hỗ trợ cao điểm", "users"),
       item("branch-attendance", "Chấm công", "calendar"),

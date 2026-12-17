@@ -344,11 +344,6 @@ export default function OrderStart({ navigate }: { navigate: (p: Page) => void }
                     Xem thêm {found.length - shown.length} quán
                   </button>
                 )}
-                <p className="m-0 mt-2 text-[15px]" style={{ color: C.mute }}>
-                  {usingFallback
-                    ? protectOrphans("Thương hiệu minh hoạ — dữ liệu thật do từng Quản trị thương hiệu cập nhật.")
-                    : protectOrphans("Chọn một quán để xem thực đơn công khai. Đặt mang đi cần tài khoản khách hàng.")}
-                </p>
               </div>
 
               {/* phone mock */}

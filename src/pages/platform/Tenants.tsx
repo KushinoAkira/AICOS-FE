@@ -23,7 +23,7 @@ const infoSchema = z.object({
         r.issue === "reserved" ? "Mã này bị dành riêng (admin, api, t, …)"
         : r.issue === "length" ? "Độ dài 3–40 ký tự"
         : r.issue === "format" ? "Chỉ chữ thường, số, gạch ngang giữa các phần"
-        : "Nhập mã định danh"
+        : "Nhập mã thương hiệu"
       ctx.addIssue({ code: "custom", message: msg })
     }
   }),
@@ -99,7 +99,7 @@ export default function PlatformTenants({ navigate }: { navigate: (p: Page) => v
   const approving = action?.status === "Active" && action.tenant.status === "Pending"
   const verb = (a: { tenant: Tenant; status: TenantStatus }) => a.status === "Active" ? (a.tenant.status === "Pending" ? "Duyệt đăng ký của" : "Kích hoạt lại") : a.status === "Suspended" ? "Tạm ngưng" : a.status === "Rejected" ? "Từ chối đăng ký của" : "Đóng"
   return (
-    <PlatformPage page="platform-tenants" navigate={navigate} uc="UC-05" title="Quản lý thương hiệu" subtitle="Các thương hiệu đang dùng nền tảng." action={<Button onClick={() => setWizard(true)}>Tạo thương hiệu</Button>}>
+    <PlatformPage page="platform-tenants" navigate={navigate} uc="UC-05" title="Quản lý thương hiệu" action={<Button onClick={() => setWizard(true)}>Tạo thương hiệu</Button>}>
       <QueryBoundary query={tenants}>{(rows) => {
         const pending = rows.filter((t) => t.status === "Pending").length
         const unpaid = rows.filter((t) => t.status === "AwaitingPayment").length
@@ -133,7 +133,7 @@ export default function PlatformTenants({ navigate }: { navigate: (p: Page) => v
         open={!!action}
         danger={action?.status !== "Active"}
         title={action ? `${verb(action)} ${action.tenant.name}?` : ""}
-        message={approving ? "Thương hiệu chuyển sang Chờ thanh toán (gói chủ quán đã chọn được gán luôn). Chủ quán đăng nhập được sau khi bạn ghi nhận thanh toán ở mục Đăng ký." : action?.status === "Rejected" ? "Lý do sẽ được gửi tới email của chủ quán." : suspending ? "Tạm ngưng sẽ chặn đăng nhập, API, QR bàn và đặt mang đi của toàn bộ thương hiệu này (BR-07)." : action?.status === "Closed" ? "Đóng thương hiệu là hành động khó hoàn tác." : "Thương hiệu sẽ hoạt động trở lại."}
+        message={approving ? "Thương hiệu chuyển sang Chờ thanh toán (gói chủ quán đã chọn được gán luôn). Chủ quán đăng nhập được sau khi bạn ghi nhận thanh toán ở mục Đăng ký." : action?.status === "Rejected" ? "Lý do sẽ được gửi tới email của chủ quán." : suspending ? "Tạm ngưng sẽ chặn đăng nhập, gọi món tại bàn và đặt mang đi của toàn bộ thương hiệu này." : action?.status === "Closed" ? "Đóng thương hiệu là hành động khó hoàn tác." : "Thương hiệu sẽ hoạt động trở lại."}
         requireReason={action?.status === "Rejected" || action?.status === "Closed"}
         reason={reason}
         onReason={setReason}
@@ -194,7 +194,7 @@ function TenantWizard({ open, plans, onClose, onCreated }: { open: boolean; plan
       {step === 0 && (
         <div className="space-y-4">
           <Field label="Tên thương hiệu" value={form.name} onChange={(e) => set("name", e.target.value)} error={errors.name} />
-          <Field label="Mã định danh" value={form.slug} onChange={(e) => set("slug", e.target.value.toLowerCase())} error={errors.slug} hint={form.slug || "ten-brand"} />
+          <Field label="Mã thương hiệu" value={form.slug} onChange={(e) => set("slug", e.target.value.toLowerCase())} error={errors.slug} hint={form.slug || "ten-brand"} />
         </div>
       )}
       {step === 1 && (
@@ -213,7 +213,7 @@ function TenantWizard({ open, plans, onClose, onCreated }: { open: boolean; plan
       )}
       {step === 2 && (
         <div className="space-y-4">
-          <p className="text-sm text-text-secondary">{env.useMock ? "Tài khoản Quản trị thương hiệu đầu tiên sẽ nhận email mời đặt mật khẩu." : "Gửi mật khẩu ban đầu này cho chủ quán; họ nên đổi sau lần đăng nhập đầu."}</p>
+          <p className="text-sm text-text-secondary">{env.useMock ? "Tài khoản chủ quán đầu tiên sẽ nhận email mời đặt mật khẩu." : "Gửi mật khẩu ban đầu này cho chủ quán; họ nên đổi sau lần đăng nhập đầu."}</p>
           <Field label="Họ tên" value={form.adminName} onChange={(e) => set("adminName", e.target.value)} error={errors.adminName} />
           <Field label="Email" type="email" value={form.adminEmail} onChange={(e) => set("adminEmail", e.target.value)} error={errors.adminEmail} />
           {!env.useMock && <>
@@ -224,7 +224,7 @@ function TenantWizard({ open, plans, onClose, onCreated }: { open: boolean; plan
       )}
       {step === 3 && (
         <dl className="space-y-2 text-sm">
-          {[["Thương hiệu", form.name], ["Mã định danh", form.slug], ["Gói", plan ? `${plan.name} · ${formatVND(plan.monthlyFee)}/tháng` : ""], ["Brand Admin", `${form.adminName} (${form.adminEmail})`]].map(([k, v]) => (
+          {[["Thương hiệu", form.name], ["Mã thương hiệu", form.slug], ["Gói", plan ? `${plan.name} · ${formatVND(plan.monthlyFee)}/tháng` : ""], ["Brand Admin", `${form.adminName} (${form.adminEmail})`]].map(([k, v]) => (
             <div key={k} className="flex justify-between gap-4"><dt className="text-text-secondary">{k}</dt><dd className="text-right text-text-primary">{v}</dd></div>
           ))}
           <p className="pt-2 text-xs text-text-secondary">Thương hiệu mới ở trạng thái Chờ thanh toán. Chủ quán đăng nhập được khi bạn ghi nhận thanh toán gói ở mục Đăng ký.</p>

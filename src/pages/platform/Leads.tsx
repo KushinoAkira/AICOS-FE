@@ -26,7 +26,7 @@ export default function PlatformLeads({ navigate }: { navigate: (p: Page) => voi
   const show = (l: Lead) => { setNote(l.note ?? ""); setOpen(l) }
 
   return (
-    <PlatformPage page="platform-leads" navigate={navigate} uc="UC-05" title="Tư vấn khách hàng" subtitle="Người để lại thông tin ở trang Liên hệ. Gọi lại tư vấn rồi ghi lại kết quả.">
+    <PlatformPage page="platform-leads" navigate={navigate} uc="UC-05" title="Tư vấn khách hàng">
       <QueryBoundary query={leads}>
         {(rows) => {
           const fresh = rows.filter((l) => l.status === "New").length

@@ -73,7 +73,7 @@ export default function ManagerSalaries({ navigate }: { navigate: (p: Page) => v
   const bonusTotal = paid.reduce((sum, s) => sum + amountOf(bonus[s.employeeId] ?? ""), 0)
 
   return (
-    <PageFrame page="brand-manager-payroll" navigate={navigate} uc="UC-32" title="Lương quản lý" subtitle="Bạn trả lương tháng cho quản lý các chi nhánh. Lương nhân viên do quản lý chi nhánh chốt và trả.">
+    <PageFrame page="brand-manager-payroll" navigate={navigate} uc="UC-32" title="Lương quản lý">
       <QueryBoundary query={periods}>
         {() => {
           const finalized = live ? detail.data ?? null : null
@@ -98,7 +98,6 @@ export default function ManagerSalaries({ navigate }: { navigate: (p: Page) => v
         <div className="mb-3 flex flex-wrap items-end justify-between gap-2">
           <div>
             <h2 id="salaries" className="font-serif text-xl text-text-primary">Mức lương tháng</h2>
-            <p className="text-sm text-text-secondary">Áp dụng cho những tháng chốt sau khi lưu. Tháng đã chốt giữ nguyên số cũ.</p>
           </div>
           <Button variant="ghost" className="text-sm" onClick={() => navigate("admin-users")}>Thêm tài khoản quản lý</Button>
         </div>

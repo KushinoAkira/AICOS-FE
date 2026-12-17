@@ -130,7 +130,7 @@ export default function Kiosk({ navigate }: { navigate: (p: Page) => void }) {
             <p className="mt-2 max-w-2xl text-text-secondary">Đồ uống được pha và giao tại chi nhánh này. Giá và món còn bán có thể khác nhau giữa các chi nhánh.</p>
           </div>
           {branchList.isPending ? <LoadingState /> : branchList.isError ? <ErrorState description={branchList.error.message} onRetry={() => void branchList.refetch()} /> : (
-            <BranchPicker branches={allowed} value={branchId} onChange={pickBranch} label="Chi nhánh" hint={allowed.length === 1 ? "Máy gọi món này đặt món cho chi nhánh của tài khoản đang đăng nhập." : ""} alwaysCards />
+            <BranchPicker branches={allowed} value={branchId} onChange={pickBranch} label="Chi nhánh" alwaysCards />
           )}
           <Button className={`${kioskCta} w-full max-w-md text-base`} disabled={!branchId} disabledReason="Chọn một chi nhánh" onClick={() => setStage("menu")}>
             {branch ? `Gọi món tại ${branch.name}` : "Chọn chi nhánh"}

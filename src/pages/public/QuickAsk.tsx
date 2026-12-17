@@ -14,7 +14,6 @@ export function QuickAsk({ plans }: { plans: Plan[] }) {
   return (
     <div className="mt-6 rounded-[16px] border border-border bg-bg-base p-5">
       <h3 className="font-serif text-lg">Hỏi nhanh</h3>
-      <p className="mt-1 text-sm text-text-secondary">Gõ câu hỏi của bạn, chúng tôi tìm câu trả lời trong nội dung trang này.</p>
       <form className="mt-3 flex gap-2" onSubmit={(e) => { e.preventDefault(); ask(text) }}>
         <input aria-label="Câu hỏi của bạn" maxLength={200} value={text} onChange={(e) => setText(e.target.value)} placeholder="Ví dụ: gói nào có nhiều chi nhánh?" className="min-h-11 flex-1 rounded-[10px] border border-border bg-surface px-3 text-sm" />
         <Button type="submit" disabled={!text.trim()} disabledReason="Nhập câu hỏi">Hỏi</Button>

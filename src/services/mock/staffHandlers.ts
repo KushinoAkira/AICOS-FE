@@ -22,8 +22,8 @@ let shiftSeq = 1
 const nextShiftId = () => `s${shiftSeq++}`
 ;[0, 1, 2].forEach((n) => {
   const date = addDays(today(), n)
-  shifts.push({ id: nextShiftId(), date, period: "morning", userId: "u5", checkInAtUtc: null, checkOutAtUtc: null })
-  shifts.push({ id: nextShiftId(), date, period: "afternoon", userId: "u4", checkInAtUtc: null, checkOutAtUtc: null })
+  shifts.push({ id: nextShiftId(), date, period: "morning", workShiftId: "ws-morning", shiftName: "Ca sáng", startTime: "07:00", endTime: "14:30", userId: "u5", checkInAtUtc: null, checkOutAtUtc: null })
+  shifts.push({ id: nextShiftId(), date, period: "afternoon", workShiftId: "ws-afternoon", shiftName: "Ca chiều", startTime: "14:30", endTime: "22:00", userId: "u4", checkInAtUtc: null, checkOutAtUtc: null })
 })
 const TEMPLATES = [
   { id: "ws-morning", name: "Ca sáng", startTime: "07:00", endTime: "14:30", period: "morning" as Period },
@@ -75,6 +75,17 @@ export const staffHandlers = [
     const from = new URL(request.url).searchParams.get("from") ?? today()
     const to = addDays(from, 6)
     return ok(shifts.filter((s) => onRoster(s) && s.date >= from && s.date <= to).map(shiftDto))
+  }),
+  http.get("*/api/v1/staff/team-shifts", ({ request }) => {
+    const denied = denyUnless(request, FLOOR_STAFF)
+    if (denied) return denied
+    const from = new URL(request.url).searchParams.get("from") ?? today()
+    const to = addDays(from, 6)
+    const me = meOf(request)
+    return ok(shifts.filter((s) => s.status !== "rejected" && s.date >= from && s.date <= to).map((s) => {
+      const role = db.users.find((u) => u.id === s.userId)?.role?.toLowerCase()
+      return { id: s.id, workShiftId: s.workShiftId, date: s.date, userName: nameOf(s.userId), role: role === "barista" || role === "cashier" ? role : null, status: s.status ?? "confirmed", isMine: s.userId === me }
+    }))
   }),
   http.get("*/api/v1/workforce/work-shifts", () => ok(TEMPLATES.map((t) => ({ id: t.id, name: t.name, startTime: t.startTime, endTime: t.endTime, isActive: true })))),
   http.post("*/api/v1/staff/shifts/register", async ({ request }) => {

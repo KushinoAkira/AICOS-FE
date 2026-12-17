@@ -2,14 +2,14 @@ import { useState } from "react"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import type { Page } from "../../App"
 import { PageFrame } from "../../components/PageFrame"
+import { ShiftCalendar } from "../../components/ShiftCalendar"
 import { CashierMoneyShiftPanel } from "../../components/cashier/CashierMoneyShiftPanel"
-import { Banner, Button, EmptyState, Field, Modal, QueryBoundary, Select, StatusPill } from "../../components/ui"
+import { Banner, Button, EmptyState, Field, Modal, QueryBoundary, StatusPill } from "../../components/ui"
 import { useAuth } from "../../context/AuthContext"
 import { useToast } from "../../context/ToastContext"
 import { replacementOver, shiftLabel, staffApi, type Replacement, type Shift } from "../../lib/api/staff"
 import { ApiError } from "../../lib/api/http"
-import { workShiftApi } from "../../lib/api/manage"
-import { addDays, dayLabel, todayKey } from "../../lib/dates"
+import { dayLabel, todayKey } from "../../lib/dates"
 import { formatSignedVND, formatTime, formatVND } from "../../lib/format"
 import { ordersApi } from "../../lib/api/orders"
 import { summarizeShift } from "../../lib/shiftSummary"
@@ -76,11 +76,10 @@ export default function MyShifts({ navigate }: { navigate: (p: Page) => void }) 
   const requestOf = (s: Shift) => (reps.data ?? []).find((r) => r.shift.id === s.id && r.status === "open")
 
   return (
-    <PageFrame page="cashier-shift" navigate={navigate} uc="UC-46" title="Ca của tôi" subtitle={role === "cashier" ? "Lịch làm của bạn, báo bận cho quản lý, và nhận két đầu ca." : "Lịch làm của bạn và báo bận cho quản lý."}>
+    <PageFrame page="cashier-shift" navigate={navigate} uc="UC-46" title="Ca của tôi">
       <div className="space-y-10">
         <section>
-          <h2 className="font-serif text-lg text-text-primary">Lịch làm của tôi</h2>
-          <p className="mb-3 text-sm text-text-secondary">Các ca bạn đã đăng ký hoặc quản lý đã xếp. Bận thì bấm "Báo bận" để gửi yêu cầu lên quản lý; đến khi quản lý xếp người thay, ca vẫn là của bạn.</p>
+          <h2 className="mb-3 font-serif text-lg text-text-primary">Lịch làm của tôi</h2>
           <QueryBoundary query={mine}>
             {(rows) => rows.length === 0 ? <EmptyState title="Bạn chưa có ca nào" description="Đăng ký ca ở mục bên dưới, quản lý duyệt xong ca sẽ hiện ở đây." /> : (
               <ul className="space-y-3">
@@ -118,7 +117,7 @@ export default function MyShifts({ navigate }: { navigate: (p: Page) => void }) 
           </QueryBoundary>
         </section>
 
-        <RegisterPanel onDone={refresh} />
+        <ShiftCalendar onDone={refresh} />
         {role === "cashier" && <CashHandover />}
         {role === "cashier" && <CashierMoneyShiftPanel />}
         {role === "cashier" && <ShiftSummaryPanel shifts={mine.data ?? []} />}
@@ -133,39 +132,6 @@ export default function MyShifts({ navigate }: { navigate: (p: Page) => void }) 
         )}
       </Modal>
     </PageFrame>
-  )
-}
-
-/**
- * Register for shifts: the employee picks a day and a shift of the branch; the shift is only theirs once the branch manager approves.
- * The server checks overlaps and the weekly hours limit.
- */
-function RegisterPanel({ onDone }: { onDone: () => void }) {
-  const { showToast } = useToast()
-  const templates = useQuery({ queryKey: ["work-shifts"], queryFn: workShiftApi.list })
-  const [date, setDate] = useState("")
-  const [templateId, setTemplateId] = useState("")
-  const days = Array.from({ length: 14 }, (_, i) => addDays(todayKey(), i))
-  const register = useMutation({
-    mutationFn: () => staffApi.registerShift({ workShiftId: templateId, date }),
-    onSuccess: () => { onDone(); setTemplateId(""); showToast("Đã gửi đăng ký. Quản lý sẽ duyệt ca của bạn.", "success") },
-    onError: (e) => showToast(registerError(e), "error"),
-  })
-  const active = (templates.data ?? []).filter((t) => t.isActive)
-  return (
-    <section data-uc="UC-46">
-      <h2 className="font-serif text-lg text-text-primary">Đăng ký ca làm</h2>
-      <p className="mb-3 text-sm text-text-secondary">Chọn ngày và ca bạn muốn làm trong 2 tuần tới. Quản lý sẽ xem và duyệt, hoặc chỉnh lại nếu cần.</p>
-      <QueryBoundary query={templates}>
-        {() => active.length === 0 ? <EmptyState title="Chi nhánh chưa có ca mẫu" description="Nhờ quản lý tạo ca mẫu trước khi đăng ký." /> : (
-          <div className="grid max-w-xl gap-3 rounded-[16px] border border-border bg-surface p-5 sm:grid-cols-[1fr_1fr_auto] sm:items-end">
-            <Select label="Ngày" value={date} onChange={setDate} placeholder="Chọn ngày" options={days.map((d) => ({ value: d, label: dayLabel(d) }))} />
-            <Select label="Ca" value={templateId} onChange={setTemplateId} placeholder="Chọn ca" options={active.map((t) => ({ value: t.id, label: `${t.name} (${t.startTime.slice(0, 5)}-${t.endTime.slice(0, 5)})` }))} />
-            <Button loading={register.isPending} disabled={!date || !templateId} disabledReason="Chọn ngày và ca" onClick={() => register.mutate()}>Đăng ký</Button>
-          </div>
-        )}
-      </QueryBoundary>
-    </section>
   )
 }
 
@@ -229,8 +195,7 @@ function CashHandover() {
   const variance = expected.data ? Number(counted) - expected.data.expected : 0
   return (
     <section data-uc="UC-48">
-      <h2 className="font-serif text-lg text-text-primary">Nhận két đầu ca</h2>
-      <p className="mb-3 text-sm text-text-secondary">Vào ca xong, đếm tiền mặt trong két và xác nhận số tiền ca trước để lại. Không khớp thì ghi lý do, quản lý sẽ được báo để xử lý.</p>
+      <h2 className="mb-3 font-serif text-lg text-text-primary">Nhận két đầu ca</h2>
       <QueryBoundary query={expected}>
         {(e) => e.closed ? <Banner tone="success">Bạn đã nhận két của ca đang làm. Ca sau sẽ nhận két từ bạn.</Banner> : e.noShift ? <Banner tone="warn">Bấm "Vào ca" ở lịch làm phía trên, rồi đếm két và xác nhận tại đây.</Banner> : (
           <div className="max-w-md space-y-4 rounded-[16px] border border-border bg-surface p-5">

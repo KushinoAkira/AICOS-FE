@@ -317,7 +317,7 @@ async function loadBill(sessionId: string, table?: TableRow | null): Promise<Ses
     qrProviderCode: null,
     canCollect: false,
     unavailable: true,
-    unavailableMessage: "Máy chủ chưa mở thanh toán theo hóa đơn phiên bàn. Dùng thu theo đơn tại bàn.",
+    unavailableMessage: "Chưa thu được theo hóa đơn cả bàn. Hãy thu theo từng đơn.",
     payment: null,
     lines: [],
   }
@@ -425,7 +425,7 @@ export const beSessionOpsApi: SessionOpsApi = {
       } catch (e) {
         // Do not fall back to per-order PayOS: that hits billing.session_required and confuses the cashier.
         if (e instanceof ApiError && (e.status === 503 || e.code === "dependency_unavailable")) {
-          throw new ApiError(503, "PayOS cho hóa đơn phiên chưa sẵn sàng trên máy chủ. Thu tiền mặt, hoặc nhờ quản trị viên bật PayOS cho hóa đơn của nhân viên.", e.code ?? "dependency_unavailable")
+          throw new ApiError(503, "Chưa thu được qua PayOS. Hãy thu tiền mặt hoặc liên hệ quản trị.", e.code ?? "dependency_unavailable")
         }
         if (!isUnavailable(e)) throw e
       }
@@ -646,7 +646,7 @@ export const beSessionOpsApi: SessionOpsApi = {
         return {
           sessionId, branchId: "", tableCode: "", fingerprint: "", revision: 0,
           subtotal: 0, discount: 0, total: 0, canEdit: false, reasonCode: null, mode: null, value: null,
-          unavailable: true, unavailableMessage: "Máy chủ chưa bật giảm giá thủ công theo phiên.",
+          unavailable: true, unavailableMessage: "Chưa dùng được giảm giá thủ công.",
         }
       }
       throw e
@@ -677,9 +677,9 @@ export const beSessionOpsApi: SessionOpsApi = {
       if (isUnavailable(e)) {
         return {
           billId, sessionId, version: 0, fingerprint: "", editable: false, unavailable: true,
-          unavailableMessage: "Máy chủ chưa bật tách hóa đơn nháp.",
+          unavailableMessage: "Chưa dùng được tách hóa đơn.",
           lines: [], groups: [], allocatedSubtotal: 0, unallocatedSubtotal: 0, allocationComplete: false,
-          paymentBlockedReason: "Chỉ nhóm nháp — chưa thu tiền theo nhóm.",
+          paymentBlockedReason: "Chỉ nhóm nháp, chưa thu tiền theo nhóm.",
         }
       }
       throw e

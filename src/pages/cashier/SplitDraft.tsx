@@ -93,7 +93,7 @@ export default function CashierSplitDraft({ navigate }: { navigate: (p: Page, pa
       navigate={navigate}
       uc="UC-28"
       title={`Tách bill · Bàn ${tableCode}`}
-      subtitle="Nhóm phân bổ nháp — chưa thu tiền theo nhóm."
+     
       action={<Button variant="secondary" onClick={() => navigate("cashier-table-detail", { tableCode })}>Chi tiết bàn</Button>}
     >
       {!session.data && <EmptyState title="Chưa có phiên" description="Mở bàn có đơn trước." />}

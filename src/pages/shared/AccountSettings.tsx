@@ -161,7 +161,7 @@ export default function AccountSettings({ navigate, returnPage }: Props) {
                     className="w-full px-4 py-3 text-sm outline-none"
                     style={{ ...iStyle, backgroundColor: "#F5EFE6", color: "#8A7A6C", cursor: "not-allowed" }}
                   />
-                  <p className="text-xs mt-1" style={{ color: "#8A7A6C" }}>{isCustomer ? "Email đăng nhập — không thể thay đổi" : "Do quản trị viên cấp — không thể thay đổi"}</p>
+                  <p className="text-xs mt-1" style={{ color: "#8A7A6C" }}>{isCustomer ? "Email đăng nhập, không thể thay đổi" : "Do quản trị viên cấp, không thể thay đổi"}</p>
                 </FormField>
 
                 <FormField label="Số điện thoại">

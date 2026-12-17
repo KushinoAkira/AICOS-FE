@@ -16,6 +16,8 @@ import { formatVND } from "../../lib/format"
 import { pollWhile, useBranchRealtime } from "../../lib/realtime"
 import { seatingStore } from "../../lib/seatingStore"
 
+const BILL_STATUS_VI: Record<string, string> = { DRAFT: "Chưa thu", UNPAID: "Chưa thanh toán", PAID: "Đã thanh toán", CLOSED: "Đã đóng" }
+
 /**
  * Session bill workspace (Mobile SessionBillDetail parity).
  * Prefers Payments session bill; falls back to order-level cash/QR on the table.
@@ -215,7 +217,6 @@ export default function CashierSessionBill({ navigate }: { navigate: (p: Page, p
       uc="UC-28"
       eyebrow="Thu ngân"
       title={`Bill bàn ${tableCode}`}
-      subtitle={bill.data?.mode === "session-bill" ? "Thanh toán theo hóa đơn phiên" : "Thu theo đơn trên bàn (dự phòng)"}
       action={
         <Button variant="secondary" onClick={() => navigate("cashier-table-detail", { tableCode })}>
           Chi tiết bàn
@@ -286,14 +287,14 @@ export default function CashierSessionBill({ navigate }: { navigate: (p: Page, p
                         </p>
                       </div>
                       <StatusPill tone={collectDue <= 0 ? "success" : "danger"}>
-                        {collectDue <= 0 ? "PAID" : view.status || "UNPAID"}
+                        {collectDue <= 0 ? BILL_STATUS_VI.PAID : BILL_STATUS_VI[view.status?.toUpperCase()] ?? BILL_STATUS_VI.UNPAID}
                       </StatusPill>
                     </div>
 
                     <ul className="mt-5 divide-y divide-border/80 text-sm">
                       {lines.length === 0 ? (
                         <li className="py-3 text-text-secondary">
-                          {combined ? "Nhóm chưa đặt món — chưa có dòng trên hóa đơn." : "Chưa đặt món trên bàn — chưa có dòng trên hóa đơn."}
+                          {combined ? "Nhóm chưa đặt món." : "Chưa đặt món trên bàn."}
                         </li>
                       ) : (
                         lines.map((l, i) => {
@@ -320,7 +321,7 @@ export default function CashierSessionBill({ navigate }: { navigate: (p: Page, p
                   </StaffPanel>
 
                   {showCollect && (
-                    <StaffPanel title="Thu tiền mặt" hint={combined ? "Thu gộp cả nhóm — đủ tổng rồi xác nhận." : "Đếm tờ tiền hoặc chọn nhanh số khách đưa."}>
+                    <StaffPanel title="Thu tiền mặt">
                       <div className="space-y-4">
                       <CashTendered key={`${sessionId}-${collectDue}`} total={collectDue} value={received} onChange={setReceived} />
                       <Button
@@ -345,9 +346,9 @@ export default function CashierSessionBill({ navigate }: { navigate: (p: Page, p
                   )}
 
                   {(settled || collectDue <= 0) && lines.length > 0 && (
-                    <StaffPanel title="Đóng phiên" hint="Kiểm tra món đã giao rồi hoàn thành bàn.">
+                    <StaffPanel title="Đóng phiên">
                       <div className="space-y-3">
-                      <Banner tone="success">Bàn đã thanh toán. Kiểm tra món đã giao rồi đóng phiên.</Banner>
+                      <Banner tone="success">Bàn đã thanh toán.</Banner>
                       <Button
                         variant="secondary"
                         className="w-full min-h-11"
@@ -364,7 +365,7 @@ export default function CashierSessionBill({ navigate }: { navigate: (p: Page, p
                       </Button>
                       {eligibility.data && !eligibility.data.canClose && eligibility.data.unservedCount > 0 && (
                         <Banner tone="warn">
-                          Còn {eligibility.data.unservedCount} đơn chưa ghi nhận giao trên bếp — bấm đóng phiên sẽ xác nhận đã giao và giải phóng bàn.
+                          Còn {eligibility.data.unservedCount} đơn chưa giao.
                         </Banner>
                       )}
                       <Button
@@ -415,7 +416,7 @@ export default function CashierSessionBill({ navigate }: { navigate: (p: Page, p
             billId: bill.data?.billId,
           })
         }}
-        onClose={() => setDigital(false)}
+        onClose={() => { setDigital(false); refresh() }}
         onSettled={() => {
           setDigital(false)
           const slip = receiptFromBill("Chuyển khoản / QR", collectDue, null)

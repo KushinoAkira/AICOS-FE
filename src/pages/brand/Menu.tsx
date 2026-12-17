@@ -27,13 +27,13 @@ export default function MenuPage({ navigate }: { navigate: (p: Page) => void }) 
 
   if (role === "branchManager") {
     return (
-      <PageFrame page="manager-menu" navigate={navigate} uc="UC-24" eyebrow="Hằng ngày" title="Tình trạng món" subtitle="Đánh dấu món còn hoặc hết tại chi nhánh. Thay đổi áp dụng ngay cho QR, POS và đặt mang đi.">
+      <PageFrame page="manager-menu" navigate={navigate} uc="UC-24" eyebrow="Hằng ngày" title="Tình trạng món">
         {user?.branchId ? <QueryBoundary query={products}>{(rows) => <Availability rows={rows.filter((p) => p.published)} branchId={user.branchId!} onChanged={refresh} />}</QueryBoundary> : <EmptyState title="Tài khoản chưa gán chi nhánh" />}
       </PageFrame>
     )
   }
   return (
-    <PageFrame page="manager-menu" navigate={navigate} uc="UC-14" eyebrow="Bán hàng" title="Thực đơn" subtitle="Một nguồn thực đơn duy nhất cho QR tại bàn, POS và đặt mang đi.">
+    <PageFrame page="manager-menu" navigate={navigate} uc="UC-14" eyebrow="Bán hàng" title="Thực đơn">
       <QueryBoundary query={products}>{(rows) => (
         <BrandMenu
           rows={rows}
@@ -95,12 +95,12 @@ function BrandMenu({ rows, branches, categories, toppings, onChanged, onManageCa
 
   const save = useMutation({
     mutationFn: (input: ProductInput) => brandApi.saveProduct(editing && editing !== "new" ? editing.id : null, input),
-    onSuccess: () => { onChanged(); setEditing(null); setServerError(null); showToast("Đã lưu món (chưa công bố)", "success") },
+    onSuccess: () => { onChanged(); setEditing(null); setServerError(null); showToast("Đã lưu món (chưa áp dụng)", "success") },
     onError: (e) => setServerError(e.message),
   })
   const publish = useMutation({
     mutationFn: () => brandApi.publish(targets),
-    onSuccess: (r) => { onChanged(); setConfirmPublish(false); showToast(r.published > 0 ? `Đã công bố thực đơn tới ${targets.length} chi nhánh.` : `${targets.length} chi nhánh đã chọn đã có đủ món.`, "success") },
+    onSuccess: (r) => { onChanged(); setConfirmPublish(false); showToast(r.published > 0 ? `Đã áp dụng thực đơn cho ${targets.length} chi nhánh.` : `${targets.length} chi nhánh đã chọn đã có đủ món.`, "success") },
     onError: (e) => showToast(e.message, "error"),
   })
 
@@ -108,14 +108,14 @@ function BrandMenu({ rows, branches, categories, toppings, onChanged, onManageCa
     { key: "name", header: "Món", sort: (p) => p.name, render: (p) => <div className="flex items-center gap-3"><ProductImage src={p.imageUrl} name={p.name} className="h-10 w-10" /><div><p className="font-medium text-text-primary">{p.name}</p><p className="text-xs text-text-secondary">{p.sizes.length} cỡ · {p.toppings.length} topping · {p.publishedBranchIds?.length ?? 0} chi nhánh</p></div></div> },
     { key: "cat", header: "Danh mục", sort: (p) => p.category, render: (p) => p.category },
     { key: "price", header: "Giá niêm yết", sort: (p) => p.basePrice, render: (p) => <span>{formatVND(p.basePrice)}{Object.keys(p.branchPrices).length > 0 && <span className="ml-1 text-xs text-text-secondary">(+{Object.keys(p.branchPrices).length} giá riêng)</span>}</span> },
-    { key: "state", header: "Trạng thái", render: (p) => (!p.published ? <StatusPill tone="neutral">Bản nháp</StatusPill> : p.dirty ? <StatusPill tone="pending">Có thay đổi chưa công bố</StatusPill> : <StatusPill tone="success">Đã công bố</StatusPill>) },
+    { key: "state", header: "Trạng thái", render: (p) => (!p.published ? <StatusPill tone="neutral">Bản nháp</StatusPill> : p.dirty ? <StatusPill tone="pending">Có thay đổi chưa áp dụng</StatusPill> : <StatusPill tone="success">Đã áp dụng</StatusPill>) },
     { key: "act", header: "", className: "text-right", render: (p) => <div className="flex justify-end gap-2"><Button variant="ghost" className="px-3 py-1.5 text-xs" onClick={() => { setServerError(null); setEditing(p) }}>Sửa</Button><Button variant="danger" className="px-3 py-1.5 text-xs" onClick={() => setRemoving(p)}>Xóa</Button></div> },
   ]
 
   return (
     <>
       <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
-        {pending > 0 ? <Banner tone="warn" action={<Button className="px-3 py-1.5 text-xs" onClick={() => { setTargets(branches.map((b) => b.id)); setConfirmPublish(true) }}>Công bố</Button>}>Có {pending} thay đổi chưa công bố. Khách chưa thấy các thay đổi này.</Banner> : <Banner tone="success" action={<Button variant="secondary" className="px-3 py-1.5 text-xs" onClick={() => { setTargets(branches.map((b) => b.id)); setConfirmPublish(true) }}>Publish thực đơn</Button>}>Thực đơn dùng chung cho {branches.length} chi nhánh. Chi nhánh mới tạo chỉ có món sau khi bấm Publish.</Banner>}
+        {pending > 0 ? <Banner tone="warn" action={<Button className="px-3 py-1.5 text-xs" onClick={() => { setTargets(branches.map((b) => b.id)); setConfirmPublish(true) }}>Áp dụng</Button>}>Có {pending} thay đổi chưa áp dụng. Khách chưa thấy các thay đổi này.</Banner> : <Banner tone="success" action={<Button variant="secondary" className="px-3 py-1.5 text-xs" onClick={() => { setTargets(branches.map((b) => b.id)); setConfirmPublish(true) }}>Áp dụng thực đơn</Button>}>Thực đơn dùng chung cho {branches.length} chi nhánh. Chi nhánh mới tạo chỉ có món sau khi bấm Áp dụng.</Banner>}
         <div className="flex flex-wrap gap-2">
           <Button variant="secondary" onClick={onManageCategories}>Danh mục</Button>
           <Button variant="secondary" onClick={onManageToppings}>Món thêm</Button>
@@ -139,8 +139,8 @@ function BrandMenu({ rows, branches, categories, toppings, onChanged, onManageCa
         />
       )}
       <ConfirmDialog open={!!removing} danger title={`Xóa món ${removing?.name ?? ""}?`} message="Món sẽ không còn trên thực đơn. Các đơn đã có vẫn giữ nguyên." confirmLabel="Xóa" onCancel={() => setRemoving(null)} onConfirm={() => removing && remove.mutate(removing.id)} />
-      <Modal open={confirmPublish} title="Công bố thực đơn" onClose={() => setConfirmPublish(false)}
-        footer={<><Button variant="secondary" onClick={() => setConfirmPublish(false)}>Hủy</Button><Button loading={publish.isPending} disabled={targets.length === 0} disabledReason="Chọn ít nhất một chi nhánh" onClick={() => publish.mutate()}>Công bố tới {targets.length === branches.length ? "mọi chi nhánh" : `${targets.length} chi nhánh`}</Button></>}>
+      <Modal open={confirmPublish} title="Áp dụng thực đơn" onClose={() => setConfirmPublish(false)}
+        footer={<><Button variant="secondary" onClick={() => setConfirmPublish(false)}>Hủy</Button><Button loading={publish.isPending} disabled={targets.length === 0} disabledReason="Chọn ít nhất một chi nhánh" onClick={() => publish.mutate()}>Áp dụng cho {targets.length === branches.length ? "mọi chi nhánh" : `${targets.length} chi nhánh`}</Button></>}>
         <div className="space-y-3 text-sm">
           <p className="text-text-secondary">{rows.length} món sẽ hiện cho khách tại các chi nhánh được chọn. Chi nhánh không chọn giữ nguyên thực đơn hiện tại.</p>
           <Check checked={targets.length === branches.length && branches.length > 0} onChange={(on) => setTargets(on ? branches.map((b) => b.id) : [])}>

@@ -32,7 +32,7 @@ export default function PlatformRevenue({ navigate }: { navigate: (p: Page) => v
   )
 
   return (
-    <PlatformPage page="platform-revenue" navigate={navigate} uc="UC-10" title="Doanh thu nền tảng" subtitle="Chỉ gồm phí đăng ký dịch vụ. Doanh thu bán hàng của từng thương hiệu không hiển thị ở đây.">
+    <PlatformPage page="platform-revenue" navigate={navigate} uc="UC-10" title="Doanh thu nền tảng">
       <div className="mb-6 flex flex-wrap items-end gap-6">
         {monthInputs(from, setFrom, to, setTo, "Kỳ xem:")}
         <label className="flex items-center gap-2 pb-3 text-sm text-text-primary"><Checkbox checked={compare} onChange={setCompare} /> So sánh với kỳ khác</label>

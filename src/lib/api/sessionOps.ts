@@ -383,9 +383,9 @@ const mockSessionOpsApi = {
     void billId
     return {
       billId, sessionId, version: 0, fingerprint: "", editable: false, unavailable: true,
-      unavailableMessage: "Giả lập: tách hóa đơn nháp chưa bật.",
+      unavailableMessage: "Chưa dùng được tách hóa đơn.",
       lines: [], groups: [], allocatedSubtotal: 0, unallocatedSubtotal: 0, allocationComplete: false,
-      paymentBlockedReason: "Chỉ nhóm nháp — chưa thu tiền theo nhóm.",
+      paymentBlockedReason: "Chỉ nhóm nháp, chưa thu tiền theo nhóm.",
     }
   },
 

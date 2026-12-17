@@ -168,7 +168,7 @@ export default function BranchTables({ navigate }: { navigate: (p: Page) => void
 
   if (needsSelection) {
     return (
-      <PageFrame page="branch-tables" navigate={navigate} uc="UC-23" title="Bàn và mã QR" subtitle="Chọn chi nhánh để quản lý bàn và QR.">
+      <PageFrame page="branch-tables" navigate={navigate} uc="UC-23" title="Bàn và mã QR">
         <EmptyState title="Chưa chọn chi nhánh" description={canSwitch ? "Dùng bộ chọn chi nhánh ở thanh bên." : "Tài khoản chưa gán chi nhánh."} />
       </PageFrame>
     )
@@ -180,7 +180,7 @@ export default function BranchTables({ navigate }: { navigate: (p: Page) => void
       navigate={navigate}
       uc="UC-23"
       title="Bàn và mã QR"
-      subtitle={`Bàn của ${branch?.name ?? "chi nhánh"}, chia theo tầng như Sơ đồ tầng. Mỗi bàn một mã QR để in dán lên bàn.`}
+      subtitle={branch?.name}
       action={<Button onClick={openAdd}>Thêm bàn</Button>}
     >
       <QueryBoundary query={tables}>
@@ -231,7 +231,7 @@ export default function BranchTables({ navigate }: { navigate: (p: Page) => void
             label="Mã bàn"
             value={code}
             onChange={(e) => setCode(e.target.value)}
-            hint={code.trim() && finalCode !== code.trim() ? `Mã sẽ lưu: ${finalCode || "(trống)"} — chỉ gồm chữ không dấu, số, - và _.` : "Ví dụ T2 hoặc A-01. Khách thấy \"Bàn T2\"."}
+            hint={code.trim() && finalCode !== code.trim() ? `Mã sẽ lưu: ${finalCode || "(trống)"}` : "Ví dụ T2 hoặc A-01"}
           />
           <Field label="Số chỗ" inputMode="numeric" value={seats} onChange={(e) => setSeats(e.target.value.replace(/\D/g, ""))} hint="Từ 1 đến 50 chỗ." />
           <Select

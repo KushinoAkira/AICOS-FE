@@ -7,8 +7,11 @@ import { Button, Card, Checkbox, DataTable, EmptyState, Field, KpiCard, QueryBou
 import { useAuth } from "../../context/AuthContext"
 import { useToast } from "../../context/ToastContext"
 import { branchesApi } from "../../lib/api/identity"
-import { addDays, PAYMENT_METHOD_LABEL, reportApi, today, type BranchRevenue, type ChainReport, type DayRevenue, type HourCount, type MethodRevenue, type ReportInsights } from "../../lib/api/manage"
+import { addDays, payrollApi, PAYMENT_METHOD_LABEL, reportApi, today, type BranchRevenue, type ChainReport, type DayRevenue, type HourCount, type MethodRevenue, type ReportInsights } from "../../lib/api/manage"
 import { formatVND, formatVNDShort } from "../../lib/format"
+import { openWindow, pctText, ratioPct, weekdayRows } from "../../lib/financeMath"
+import { TopProducts } from "./ReportProducts"
+import { ORDER_TYPE_LABEL, OrderTypeSales, RevenueBreakdown, WeekdayChart } from "./ReportFinance"
 import { bucketDays, changeText, pctChange, previousRange, type Granularity } from "../../lib/reportMath"
 import { downloadXlsx, type Cell as XCell, type Sheet } from "../../lib/xlsx"
 
@@ -19,7 +22,6 @@ const PRESETS = [
   { label: "90 ngày", days: 90 },
 ]
 const GRANULARITY: { value: Granularity; label: string }[] = [{ value: "day", label: "Theo ngày" }, { value: "week", label: "Theo tuần" }, { value: "month", label: "Theo tháng" }]
-const ORDER_TYPE_LABEL: Record<string, string> = { DineIn: "Tại chỗ", Takeaway: "Mang đi", Delivery: "Giao hàng" }
 
 const tooltipStyle = {
   contentStyle: { borderRadius: 12, border: "1px solid var(--color-border)", background: "var(--color-surface)", boxShadow: "0 12px 28px -16px rgb(61 40 23 / 0.55)" },
@@ -57,12 +59,15 @@ function Methods({ rows }: { rows: MethodRevenue[] }) {
 }
 
 /** Orders per hour of the day as columns; the three busiest hours stand out. */
-function PeakHours({ rows, peak }: { rows: HourCount[]; peak: HourCount[] }) {
-  const active = rows.filter((h) => h.orders > 0)
+function PeakHours({ rows, peak, open }: { rows: HourCount[]; peak: HourCount[]; open?: { from: number; to: number } | null }) {
+  const inside = (h: HourCount) => !open || (h.hour >= open.from && h.hour <= open.to)
+  const shown = rows.filter(inside)
+  const shownPeak = peak.filter(inside)
+  const active = shown.filter((h) => h.orders > 0)
   if (active.length === 0) return <EmptyState title="Chưa có đơn" />
-  const first = Math.max(0, Math.min(...active.map((h) => h.hour)) - 1)
-  const last = Math.min(23, Math.max(...active.map((h) => h.hour)) + 1)
-  const data = rows.filter((h) => h.hour >= first && h.hour <= last).map((h) => ({ label: `${String(h.hour).padStart(2, "0")}h`, orders: h.orders, peak: peak.some((p) => p.hour === h.hour) }))
+  const first = open ? open.from : Math.max(0, Math.min(...active.map((h) => h.hour)) - 1)
+  const last = open ? open.to : Math.min(23, Math.max(...active.map((h) => h.hour)) + 1)
+  const data = shown.filter((h) => h.hour >= first && h.hour <= last).map((h) => ({ label: `${String(h.hour).padStart(2, "0")}h`, orders: h.orders, peak: shownPeak.some((p) => p.hour === h.hour) }))
   return (
     <>
       <ResponsiveContainer width="100%" height={220}>
@@ -76,7 +81,7 @@ function PeakHours({ rows, peak }: { rows: HourCount[]; peak: HourCount[] }) {
           </Bar>
         </BarChart>
       </ResponsiveContainer>
-      <p className="mt-2 text-xs text-text-secondary">Giờ cao điểm: {peak.map((p) => `${String(p.hour).padStart(2, "0")}:00 (${p.orders} đơn)`).join(" · ")}</p>
+      <p className="mt-2 text-xs text-text-secondary">Giờ cao điểm: {shownPeak.map((p) => `${String(p.hour).padStart(2, "0")}:00 (${p.orders} đơn)`).join(" · ")}</p>
     </>
   )
 }
@@ -134,29 +139,6 @@ function OrderTypes({ rows }: { rows: { orderType: string; orders: number }[] })
   )
 }
 
-function TopProducts({ stats }: { stats: ReportInsights }) {
-  const best = stats.products.slice(0, 8)
-  const slow = stats.products.length > 8 ? [...stats.products].reverse().slice(0, 5) : []
-  if (best.length === 0) return <EmptyState title="Chưa có món nào được bán" />
-  return (
-    <div className="space-y-5">
-      <ol className="space-y-2 text-sm">
-        {best.map((p, i) => (
-          <li key={`${p.name}-${i}`} className="flex justify-between gap-3"><span className="text-text-primary">{i + 1}. {p.name}</span><span className="text-text-secondary">{p.qty} ly · {formatVND(p.revenue)}</span></li>
-        ))}
-      </ol>
-      {slow.length > 0 && (
-        <div>
-          <h3 className="mb-2 text-xs font-medium uppercase tracking-wide text-text-secondary">Bán chậm nhất</h3>
-          <ul className="space-y-2 text-sm">
-            {slow.map((p, i) => <li key={`${p.name}-${i}`} className="flex justify-between gap-3"><span className="text-text-primary">{p.name}</span><span className="text-text-secondary">{p.qty} ly · {formatVND(p.revenue)}</span></li>)}
-          </ul>
-        </div>
-      )}
-    </div>
-  )
-}
-
 function Categories({ stats }: { stats: ReportInsights }) {
   const columns: Column<ReportInsights["categories"][number]>[] = [
     { key: "c", header: "Danh mục", sort: (c) => c.category, render: (c) => c.category },
@@ -208,7 +190,7 @@ export default function ManagerReports({ navigate }: { navigate: (p: Page) => vo
   const [granularity, setGranularity] = useState<Granularity>("day")
   const [compare, setCompare] = useState(true)
   const prevRange = useMemo(() => previousRange(from, to), [from, to])
-  const branches = useQuery({ queryKey: ["branches", "active"], queryFn: branchesApi.listActive, enabled: brand })
+  const branches = useQuery({ queryKey: ["branches", "active"], queryFn: branchesApi.listActive, retry: false })
   const showChain = brand && !branchId
 
   const chain = useQuery({ queryKey: ["reports", "chain", from, to], queryFn: () => reportApi.chain({ from, to }), enabled: showChain })
@@ -216,8 +198,39 @@ export default function ManagerReports({ navigate }: { navigate: (p: Page) => vo
   const branch = useQuery({ queryKey: ["reports", "branch", from, to, branchId], queryFn: () => reportApi.branch({ from, to, branchId: branchId || undefined }), enabled: !showChain })
   const branchPrev = useQuery({ queryKey: ["reports", "branch", prevRange.from, prevRange.to, branchId], queryFn: () => reportApi.branch({ ...prevRange, branchId: branchId || undefined }), enabled: !showChain && compare })
 
+  const hoursBranch = branchId || branch.data?.branchId
+  const openHours = useMemo(() => {
+    const list = branches.data ?? []
+    return openWindow(showChain ? list : list.filter((b) => b.id === hoursBranch))
+  }, [branches.data, showChain, hoursBranch])
+
   const insights = useQuery({ queryKey: ["reports", "insights", from, to, branchId], queryFn: () => reportApi.insights({ from, to, branchId: branchId || undefined }) })
   const stats = insights.data
+  const finance = useQuery({ queryKey: ["reports", "finance", from, to, branchId], queryFn: () => reportApi.finance({ from, to, branchId: branchId || undefined }) })
+  const fin = finance.data ?? undefined
+
+  const chainMethods = useQuery({ queryKey: ["reports", "methods", from, to], queryFn: () => reportApi.paymentMethods({ from, to }), enabled: showChain })
+  const chainHours = useQuery({ queryKey: ["reports", "hours", from, to], queryFn: () => reportApi.peakHours({ from, to }), enabled: showChain })
+
+  /** Staff cost from the payroll of the same days, per branch (a manager has just their own). */
+  const laborBranches = brand ? (branchId ? [branchId] : (branches.data ?? []).map((b) => b.id)) : [""]
+  const labor = useQuery({
+    queryKey: ["reports", "labor", from, to, laborBranches.join(",")],
+    enabled: !brand || laborBranches.length > 0,
+    queryFn: async () => {
+      const rows = await Promise.all(laborBranches.map(async (id) => {
+        try {
+          const r = await payrollApi.summary({ from, to, branchId: id || undefined })
+          return { id, configured: r.rules.isConfigured, cost: r.totals.totalIncome ?? r.totals.totalPay }
+        } catch {
+          return { id, configured: false, cost: 0 }
+        }
+      }))
+      const configured = rows.filter((r) => r.configured)
+      return { total: configured.reduce((s, r) => s + r.cost, 0), available: configured.length > 0, byBranch: new Map(rows.map((r) => [r.id, r.configured ? r.cost : null] as const)) }
+    },
+  })
+  const laborCost = labor.data?.available ? labor.data.total : null
 
   const totals = showChain ? chain.data?.totals : branch.data?.totals
   const prevTotals = compare ? (showChain ? chainPrev.data?.totals : branchPrev.data?.totals) : undefined
@@ -257,6 +270,26 @@ export default function ManagerReports({ navigate }: { navigate: (p: Page) => vo
       sheets.push({ name: "Giờ cao điểm", rows: [["Giờ", "Số đơn"], ...r.hours.map((h): XCell[] => [`${String(h.hour).padStart(2, "0")}:00`, h.orders])] })
       sheets.push({ name: "Loại đơn", rows: [["Loại đơn", "Số đơn"], ...r.orderTypes.map((o): XCell[] => [ORDER_TYPE_LABEL[o.orderType] ?? o.orderType, o.orders])] })
     }
+    if (fin) {
+      const b = fin.breakdown
+      sheets.push({
+        name: "Cơ cấu doanh thu",
+        rows: [
+          ...head,
+          ["Doanh thu trước giảm giá", b.listRevenue],
+          ["Giảm giá", b.discount],
+          ["Doanh thu thực thu", b.netRevenue],
+          ["Đơn đã thu tiền rồi hủy (số đơn)", fin.paidThenCancelled.orders],
+          ["Đơn đã thu tiền rồi hủy (số tiền, không tính vào doanh thu)", fin.paidThenCancelled.amount],
+          ...(laborCost !== null ? [["Chi phí nhân sự", laborCost], ["Chi phí nhân sự / doanh thu (%)", ratioPct(laborCost, b.netRevenue) ?? ""]] as XCell[][] : []),
+        ],
+      })
+      sheets.push({ name: "Theo thứ", rows: [["Thứ", "Số ngày", "Số đơn", "Doanh thu", "Trung bình mỗi ngày"], ...weekdayRows(fin.weekdays).map((w): XCell[] => [w.label, w.days, w.orders, w.revenue, w.average])] })
+      sheets.push({ name: "Loại đơn (doanh thu)", rows: [["Loại đơn", "Số đơn", "Doanh thu"], ...fin.orderTypes.map((o): XCell[] => [ORDER_TYPE_LABEL[o.orderType] ?? o.orderType, o.orders, o.revenue])] })
+    }
+    if (showChain && chainMethods.data) {
+      sheets.push({ name: "Thanh toán", rows: [["Hình thức", "Đơn", "Doanh thu", "Tỷ trọng (%)"], ...chainMethods.data.map((m): XCell[] => [PAYMENT_METHOD_LABEL[m.method] ?? m.method, m.orders, m.grossRevenue, m.share])] })
+    }
     if (stats) {
       sheets.push({ name: "Món bán", rows: [["Món", "Danh mục", "Số ly", "Doanh thu"], ...stats.products.map((p): XCell[] => [p.name, p.category, p.qty, p.revenue])] })
       sheets.push({ name: "Danh mục", rows: [["Danh mục", "Số ly", "Doanh thu", "Tỷ trọng (%)"], ...stats.categories.map((c): XCell[] => [c.category, c.qty, c.revenue, c.share])] })
@@ -272,6 +305,9 @@ export default function ManagerReports({ navigate }: { navigate: (p: Page) => vo
     { key: "g", header: "Doanh thu", sort: (b) => b.grossRevenue, render: (b) => formatVND(b.grossRevenue) },
     { key: "a", header: "TB/đơn", sort: (b) => b.averageOrderValue, render: (b) => formatVND(b.averageOrderValue) },
     { key: "s", header: "Tỷ trọng", sort: (b) => b.revenueShare, render: (b) => <Share value={b.revenueShare} /> },
+    ...(labor.data?.available
+      ? [{ key: "l", header: "Nhân sự / doanh thu", sort: (b: BranchRevenue) => ratioPct(labor.data?.byBranch.get(b.branchId) ?? 0, b.grossRevenue) ?? -1, render: (b: BranchRevenue) => { const c = labor.data?.byBranch.get(b.branchId); return c === null || c === undefined ? "—" : pctText(ratioPct(c, b.grossRevenue)) } }]
+      : []),
     ...(compare && chainPrev.data
       ? [{ key: "c", header: "So kỳ trước", sort: (b: BranchRevenue) => pctChange(b.grossRevenue, chainPrev.data.branches.find((x) => x.branchId === b.branchId)?.grossRevenue ?? 0) ?? 9999, render: (b: BranchRevenue) => changeText(b.grossRevenue, chainPrev.data.branches.find((x) => x.branchId === b.branchId)?.grossRevenue ?? 0) }]
       : []),
@@ -280,6 +316,7 @@ export default function ManagerReports({ navigate }: { navigate: (p: Page) => vo
   const revenueVs = vsPrevious(totals?.grossRevenue ?? 0, prevTotals?.grossRevenue)
   const ordersVs = vsPrevious(totals?.orders ?? 0, prevTotals?.orders)
   const aovVs = vsPrevious(totals?.averageOrderValue ?? 0, prevTotals?.averageOrderValue)
+  const cupsPerOrder = stats && (totals?.orders ?? 0) > 0 ? Math.round((stats.products.reduce((n, p) => n + p.qty, 0) / (totals?.orders ?? 1)) * 10) / 10 : null
   const cancelHint = stats ? `${String(stats.cancelled.rate).replace(".", ",")}% tổng số đơn` : undefined
 
   return (
@@ -289,10 +326,9 @@ export default function ManagerReports({ navigate }: { navigate: (p: Page) => vo
       uc={brand ? "UC-23" : "UC-36"}
       eyebrow="Theo dõi"
       title="Báo cáo"
-      subtitle={brand ? "Doanh thu toàn chuỗi và từng chi nhánh." : "Doanh thu, hình thức thanh toán và giờ cao điểm của chi nhánh."}
       action={
         <div className="flex flex-wrap gap-2 print:hidden">
-          <Button variant="secondary" loading={exportCsv.isPending} onClick={() => exportCsv.mutate()}>Xuất CSV</Button>
+          <Button variant="secondary" loading={exportCsv.isPending} onClick={() => exportCsv.mutate()}>Xuất Excel</Button>
           <Button variant="secondary" disabled={!totals} onClick={exportExcel}>Xuất Excel</Button>
           <Button variant="secondary" onClick={() => window.print()}>In / Lưu PDF</Button>
         </div>
@@ -317,13 +353,22 @@ export default function ManagerReports({ navigate }: { navigate: (p: Page) => vo
       </div>
       <p className="mb-4 hidden text-sm text-text-secondary print:block">{scopeName} · {from} đến {to}</p>
 
-      <div className="mb-8 grid grid-cols-2 gap-4 xl:grid-cols-5">
+      <div className="mb-8 grid grid-cols-2 gap-4 lg:grid-cols-4">
         <KpiCard label="Doanh thu" value={formatVND(totals?.grossRevenue ?? 0)} hint={revenueVs?.text ?? `${totals?.paidOrders ?? 0} đơn đã trả`} tone={revenueVs?.tone} />
         <KpiCard label="Số đơn" value={String(totals?.orders ?? 0)} hint={ordersVs?.text ?? `${totals?.paidOrders ?? 0} đơn đã trả`} tone={ordersVs?.tone} />
         <KpiCard label="Giá trị đơn TB" value={formatVND(totals?.averageOrderValue ?? 0)} hint={aovVs?.text} tone={aovVs?.tone} />
         <KpiCard label="Đơn hủy" value={stats ? String(stats.cancelled.orders) : "…"} hint={cancelHint} tone={stats && stats.cancelled.rate >= 10 ? "warn" : "neutral"} />
         <KpiCard label="Giảm giá" value={stats ? formatVND(stats.discount.amount) : "…"} hint={stats ? `${stats.discount.orders} đơn dùng mã` : undefined} />
+        <KpiCard label="Số ly mỗi đơn" value={cupsPerOrder === null ? "…" : String(cupsPerOrder).replace(".", ",")} />
+        {laborCost !== null && <KpiCard label="Chi phí nhân sự" value={formatVND(laborCost)} hint={`${pctText(ratioPct(laborCost, totals?.grossRevenue ?? 0))} doanh thu`} tone={(ratioPct(laborCost, totals?.grossRevenue ?? 0) ?? 0) >= 35 ? "warn" : "neutral"} />}
       </div>
+
+      {fin && (
+        <div className="mb-6 grid gap-6 lg:grid-cols-2">
+          <RevenueBreakdown finance={fin} laborCost={laborCost} />
+          <Card><h2 className="mb-4 font-serif text-lg text-text-primary">Doanh thu theo thứ trong tuần</h2><WeekdayChart finance={fin} /></Card>
+        </div>
+      )}
 
       {showChain ? (
         <QueryBoundary query={chain}>
@@ -340,6 +385,11 @@ export default function ManagerReports({ navigate }: { navigate: (p: Page) => vo
               </Card>
               <Card><h2 className="mb-3 font-serif text-lg text-text-primary">Doanh thu theo chi nhánh</h2><BranchChart rows={r.branches} /></Card>
               <DataTable rows={r.branches} rowKey={(b) => b.branchId} columns={chainColumns} emptyTitle="Chưa có dữ liệu trong khoảng này" />
+              <div className="grid gap-6 lg:grid-cols-2">
+                <div className="lg:col-span-2"><h2 className="mb-3 font-serif text-lg text-text-primary">Hình thức thanh toán</h2><Methods rows={chainMethods.data ?? []} /></div>
+                <Card><h2 className="mb-4 font-serif text-lg text-text-primary">Giờ cao điểm</h2>{chainHours.data ? <PeakHours rows={chainHours.data} peak={[...chainHours.data].filter((h) => h.orders > 0).sort((a, b) => b.orders - a.orders || a.hour - b.hour).slice(0, 3)} open={openHours} /> : <EmptyState title="Chưa có đơn" />}</Card>
+                {fin && <Card><h2 className="mb-4 font-serif text-lg text-text-primary">Loại đơn</h2><OrderTypeSales rows={fin.orderTypes} /></Card>}
+              </div>
               <p className="text-xs text-text-secondary">Bấm tên chi nhánh để xem biểu đồ theo ngày, giờ cao điểm và hình thức thanh toán của chi nhánh đó.</p>
             </div>
           )}
@@ -358,8 +408,8 @@ export default function ManagerReports({ navigate }: { navigate: (p: Page) => vo
                 <RevenueTrend days={r.days} previousDays={compare ? branchPrev.data?.days : undefined} from={from} to={to} granularity={granularity} />
               </Card>
               <div className="lg:col-span-2"><h2 className="mb-3 font-serif text-lg text-text-primary">Hình thức thanh toán</h2><Methods rows={r.paymentMethods} /></div>
-              <Card><h2 className="mb-4 font-serif text-lg text-text-primary">Giờ cao điểm</h2><PeakHours rows={r.hours} peak={r.peakHours} /></Card>
-              <Card><h2 className="mb-4 font-serif text-lg text-text-primary">Loại đơn</h2><OrderTypes rows={r.orderTypes} /></Card>
+              <Card><h2 className="mb-4 font-serif text-lg text-text-primary">Giờ cao điểm</h2><PeakHours rows={r.hours} peak={r.peakHours} open={openHours} /></Card>
+              <Card><h2 className="mb-4 font-serif text-lg text-text-primary">Loại đơn</h2>{fin ? <OrderTypeSales rows={fin.orderTypes} /> : <OrderTypes rows={r.orderTypes} />}</Card>
             </div>
           )}
         </QueryBoundary>
@@ -369,10 +419,8 @@ export default function ManagerReports({ navigate }: { navigate: (p: Page) => vo
         <QueryBoundary query={insights}>
           {() => stats && (
             <>
-              <div className="grid gap-6 lg:grid-cols-2">
-                <Card><h2 className="mb-4 font-serif text-lg text-text-primary">Món bán chạy</h2><TopProducts stats={stats} /></Card>
-                <div><h2 className="mb-3 font-serif text-lg text-text-primary">Doanh thu theo danh mục</h2><Categories stats={stats} /></div>
-              </div>
+              <Card><h2 className="mb-4 font-serif text-lg text-text-primary">Món bán chạy</h2><TopProducts stats={stats} /></Card>
+              <div><h2 className="mb-3 font-serif text-lg text-text-primary">Doanh thu theo danh mục</h2><Categories stats={stats} /></div>
               <DiscountAndCancel stats={stats} />
             </>
           )}

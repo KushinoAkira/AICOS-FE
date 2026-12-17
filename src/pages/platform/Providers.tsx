@@ -7,7 +7,7 @@ import { platformApi, type PaymentProvider, type ProviderInput } from "../../lib
 import { PlatformPage } from "./PlatformPage"
 
 const SUPPORTED = [
-  { code: "Mock", name: "Giả lập (giả lập)" },
+  { code: "Mock", name: "Giả lập" },
   { code: "VietQR", name: "VietQR" },
   { code: "Momo", name: "MoMo" },
   { code: "ZaloPay", name: "ZaloPay" },
@@ -53,7 +53,7 @@ export default function PlatformProviders({ navigate }: { navigate: (p: Page) =>
   const close = () => { setEditing(null); setAdding(null) }
 
   return (
-    <PlatformPage page="platform-providers" navigate={navigate} uc="UC-08" title="Cổng thanh toán" subtitle="Chọn cổng khách dùng để thanh toán. Cổng Giả lập chỉ giả lập, các cổng khác chạy Sandbox. Khóa bí mật không bao giờ được hiển thị lại.">
+    <PlatformPage page="platform-providers" navigate={navigate} uc="UC-08" title="Cổng thanh toán">
       <QueryBoundary query={providers}>
         {(rows) => {
           const active = rows.filter((p) => p.enabled)
@@ -62,9 +62,9 @@ export default function PlatformProviders({ navigate }: { navigate: (p: Page) =>
             <>
               <div className="mb-4">
                 {active.length > 0
-                  ? <Banner tone="success">Khách đang thanh toán qua: {active.map((p) => `${p.name} (${p.mode === "mock" ? "Mock" : "Sandbox"})`).join(", ")}.</Banner>
+                  ? <Banner tone="success">Khách đang thanh toán qua: {active.map((p) => `${p.name} (${p.mode === "mock" ? "Giả lập" : "Thử nghiệm"})`).join(", ")}.</Banner>
                   : <Banner tone="warn">Chưa bật cổng nào: khách không thể thanh toán trực tuyến.</Banner>}
-                <p className="mt-2 text-xs text-text-secondary">Với cổng khác Giả lập, từng thương hiệu cần khai báo tài khoản nhận tiền ở trang Cổng thanh toán của mình thì khách của thương hiệu đó mới thấy cổng này.</p>
+                <p className="mt-2 text-xs text-text-secondary">Thương hiệu cần khai báo tài khoản nhận tiền thì khách mới thấy cổng này.</p>
               </div>
               {missing.length > 0 && (
                 <div className="mb-4 flex flex-wrap items-center gap-2">
@@ -83,10 +83,10 @@ export default function PlatformProviders({ navigate }: { navigate: (p: Page) =>
                       <StatusPill tone={p.enabled ? "success" : "neutral"}>{p.enabled ? "Đang bật" : "Đang tắt"}</StatusPill>
                     </div>
                     <dl className="mt-4 space-y-3 text-sm">
-                      <div className="flex items-center justify-between"><dt className="text-text-secondary">Chế độ</dt><dd className="text-text-primary">{p.mode === "mock" ? "Mock" : "Sandbox"}</dd></div>
+                      <div className="flex items-center justify-between"><dt className="text-text-secondary">Chế độ</dt><dd className="text-text-primary">{p.mode === "mock" ? "Giả lập" : "Thử nghiệm"}</dd></div>
                       {p.code !== "Mock" && <>
                         <div className="flex items-center justify-between gap-3"><dt className="text-text-secondary">Mã đơn vị nhận tiền</dt><dd className="truncate text-text-primary">{p.merchantId || "Chưa có"}</dd></div>
-                        <div className="flex items-center justify-between"><dt className="text-text-secondary">Khóa API</dt><dd className="font-mono text-text-primary">{p.hasApiKey ? p.apiKeyHint ?? "••••" : "Chưa có"}</dd></div>
+                        <div className="flex items-center justify-between"><dt className="text-text-secondary">Khóa kết nối</dt><dd className="font-mono text-text-primary">{p.hasApiKey ? p.apiKeyHint ?? "••••" : "Chưa có"}</dd></div>
                         <div className="flex items-center justify-between"><dt className="text-text-secondary">Khóa bí mật</dt><dd className="font-mono text-text-primary">{p.hasSecretKey ? "••••••••" : "Chưa có"}</dd></div>
                       </>}
                       <div className="flex items-center justify-between">
@@ -120,8 +120,8 @@ export default function PlatformProviders({ navigate }: { navigate: (p: Page) =>
           <Field label="Tên hiển thị" value={draft.displayName} onChange={(e) => set("displayName", e.target.value)} />
           {!isMock && <>
             <Field label="Mã đơn vị nhận tiền" autoComplete="off" value={draft.merchantId} onChange={(e) => set("merchantId", e.target.value)} />
-            <Field label="Địa chỉ gọi lại" hint="Không bắt buộc." autoComplete="off" value={draft.callbackUrl} onChange={(e) => set("callbackUrl", e.target.value)} />
-            <Field label="Khóa API" hint={editing?.hasApiKey ? "Để trống nếu giữ khóa hiện tại." : "Cần có trước khi bật cổng."} type="password" autoComplete="new-password" value={draft.apiKey} onChange={(e) => set("apiKey", e.target.value)} />
+            <Field label="Địa chỉ nhận thông báo" hint="Không bắt buộc." autoComplete="off" value={draft.callbackUrl} onChange={(e) => set("callbackUrl", e.target.value)} />
+            <Field label="Khóa kết nối" hint={editing?.hasApiKey ? "Để trống nếu giữ khóa hiện tại." : "Cần có trước khi bật cổng."} type="password" autoComplete="new-password" value={draft.apiKey} onChange={(e) => set("apiKey", e.target.value)} />
             <Field label="Khóa bí mật" hint={editing?.hasSecretKey ? "Để trống nếu giữ khóa hiện tại." : "Cần có trước khi bật cổng."} type="password" autoComplete="new-password" value={draft.secretKey} onChange={(e) => set("secretKey", e.target.value)} />
           </>}
         </div>

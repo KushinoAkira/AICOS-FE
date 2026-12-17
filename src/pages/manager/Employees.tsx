@@ -4,7 +4,9 @@ import type { Page } from "../../App"
 import { PageFrame } from "../../components/PageFrame"
 import { Banner, Button, ConfirmDialog, DataTable, Field, Modal, QueryBoundary, Select, StatusPill, type Column } from "../../components/ui"
 import { useAuth } from "../../context/AuthContext"
+import { TempPasswordField } from "../../components/TempPasswordField"
 import { useToast } from "../../context/ToastContext"
+import { generateTempPassword } from "../../lib/password"
 import { usersApi, type ApiRole, type UserDto } from "../../lib/api/identity"
 import { employeeApi, type ContractType, type Employee } from "../../lib/api/manage"
 import { formatDate, formatVND } from "../../lib/format"
@@ -47,7 +49,7 @@ export default function ManagerEmployees({ navigate }: { navigate: (p: Page) => 
   const open = (row: Row | "new") => {
     setError(null)
     setEditing(row)
-    setForm(row === "new" ? EMPTY : {
+    setForm(row === "new" ? { ...EMPTY, password: generateTempPassword() } : {
       fullName: row.employee?.fullName ?? row.user.fullName, email: row.user.email, phone: row.user.phone ?? "", password: "", role: row.user.role,
       position: row.employee?.position ?? "", hireDate: row.employee?.hireDate ?? "", contractType: row.employee?.contractType ?? "FullTime",
       pay: payOf(row.employee),
@@ -124,7 +126,7 @@ export default function ManagerEmployees({ navigate }: { navigate: (p: Page) => 
   ]
 
   return (
-    <PageFrame page="manager-staff" navigate={navigate} uc="UC-27" eyebrow="Nhân sự" title="Nhân sự" subtitle="Tài khoản và hồ sơ pha chế, thu ngân của chi nhánh." action={<Button onClick={() => open("new")}>Thêm nhân sự</Button>}>
+    <PageFrame page="manager-staff" navigate={navigate} uc="UC-27" eyebrow="Nhân sự" title="Nhân sự" action={<Button onClick={() => open("new")}>Thêm nhân sự</Button>}>
       <QueryBoundary query={users}>{() => <DataTable rows={rows} rowKey={(r) => r.user.id} columns={columns} emptyTitle="Chi nhánh chưa có nhân sự" />}</QueryBoundary>
 
       <Modal open={!!editing} title={editing === "new" ? "Thêm nhân sự" : "Sửa nhân sự"} onClose={() => setEditing(null)} footer={<><Button variant="secondary" onClick={() => setEditing(null)}>Hủy</Button><Button loading={save.isPending} onClick={submit}>Lưu</Button></>}>
@@ -135,7 +137,7 @@ export default function ManagerEmployees({ navigate }: { navigate: (p: Page) => 
             <Field label="Email" type="email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} />
             <Field label="Số điện thoại" value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} />
           </div>
-          {editing === "new" && <Field label="Mật khẩu tạm" type="password" autoComplete="new-password" hint="Nhân viên đổi mật khẩu khi đăng nhập lần đầu." value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} />}
+          {editing === "new" && <TempPasswordField value={form.password} onChange={(password) => setForm({ ...form, password })} />}
           <div className="grid gap-3 sm:grid-cols-2">
             <Select
               label="Vai trò"
@@ -158,7 +160,7 @@ export default function ManagerEmployees({ navigate }: { navigate: (p: Page) => 
           </div>
           <Field
             label={form.contractType === "FullTime" ? "Lương cơ bản (₫/tháng)" : "Đơn giá giờ (₫/giờ)"}
-            hint={form.contractType === "FullTime" ? "Lương tháng chia cho số ngày công chuẩn, nhân số ngày công hưởng lương. Để trống thì tính theo lương ngày chung của thương hiệu." : "Để trống thì tính theo đơn giá giờ chung của thương hiệu."}
+            hint={form.contractType === "FullTime" ? "Để trống để dùng mức chung của thương hiệu." : "Để trống để dùng mức chung của thương hiệu."}
             inputMode="numeric" value={form.pay} onChange={(e) => setForm({ ...form, pay: e.target.value.replace(/[^\d.]/g, "") })}
           />
           <div className="grid gap-3 sm:grid-cols-2">

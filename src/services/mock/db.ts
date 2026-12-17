@@ -116,7 +116,7 @@ export function findUserByEmailInTenant(email: string, tenantSlug: string | null
 
 export const users: UserDto[] = [
   user("u1", "Quản trị nền tảng", "admin@aicos.local", "SystemAdmin", null),
-  user("u2", "Chủ chuỗi Demo", "brand@aicos.local", "BrandAdmin", null),
+  user("u2", "Chủ chuỗi Dùng thử", "brand@aicos.local", "BrandAdmin", null),
   user("u3", "Quản lý Quận 1", "manager@aicos.local", "BranchManager", BRANCH_Q1),
   user("u4", "Pha chế Minh", "warehouse@aicos.local", "Barista", BRANCH_Q1),
   user("u5", "Thu ngân Lan", "cashier@aicos.local", "Cashier", BRANCH_Q1),
@@ -133,7 +133,7 @@ export const users: UserDto[] = [
   user("u19", "Thu ngân Quận 3", "cashier.q3@caphenha.local", "Cashier", BRANCH_Q3),
   user("u2b", "Chủ Trà Sữa Mây", "brand@aicos.local", "BrandAdmin", null),
   user("u3b", "QL Chi nhánh Mây", "manager@aicos.local", "BranchManager", BRANCH_MAY),
-  user("u6", "Khách hàng Demo", "customer@aicos.local", "Customer", null),
+  user("u6", "Khách hàng Dùng thử", "customer@aicos.local", "Customer", null),
   user("u7", "Nguyễn Văn Khách", "khach@demo.local", "Customer", null),
 ]
 

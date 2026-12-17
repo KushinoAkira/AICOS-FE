@@ -42,9 +42,6 @@ export function CashierMoneyShiftPanel() {
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <h2 className="font-serif text-lg text-text-primary">Ca thu ngân (két tiền)</h2>
-          <p className="mt-1 text-sm text-text-secondary">
-            Mở két lúc đầu ca và kiểm đếm lúc kết ca. QR được báo cáo riêng theo chi nhánh, không cộng vào két.
-          </p>
         </div>
         <Button
           variant={openShift ? "secondary" : "primary"}
@@ -58,7 +55,7 @@ export function CashierMoneyShiftPanel() {
 
       {shifts.isError && (
         <Banner>
-          Backend chưa bật ca thu ngân (CashierShifts) — thao tác bàn vẫn bình thường, phần két tạm ẩn.
+          Chưa có dữ liệu két.
         </Banner>
       )}
 
@@ -99,7 +96,6 @@ export function CashierMoneyShiftPanel() {
             ) : (
               <EmptyState
                 title="Chưa mở ca thu ngân"
-                description="Mở ca để theo dõi tiền mặt và kiểm đếm. Điều kiện thu tiền mặt do máy chủ xác nhận."
               />
             )}
 
@@ -197,9 +193,6 @@ function OpenShiftModal({ open, onClose, onDone }: { open: boolean; onClose: () 
       }
     >
       <div className="space-y-4">
-        <p className="text-sm text-text-secondary">
-          Đếm tiền mặt trong két và xác nhận. Số này là mốc để đối soát khi kết ca.
-        </p>
         <Field
           label="Tiền mặt đầu ca (₫)"
           inputMode="numeric"

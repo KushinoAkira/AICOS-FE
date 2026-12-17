@@ -92,7 +92,7 @@ export default function CustomerRegister({ navigate }: Props) {
   return (
     <CustomerAuthLayout
       title={protectOrphans("Một tài khoản, mọi quán trên AICOS")}
-      subtitle={protectOrphans("Đăng ký miễn phí — đặt mang đi, gọi món tại bàn và tích điểm theo từng thương hiệu.")}
+     
       footer={
         <p className="mt-8 text-center text-sm text-text-secondary">
           Đã có tài khoản?{" "}

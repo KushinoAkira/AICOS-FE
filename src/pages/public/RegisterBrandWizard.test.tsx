@@ -48,7 +48,6 @@ describe("RegisterBrandWizard", () => {
     open()
 
     await user.click(await screen.findByRole("button", { name: /Gói Quán/ }))
-    await user.click(screen.getByRole("button", { name: "Tiếp tục" }))
     expect(screen.getByLabelText<HTMLInputElement>("Mã thương hiệu").value).toBe("")
     await fillForm(user)
     expect(screen.getByLabelText<HTMLInputElement>("Mã thương hiệu").value).toBe("ca-phe-sai-gon")
@@ -73,7 +72,6 @@ describe("RegisterBrandWizard", () => {
     open()
 
     await user.click(await screen.findByRole("button", { name: /Gói Quán/ }))
-    await user.click(screen.getByRole("button", { name: "Tiếp tục" }))
     await fillForm(user)
     await user.click(screen.getByRole("button", { name: "Tiếp tục thanh toán" }))
 
@@ -90,7 +88,6 @@ describe("RegisterBrandWizard", () => {
     open()
 
     await user.click(await screen.findByRole("button", { name: /Gói Thử/ }))
-    await user.click(screen.getByRole("button", { name: "Tiếp tục" }))
     await fillForm(user)
     await user.click(screen.getByRole("button", { name: "Gửi đăng ký" }))
 

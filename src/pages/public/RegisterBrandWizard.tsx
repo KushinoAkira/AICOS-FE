@@ -308,8 +308,8 @@ export default function RegisterBrandWizard({ navigate, onConsult, initialPlanId
             <div role="status" className="py-8 text-center">
               <h2 className="type-title text-2xl text-text-primary">Đã nhận đăng ký</h2>
               <p className="type-body mt-3 text-text-secondary">
-                {needsPayment ? "AICOS đã nhận được phí gói. " : ""}Chúng tôi sẽ duyệt đăng ký của <strong>{form.brandName.trim()}</strong> và gửi email tới <strong>{form.email.trim()}</strong>.
-                Sau khi được duyệt, bạn đăng nhập bằng email và mật khẩu vừa tạo.
+                {needsPayment ? "Phí gói đã được thu qua payOS. " : ""}Chúng tôi sẽ duyệt đăng ký của <strong>{form.brandName.trim()}</strong> và gửi email tới <strong>{form.email.trim()}</strong>.
+                {needsPayment ? "Sau khi AICOS duyệt và ghi nhận khoản thanh toán, bạn đăng nhập được bằng email và mật khẩu vừa tạo. Nếu chưa vào được, hãy chờ thêm ít phút hoặc liên hệ AICOS." : "Sau khi được duyệt, bạn đăng nhập bằng email và mật khẩu vừa tạo."}
               </p>
               <div className="mt-6 flex flex-wrap justify-center gap-3">
                 <Button variant="secondary" onClick={() => navigate("landing")}>Về trang chủ</Button>

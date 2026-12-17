@@ -67,6 +67,7 @@ export default function PlatformTenants({ navigate }: { navigate: (p: Page) => v
   })
 
   const planList = plans.data ?? []
+  const paidViaPayOs = (t: Tenant) => !!t.paymentClaimReference?.startsWith("payos:")
   const columns: Column<Tenant>[] = [
     { key: "name", header: "Thương hiệu", sort: (t) => t.name, render: (t) => <div className="flex items-center gap-3">{t.logoUrl ? <img src={t.logoUrl} alt="" className="h-9 w-9 shrink-0 rounded-[10px] border border-border object-contain" /> : <span aria-hidden className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[10px] bg-sand font-serif text-clay">{t.name.charAt(0)}</span>}<div><p className="font-medium text-text-primary">{t.name}</p><p className="text-xs text-text-secondary">Mã: {t.slug}</p>{t.applicantEmail && <p className="text-xs text-text-secondary">{t.applicantName} · {t.applicantEmail}{t.applicantPhone ? ` · ${t.applicantPhone}` : ""}</p>}{t.rejectReason && <p className="text-xs text-state-danger">Lý do từ chối: {t.rejectReason}</p>}{(t.status === "Pending" || t.status === "AwaitingPayment") && t.requestedPlanId && <p className="text-xs text-clay">Chọn gói {PLAN_NAME(planList, t.requestedPlanId)} trên bảng giá{t.paymentClaimReference ? ` · báo đã thanh toán, mã ${t.paymentClaimReference}` : ""}</p>}</div></div> },
     {
@@ -78,7 +79,7 @@ export default function PlatformTenants({ navigate }: { navigate: (p: Page) => v
           : <span className="text-text-secondary">Chưa có</span>,
     },
     { key: "branches", header: "Chi nhánh", sort: (t) => t.branchCount, render: (t) => t.branchCount },
-    { key: "status", header: "Trạng thái", render: (t) => <StatusPill tone={STATUS_TONE[t.status]}>{STATUS_LABEL[t.status]}</StatusPill> },
+    { key: "status", header: "Trạng thái", render: (t) => <div className="flex flex-col items-start gap-1"><StatusPill tone={STATUS_TONE[t.status]}>{STATUS_LABEL[t.status]}</StatusPill>{paidViaPayOs(t) && (t.status === "Pending" || t.status === "AwaitingPayment") && <span className="text-xs text-text-secondary">{t.status === "AwaitingPayment" ? "Đã thu qua payOS, chờ ghi nhận" : "Đã thu phí gói qua payOS"}</span>}</div> },
     { key: "created", header: "Tạo ngày", sort: (t) => t.createdAtUtc, render: (t) => formatDate(t.createdAtUtc) },
     {
       key: "actions", header: "", className: "text-right",
@@ -102,13 +103,16 @@ export default function PlatformTenants({ navigate }: { navigate: (p: Page) => v
     <PlatformPage page="platform-tenants" navigate={navigate} uc="UC-05" title="Quản lý thương hiệu" action={<Button onClick={() => setWizard(true)}>Tạo thương hiệu</Button>}>
       <QueryBoundary query={tenants}>{(rows) => {
         const pending = rows.filter((t) => t.status === "Pending").length
-        const unpaid = rows.filter((t) => t.status === "AwaitingPayment").length
+        const waiting = rows.filter((t) => t.status === "AwaitingPayment")
+        const unpaid = waiting.length
+        const collected = waiting.filter(paidViaPayOs).length
         const rank = (t: Tenant) => (t.status === "Pending" ? 0 : t.status === "AwaitingPayment" ? 1 : 2)
         const sorted = [...rows].sort((a, b) => rank(a) - rank(b))
         return (
           <>
             {pending > 0 && <div className="mb-4"><Banner tone="warn">{pending} thương hiệu mới đăng ký đang chờ bạn duyệt.</Banner></div>}
-            {unpaid > 0 && <div className="mb-4"><Banner tone="warn">{unpaid} thương hiệu chưa thanh toán gói nên chưa đăng nhập được. Ghi nhận thanh toán ở mục Đăng ký để mở thương hiệu.</Banner></div>}
+            {collected > 0 && <div className="mb-4"><Banner tone="warn">{collected} thương hiệu đã thu phí gói qua payOS nhưng chưa được ghi nhận nên chủ quán chưa đăng nhập được. Vào mục Đăng ký, bấm Ghi nhận thanh toán (mã payOS được điền sẵn) để mở thương hiệu.</Banner></div>}
+            {unpaid - collected > 0 && <div className="mb-4"><Banner tone="warn">{unpaid - collected} thương hiệu chưa thanh toán gói nên chưa đăng nhập được. Ghi nhận thanh toán ở mục Đăng ký để mở thương hiệu.</Banner></div>}
             <DataTable rows={sorted} rowKey={(t) => t.id} columns={columns} emptyTitle="Chưa có thương hiệu nào" />
           </>
         )
@@ -133,7 +137,7 @@ export default function PlatformTenants({ navigate }: { navigate: (p: Page) => v
         open={!!action}
         danger={action?.status !== "Active"}
         title={action ? `${verb(action)} ${action.tenant.name}?` : ""}
-        message={approving ? "Thương hiệu chuyển sang Chờ thanh toán (gói chủ quán đã chọn được gán luôn). Chủ quán đăng nhập được sau khi bạn ghi nhận thanh toán ở mục Đăng ký." : action?.status === "Rejected" ? "Lý do sẽ được gửi tới email của chủ quán." : suspending ? "Tạm ngưng sẽ chặn đăng nhập, gọi món tại bàn và đặt mang đi của toàn bộ thương hiệu này." : action?.status === "Closed" ? "Đóng thương hiệu là hành động khó hoàn tác." : "Thương hiệu sẽ hoạt động trở lại."}
+        message={approving ? (action?.tenant && paidViaPayOs(action.tenant) ? "Thương hiệu chuyển sang Chờ thanh toán dù phí gói đã thu qua payOS (gói chủ quán đã chọn được gán luôn). Chủ quán đăng nhập được sau khi bạn bấm Ghi nhận thanh toán ở mục Đăng ký; mã payOS được điền sẵn." : "Thương hiệu chuyển sang Chờ thanh toán (gói chủ quán đã chọn được gán luôn). Chủ quán đăng nhập được sau khi bạn ghi nhận thanh toán ở mục Đăng ký.") : action?.status === "Rejected" ? "Lý do sẽ được gửi tới email của chủ quán." : suspending ? "Tạm ngưng sẽ chặn đăng nhập, gọi món tại bàn và đặt mang đi của toàn bộ thương hiệu này." : action?.status === "Closed" ? "Đóng thương hiệu là hành động khó hoàn tác." : "Thương hiệu sẽ hoạt động trở lại."}
         requireReason={action?.status === "Rejected" || action?.status === "Closed"}
         reason={reason}
         onReason={setReason}

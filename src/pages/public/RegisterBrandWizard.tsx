@@ -1,6 +1,5 @@
 import { useEffect, useRef, useState } from "react"
 import { useMutation, useQuery } from "@tanstack/react-query"
-import { QRCodeSVG } from "qrcode.react"
 import type { Page } from "../../App"
 import { PublicPage } from "../../components/PublicChrome"
 import { PasswordMeter } from "../../components/PasswordStrength"
@@ -47,6 +46,8 @@ export default function RegisterBrandWizard({ navigate, onConsult, initialPlanId
   const plans = useQuery({ queryKey: ["public", "plans"], queryFn: publicApi.plans, retry: 1 })
   const plan: Plan | undefined = plans.data?.find((p) => p.id === planId)
   const needsPayment = (plan?.monthlyFee ?? 0) > 0
+  // payOS sends the payer back here after paying; the form and the password are in the first tab, so this tab only says so.
+  const returnedFromPayOs = typeof window !== "undefined" && new URLSearchParams(window.location.search).has("planPayment")
 
   useEffect(() => { window.scrollTo(0, 0) }, [step])
 
@@ -62,9 +63,24 @@ export default function RegisterBrandWizard({ navigate, onConsult, initialPlanId
     onSuccess: () => { forgetPayment(); setStep("done") },
   })
 
+  // The payOS page opens in a second tab: this tab keeps the form (and the password) and waits for the money. The blank tab is opened
+  // inside the click, so the browser does not block it, and sent to the payOS link once that exists.
+  const payTab = useRef<Window | null>(null)
+  const openPayTab = () => {
+    try { payTab.current = window.open("", "_blank") } catch { payTab.current = null }
+  }
+  const sendPayTab = (p: PlanPayment | null) => {
+    const tab = payTab.current
+    payTab.current = null
+    if (!tab || tab.closed) return
+    if (p && !p.demo) tab.location.href = p.checkoutUrl
+    else tab.close()
+  }
+
   const createPayment = useMutation({
     mutationFn: (id: string) => publicApi.createPlanPayment(id),
-    onSuccess: (p, id) => { savePayment(id, p); setPayment(p) },
+    onSuccess: (p, id) => { savePayment(id, p); setPayment(p); sendPayTab(p) },
+    onError: () => sendPayTab(null),
   })
 
   const simulate = useMutation({ mutationFn: (reference: string) => publicApi.simulatePlanPaid(reference) })
@@ -98,8 +114,9 @@ export default function RegisterBrandWizard({ navigate, onConsult, initialPlanId
     }
     sent.current = false
     register.reset()
+    openPayTab()
     const saved = readSavedPayment(planId)
-    if (saved) setPayment(saved)
+    if (saved) { setPayment(saved); sendPayTab(saved) }
     else { setPayment(null); createPayment.mutate(planId) }
     setStep("pay")
   }
@@ -110,6 +127,7 @@ export default function RegisterBrandWizard({ navigate, onConsult, initialPlanId
     sent.current = false
     register.reset()
     setPayment(null)
+    openPayTab()
     createPayment.mutate(planId)
   }
 
@@ -124,6 +142,9 @@ export default function RegisterBrandWizard({ navigate, onConsult, initialPlanId
           {step === "plan" && (
             <div>
               <h2 className="font-serif text-xl">Chọn gói dịch vụ</h2>
+              {returnedFromPayOs && (
+                <Banner tone="success">Đã ghi nhận bước thanh toán. Hãy quay lại tab đăng ký trước đó để hoàn tất. Tab này có thể đóng.</Banner>
+              )}
               {plans.isError && <Banner>Chưa tải được danh sách gói. Hãy tải lại trang.</Banner>}
               <ul className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
                 {(plans.data ?? []).map((p) => {
@@ -227,38 +248,34 @@ export default function RegisterBrandWizard({ navigate, onConsult, initialPlanId
               )}
 
               {payment && state !== "failed" && (
-                <div className="mt-4 grid gap-6 sm:grid-cols-[240px_1fr]">
-                  <div className="mx-auto rounded-[12px] border border-border bg-white p-3 shadow-sm" data-testid="plan-qr">
-                    <QRCodeSVG
-                      value={payment.qrPayload || payment.checkoutUrl}
-                      size={216}
-                      marginSize={2}
-                      aria-label={`Mã QR chuyển khoản ${formatVND(payment.amount)}`}
-                    />
-                  </div>
-                  <div className="space-y-3 text-sm">
-                    <p>Quét mã bằng ứng dụng ngân hàng và chuyển đúng <b>{formatVND(payment.amount)}</b>. Nội dung chuyển khoản đã có sẵn trong mã.</p>
-                    {state === "paid" ? (
-                      <Banner tone="success">{register.isError ? "Đã nhận tiền." : "Đã nhận tiền. Đang gửi đăng ký…"}</Banner>
-                    ) : (
-                      <p role="status" className="text-text-secondary">Đang chờ tiền về — trang tự cập nhật, không cần tải lại.</p>
-                    )}
-                    {payment.demo && state !== "paid" && (
-                      <div className="rounded-[10px] bg-sand p-3">
-                        <p>Máy này chưa cấu hình payOS nên đang ở chế độ dùng thử.</p>
-                        <Button variant="secondary" className="mt-2" loading={simulate.isPending} onClick={() => simulate.mutate(payment.reference)}>
-                          Giả lập đã chuyển tiền
-                        </Button>
-                      </div>
-                    )}
-                    <p>
-                      <a href={payment.checkoutUrl} target="_blank" rel="noreferrer" className="underline underline-offset-2">Mở trang thanh toán payOS</a>
-                      {" "}nếu không quét được mã.
-                    </p>
-                    <p className="text-text-secondary">
-                      Giữ nguyên trang này cho đến khi đăng ký xong. Mã có hiệu lực đến {new Date(payment.expiresAtUtc).toLocaleTimeString("vi-VN", { hour: "2-digit", minute: "2-digit" })}.
-                    </p>
-                  </div>
+                <div className="mt-4 space-y-4 text-sm" data-testid="plan-pay">
+                  <p>
+                    Phí gói là <b>{formatVND(payment.amount)}</b>. Trang thanh toán payOS đã mở ở tab mới, hãy chuyển khoản tại đó. Tab này giữ thông tin của bạn và tự cập nhật khi tiền về.
+                  </p>
+                  <a
+                    href={payment.checkoutUrl}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="inline-flex min-h-11 items-center justify-center rounded-full bg-terracotta px-6 text-sm font-semibold text-white hover:opacity-90"
+                  >
+                    Mở trang thanh toán payOS
+                  </a>
+                  {state === "paid" ? (
+                    <Banner tone="success">{register.isError ? "Đã nhận tiền." : "Đã nhận tiền. Đang gửi đăng ký…"}</Banner>
+                  ) : (
+                    <p role="status" className="text-text-secondary">Đang chờ tiền về — trang tự cập nhật, không cần tải lại.</p>
+                  )}
+                  {payment.demo && state !== "paid" && (
+                    <div className="rounded-[10px] bg-sand p-3">
+                      <p>Máy này chưa cấu hình payOS nên đang ở chế độ dùng thử.</p>
+                      <Button variant="secondary" className="mt-2" loading={simulate.isPending} onClick={() => simulate.mutate(payment.reference)}>
+                        Giả lập đã chuyển tiền
+                      </Button>
+                    </div>
+                  )}
+                  <p className="text-text-secondary">
+                    Giữ nguyên trang này cho đến khi đăng ký xong. Mã có hiệu lực đến {new Date(payment.expiresAtUtc).toLocaleTimeString("vi-VN", { hour: "2-digit", minute: "2-digit" })}.
+                  </p>
                 </div>
               )}
 

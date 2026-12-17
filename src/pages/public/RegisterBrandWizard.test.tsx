@@ -37,11 +37,13 @@ beforeEach(() => { sessionStorage.clear(); window.scrollTo = vi.fn() })
 afterEach(() => { cleanup(); vi.restoreAllMocks() })
 
 describe("RegisterBrandWizard", () => {
-  it("shows the transfer QR for a paid plan and registers by itself once the payment arrived", async () => {
+  it("sends the payer to the payOS page in a second tab and registers by itself once the payment arrived", async () => {
     vi.spyOn(publicApi, "plans").mockResolvedValue([plan({})])
     const create = vi.spyOn(publicApi, "createPlanPayment").mockResolvedValue(paymentLink)
     vi.spyOn(publicApi, "planPaymentStatus").mockResolvedValue({ reference: paymentLink.reference, status: "paid", amount: 490_000 })
     const register = vi.spyOn(publicApi, "registerBrand").mockResolvedValue({ code: "ca-phe-sai-gon", message: "ok" })
+    const tab = { closed: false, location: { href: "" }, close: vi.fn() }
+    const openTab = vi.spyOn(window, "open").mockReturnValue(tab as unknown as Window)
     const user = userEvent.setup()
     open()
 
@@ -53,6 +55,8 @@ describe("RegisterBrandWizard", () => {
     await user.click(screen.getByRole("button", { name: "Tiếp tục thanh toán" }))
 
     await waitFor(() => expect(create).toHaveBeenCalledWith("p1"))
+    expect(openTab).toHaveBeenCalledTimes(1)
+    await waitFor(() => expect(tab.location.href).toBe("https://pay.payos.vn/web/x"))
     await waitFor(() => expect(register).toHaveBeenCalledTimes(1))
     expect(register.mock.calls[0]![0]).toMatchObject({ planId: "p1", paymentReference: "9007199254000001", code: "ca-phe-sai-gon", email: "chu@cafe.vn" })
     expect(await screen.findByText("Đã nhận đăng ký")).toBeTruthy()
@@ -64,6 +68,7 @@ describe("RegisterBrandWizard", () => {
     vi.spyOn(publicApi, "createPlanPayment").mockResolvedValue(paymentLink)
     vi.spyOn(publicApi, "planPaymentStatus").mockResolvedValue({ reference: paymentLink.reference, status: "pending", amount: 490_000 })
     const register = vi.spyOn(publicApi, "registerBrand").mockResolvedValue({ code: "x", message: "ok" })
+    vi.spyOn(window, "open").mockReturnValue({ closed: false, location: { href: "" }, close: vi.fn() } as unknown as Window)
     const user = userEvent.setup()
     open()
 
@@ -73,7 +78,7 @@ describe("RegisterBrandWizard", () => {
     await user.click(screen.getByRole("button", { name: "Tiếp tục thanh toán" }))
 
     expect(await screen.findByText(/Đang chờ tiền về/)).toBeTruthy()
-    expect(screen.getByTestId("plan-qr")).toBeTruthy()
+    expect(screen.getByRole("link", { name: "Mở trang thanh toán payOS" }).getAttribute("href")).toBe("https://pay.payos.vn/web/x")
     expect(register).not.toHaveBeenCalled()
   })
 

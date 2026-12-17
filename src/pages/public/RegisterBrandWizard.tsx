@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react"
 import { useMutation, useQuery } from "@tanstack/react-query"
 import type { Page } from "../../App"
 import { PublicPage } from "../../components/PublicChrome"
+import PlanCards from "../../components/PlanCards"
 import { PasswordMeter } from "../../components/PasswordStrength"
 import { Banner, Button, Field, PasswordField } from "../../components/ui"
 import { ApiError } from "../../lib/api/http"
@@ -133,7 +134,7 @@ export default function RegisterBrandWizard({ navigate, onConsult, initialPlanId
 
   return (
     <PublicPage navigate={navigate} uc="UC-05">
-      <div className="mx-auto max-w-5xl px-4 py-12 sm:px-8">
+      <div className="mx-auto max-w-6xl px-4 py-12 sm:px-8">
         <h1 className="type-title text-4xl text-text-primary">Đăng ký quán trên AICOS</h1>
 
         <div className="mt-8"><StepBar step={step} paid={needsPayment || !plan} /></div>
@@ -141,35 +142,14 @@ export default function RegisterBrandWizard({ navigate, onConsult, initialPlanId
         <section aria-label="Đăng ký quán" className="mt-6 rounded-[16px] border border-border bg-surface p-6">
           {step === "plan" && (
             <div>
-              <h2 className="font-serif text-xl">Chọn gói dịch vụ</h2>
+              <h2 className="font-serif text-2xl">Chọn gói dịch vụ</h2>
+              <p className="mt-1 text-sm text-text-secondary">Bắt đầu bằng gói phù hợp với quy mô quán. Bạn có thể nâng cấp bất cứ lúc nào.</p>
               {returnedFromPayOs && (
                 <Banner tone="success">Đã ghi nhận bước thanh toán. Hãy quay lại tab đăng ký trước đó để hoàn tất. Tab này có thể đóng.</Banner>
               )}
               {plans.isError && <Banner>Chưa tải được danh sách gói. Hãy tải lại trang.</Banner>}
-              <ul className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-                {(plans.data ?? []).map((p) => {
-                  const on = planId === p.id
-                  return (
-                    <li key={p.id}>
-                      <button
-                        type="button"
-                        aria-pressed={on}
-                        onClick={() => setPlanId(p.id)}
-                        className={`h-full w-full rounded-[12px] border-2 bg-surface p-4 text-left transition-colors ${on ? "border-terracotta" : "border-border hover:border-text-secondary"}`}
-                      >
-                        <span className="block font-medium text-text-primary">{p.name}</span>
-                        <span className="mt-1 block text-lg font-semibold">{p.monthlyFee > 0 ? `${formatVND(p.monthlyFee)}/tháng` : "Miễn phí"}</span>
-                        <span className="mt-1 block text-sm text-text-secondary">
-                          Tối đa {p.maxBranches || "không giới hạn"} chi nhánh · {p.maxUsers || "không giới hạn"} tài khoản nhân sự
-                        </span>
-                        {p.description && <span className="mt-1 block text-sm text-text-secondary">{p.description}</span>}
-                      </button>
-                    </li>
-                  )
-                })}
-              </ul>
+              <PlanCards plans={plans.data ?? []} onPick={(id) => { setPlanId(id); setStep("info") }} />
               <div className="mt-6 flex flex-wrap items-center gap-3">
-                <Button onClick={() => setStep("info")} disabled={!plan} className="min-h-11">Tiếp tục</Button>
                 <Button variant="secondary" onClick={onConsult} className="min-h-11">Cần tư vấn trước? Gửi yêu cầu để AICOS gọi lại</Button>
               </div>
             </div>

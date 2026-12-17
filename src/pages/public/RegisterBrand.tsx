@@ -93,7 +93,7 @@ function ConsultForm({ navigate, onRegister }: { navigate: (p: Page) => void; on
           <button type="button" className="underline underline-offset-2" onClick={onRegister}>Muốn tự đăng ký và thanh toán ngay?</button>
         </p>
 
-        <div className="mt-10 grid gap-8 lg:grid-cols-[1fr_320px]">
+        <div className="mt-10 max-w-3xl">
           <section aria-label="Biểu mẫu đăng ký tư vấn" className="rounded-[16px] border border-border bg-surface p-6">
             {send.isSuccess ? (
               <div role="status" className="py-8 text-center">
@@ -176,37 +176,6 @@ function ConsultForm({ navigate, onRegister }: { navigate: (p: Page) => void; on
               </form>
             )}
           </section>
-
-          <aside aria-label="Các gói dịch vụ" className="rounded-[16px] bg-sand p-6">
-            <h2 className="font-serif text-xl">Các gói dịch vụ</h2>
-            <p className="mt-1 text-sm text-text-secondary">
-              Chọn gói bạn quan tâm (không bắt buộc). Thanh toán và mở tài khoản sau khi AICOS liên hệ và thống nhất.
-            </p>
-            <ul className="mt-4 space-y-3">
-              {(plans.data ?? []).map((p) => {
-                const on = form.planId === p.id
-                return (
-                  <li key={p.id}>
-                    <button
-                      type="button"
-                      aria-pressed={on}
-                      onClick={() => set("planId", on ? undefined : p.id)}
-                      disabled={send.isSuccess}
-                      className={`w-full rounded-[12px] border-2 bg-surface p-3 text-left transition-colors ${on ? "border-terracotta" : "border-transparent hover:border-border"}`}
-                    >
-                      <span className="flex items-center justify-between gap-2">
-                        <span className="font-medium text-text-primary">{p.name}</span>
-                        {on && <span className="text-xs font-medium text-terracotta">Quan tâm</span>}
-                      </span>
-                      <span className="block text-sm text-text-secondary">
-                        {formatVND(p.monthlyFee)}/tháng · tối đa {p.maxBranches} chi nhánh
-                      </span>
-                    </button>
-                  </li>
-                )
-              })}
-            </ul>
-          </aside>
         </div>
       </div>
     </PublicPage>

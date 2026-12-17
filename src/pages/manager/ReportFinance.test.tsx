@@ -29,9 +29,15 @@ describe("ReportFinance", () => {
     expect(screen.queryByText(/đã thu tiền rồi hủy/)).toBeNull()
   })
 
+  it("names an order type that has no name", () => {
+    render(<OrderTypeSales rows={[{ orderType: "", orders: 1, revenue: 122_000 }]} />)
+    expect(screen.getByText("Chưa rõ loại")).toBeTruthy()
+  })
+
   it("lists revenue and share per order type, and renders the weekday chart", () => {
     render(<><OrderTypeSales rows={finance.orderTypes} /><WeekdayChart finance={finance} /></>)
     expect(screen.getByText("Tại chỗ")).toBeTruthy()
-    expect(screen.getByText(/63,3%/)).toBeTruthy()
+    expect(screen.getByText("63,3%")).toBeTruthy()
+    expect(screen.getByText("Mang đi")).toBeTruthy()
   })
 })

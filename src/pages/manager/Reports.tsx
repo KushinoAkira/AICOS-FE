@@ -10,6 +10,7 @@ import { branchesApi } from "../../lib/api/identity"
 import { addDays, payrollApi, PAYMENT_METHOD_LABEL, reportApi, today, type BranchRevenue, type ChainReport, type DayRevenue, type HourCount, type MethodRevenue, type ReportInsights } from "../../lib/api/manage"
 import { formatVND, formatVNDShort } from "../../lib/format"
 import { pctText, ratioPct, weekdayRows } from "../../lib/financeMath"
+import { TopProducts } from "./ReportProducts"
 import { ORDER_TYPE_LABEL, OrderTypeSales, RevenueBreakdown, WeekdayChart } from "./ReportFinance"
 import { bucketDays, changeText, pctChange, previousRange, type Granularity } from "../../lib/reportMath"
 import { downloadXlsx, type Cell as XCell, type Sheet } from "../../lib/xlsx"
@@ -132,29 +133,6 @@ function OrderTypes({ rows }: { rows: { orderType: string; orders: number }[] })
         </li>
       ))}
     </ul>
-  )
-}
-
-function TopProducts({ stats }: { stats: ReportInsights }) {
-  const best = stats.products.slice(0, 8)
-  const slow = stats.products.length > 8 ? [...stats.products].reverse().slice(0, 5) : []
-  if (best.length === 0) return <EmptyState title="Chưa có món nào được bán" />
-  return (
-    <div className="space-y-5">
-      <ol className="space-y-2 text-sm">
-        {best.map((p, i) => (
-          <li key={`${p.name}-${i}`} className="flex justify-between gap-3"><span className="text-text-primary">{i + 1}. {p.name}</span><span className="text-text-secondary">{p.qty} ly · {formatVND(p.revenue)}</span></li>
-        ))}
-      </ol>
-      {slow.length > 0 && (
-        <div>
-          <h3 className="mb-2 text-xs font-medium uppercase tracking-wide text-text-secondary">Bán chậm nhất</h3>
-          <ul className="space-y-2 text-sm">
-            {slow.map((p, i) => <li key={`${p.name}-${i}`} className="flex justify-between gap-3"><span className="text-text-primary">{p.name}</span><span className="text-text-secondary">{p.qty} ly · {formatVND(p.revenue)}</span></li>)}
-          </ul>
-        </div>
-      )}
-    </div>
   )
 }
 
@@ -432,10 +410,8 @@ export default function ManagerReports({ navigate }: { navigate: (p: Page) => vo
         <QueryBoundary query={insights}>
           {() => stats && (
             <>
-              <div className="grid gap-6 lg:grid-cols-2">
-                <Card><h2 className="mb-4 font-serif text-lg text-text-primary">Món bán chạy</h2><TopProducts stats={stats} /></Card>
-                <div><h2 className="mb-3 font-serif text-lg text-text-primary">Doanh thu theo danh mục</h2><Categories stats={stats} /></div>
-              </div>
+              <Card><h2 className="mb-4 font-serif text-lg text-text-primary">Món bán chạy</h2><TopProducts stats={stats} /></Card>
+              <div><h2 className="mb-3 font-serif text-lg text-text-primary">Doanh thu theo danh mục</h2><Categories stats={stats} /></div>
               <DiscountAndCancel stats={stats} />
             </>
           )}

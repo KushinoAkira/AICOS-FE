@@ -407,7 +407,7 @@ export default function StaffEntry({ navigate }: Props) {
 
       {env.demo && DEMO_STAFF().length > 0 && (
         <div className="mt-8 border-t border-border pt-5">
-          <p className="mb-3 text-xs font-medium uppercase tracking-wide text-text-secondary">Tài khoản demo</p>
+          <p className="mb-3 text-xs font-medium uppercase tracking-wide text-text-secondary">Tài khoản dùng thử</p>
           <p className="mb-3 text-xs text-text-secondary">
             Đồng bộ máy quầy Windows — mật khẩu {env.demoPassword || "Brand@12345"}. Cũng đăng nhập được bằng mã:{" "}
             <span className="font-medium text-text-primary">NV1024</span> thu ngân ·{" "}

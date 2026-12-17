@@ -98,17 +98,17 @@ export default function CashierSplitDraft({ navigate }: { navigate: (p: Page, pa
     >
       {!session.data && <EmptyState title="Chưa có phiên" description="Mở bàn có đơn trước." />}
       {session.data && !bill.data?.billId && bill.isFetched && (
-        <Banner>Cần hóa đơn phiên (Payments) để tách nháp. Thu theo đơn vẫn dùng được ở màn Bill.</Banner>
+        <Banner>Cần hóa đơn phiên (Thanh toán) để tách nháp. Thu theo đơn vẫn dùng được ở màn Hóa đơn.</Banner>
       )}
       <QueryBoundary query={plan}>
         {(view) => {
           if (view.unavailable) {
-            return <Banner>{view.unavailableMessage ?? "Chưa bật SplitBill."}</Banner>
+            return <Banner>{view.unavailableMessage ?? "Chưa bật Tách hóa đơn."}</Banner>
           }
           return (
             <div className="grid gap-6 lg:grid-cols-2">
               <section className="rounded-[16px] border border-border bg-surface p-5">
-                <h2 className="font-serif text-lg text-text-primary">Dòng trên bill</h2>
+                <h2 className="font-serif text-lg text-text-primary">Dòng trên hóa đơn</h2>
                 {view.paymentBlockedReason && <p className="mt-2 text-sm text-text-secondary">{view.paymentBlockedReason}</p>}
                 <ul className="mt-4 space-y-3">
                   {view.lines.map((l) => (

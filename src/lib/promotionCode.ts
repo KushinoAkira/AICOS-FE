@@ -31,7 +31,7 @@ const VOUCHER_MESSAGES: Record<string, string> = {
   "voucher.min_order_not_met": "Đơn chưa đạt giá trị tối thiểu để dùng mã này.",
   "voucher.wrong_branch": "Mã này không dùng được ở chi nhánh này.",
   "voucher.sign_in_required": "Đăng nhập để dùng mã giảm giá tại bàn.",
-  "voucher.not_yours": "Mã này thuộc tài khoản khác. Hãy đăng nhập đúng tài khoản đã nhận voucher.",
+  "voucher.not_yours": "Mã này thuộc tài khoản khác. Hãy đăng nhập đúng tài khoản đã nhận mã giảm giá.",
 }
 
 /** True when the server refused the order because of its voucher. */
@@ -54,7 +54,7 @@ export function orderErrorMessage(e: ErrorLike, sentCode = ""): string {
     return "Bàn chưa có phiên phục vụ hợp lệ. Thử đặt lại — hệ thống sẽ mở phiên qua mã QR bàn."
   }
   if (e.code === "qr.session_changed") return "Phiên bàn đã đổi hoặc đóng. Tải lại và đặt món lại."
-  if (e.code === "billing.session_frozen") return "Bill phiên đang khóa thu tiền — không thêm/sửa đơn được."
+  if (e.code === "billing.session_frozen") return "Hóa đơn phiên đang khóa thu tiền — không thêm/sửa đơn được."
   return e.message
 }
 

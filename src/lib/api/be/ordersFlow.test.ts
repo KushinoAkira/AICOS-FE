@@ -187,8 +187,8 @@ describe("tables and counter orders", () => {
     routes["POST /orders"] = () => beOrder({ type: "Takeaway" })
     expect((await beOrdersApi.placeCounter([], "X")).channel).toBe("takeaway")
     await beOrdersApi.placeKiosk([], { branchId: "b1", memberId: "m1" })
-    expect(calls.at(-1)!.body).toMatchObject({ branchId: "b1", customerId: "m1", note: "Gọi tại kiosk" })
-    routes["GET /orders"] = () => [beOrder({ note: "Gọi tại kiosk" })]
+    expect(calls.at(-1)!.body).toMatchObject({ branchId: "b1", customerId: "m1", note: "Gọi tại máy gọi món" })
+    routes["GET /orders"] = () => [beOrder({ note: "Gọi tại máy gọi món" })]
     expect(Array.isArray(await beOrdersApi.kioskQueue())).toBe(true)
     routes["POST /customers/vouchers/validate"] = () => ({ discount: 5_000, amountToPay: 45_000 })
     expect(await beOrdersApi.previewVoucher("x", 50_000)).toEqual({ code: "x", orderAmount: 50_000, discount: 5_000, amountToPay: 45_000 })

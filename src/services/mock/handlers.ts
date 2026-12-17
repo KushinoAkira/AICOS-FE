@@ -234,7 +234,7 @@ export const handlers = [
     return ok({ ...issueSession(user), activeBrandCode: brand.slug, tenantSlug: brand.slug })
   }),
   http.post("*/api/v1/identity/auth/google", () =>
-    problem(422, "Đăng nhập Google không có trong bản demo.", { code: "auth.google_not_configured" })),
+    problem(422, "Đăng nhập Google không có trong bản dùng thử.", { code: "auth.google_not_configured" })),
 
   // ---- branch selection at sign-in (BR-05 / BR-12) ----
   http.get("*/api/v1/identity/auth/my-branches", ({ request }) => {
@@ -421,14 +421,14 @@ export const handlers = [
     if (db.tenants.some((t) => t.slug === slugCheck)) return problem(409, "Mã định danh đã tồn tại", { code: "slug_taken" })
     const created: Tenant = { id: `t${db.tenants.length + 1}`, name: b.name, slug: slugCheck, planId: b.planId, status: "Active", branchCount: 0, createdAtUtc: new Date().toISOString() }
     db.tenants.push(created)
-    db.audit.unshift({ id: `a${Date.now()}`, at: created.createdAtUtc, actor: "admin@aicos.local", action: "Tạo tenant", target: `${b.name} (Brand Admin: ${b.adminEmail})` })
+    db.audit.unshift({ id: `a${Date.now()}`, at: created.createdAtUtc, actor: "admin@aicos.local", action: "Tạo thương hiệu", target: `${b.name} (Brand Admin: ${b.adminEmail})` })
     return ok(created)
   }),
   http.patch("*/api/v1/platform/tenants/:id/status", async ({ params, request }) => {
     const denied = denyUnless(request, PLATFORM_ADMIN)
     if (denied) return denied
     const t = db.tenants.find((x) => x.id === params.id)
-    if (!t) return problem(404, "Không tìm thấy tenant")
+    if (!t) return problem(404, "Không tìm thấy thương hiệu")
     const b = (await request.json()) as { status: Tenant["status"]; reason?: string }
     const wasPending = t.status === "Pending"
     if (wasPending && b.status !== "Active" && b.status !== "Rejected") return problem(409, "Đăng ký đang chờ duyệt: chỉ có thể duyệt hoặc từ chối")
@@ -436,7 +436,7 @@ export const handlers = [
     t.status = b.status
     if (b.status === "Rejected") t.rejectReason = b.reason?.trim()
     if (wasPending && b.status === "Active") db.subscriptions.push({ id: `s${db.subscriptions.length + 1}`, tenantId: t.id, tenantName: t.name, planId: t.planId, status: "Active", paymentStatus: "Unpaid", renewsAtUtc: new Date(Date.now() + 14 * 86_400_000).toISOString(), overdueDays: 0 })
-    db.audit.unshift({ id: `a${Date.now()}`, at: new Date().toISOString(), actor: "admin@aicos.local", action: b.status === "Rejected" ? "Từ chối đăng ký" : wasPending ? "Duyệt đăng ký" : b.status === "Suspended" ? "Tạm ngưng tenant" : b.status === "Closed" ? "Đóng tenant" : "Kích hoạt tenant", target: `${t.name}${b.reason ? ` · ${b.reason}` : ""}` })
+    db.audit.unshift({ id: `a${Date.now()}`, at: new Date().toISOString(), actor: "admin@aicos.local", action: b.status === "Rejected" ? "Từ chối đăng ký" : wasPending ? "Duyệt đăng ký" : b.status === "Suspended" ? "Tạm ngưng thương hiệu" : b.status === "Closed" ? "Đóng thương hiệu" : "Kích hoạt thương hiệu", target: `${t.name}${b.reason ? ` · ${b.reason}` : ""}` })
     return ok(t)
   }),
   http.get("*/api/v1/platform/plans", ({ request }) => {
@@ -561,8 +561,8 @@ function mockToppings(): CatalogTopping[] {
 
 function mockSaveTopping(id: string | null, body: CatalogToppingInput) {
   const label = body.label?.trim() ?? ""
-  if (label.length < 2) return problem(422, "Tên topping cần ít nhất 2 ký tự")
-  if (!(body.priceDelta >= 0)) return problem(422, "Giá topping không được âm")
+  if (label.length < 2) return problem(422, "Tên món thêm cần ít nhất 2 ký tự")
+  if (!(body.priceDelta >= 0)) return problem(422, "Giá món thêm không được âm")
   const all = mockToppings()
   if (all.some((t) => toppingKey(t.label) === toppingKey(label) && t.id !== id)) {
     return problem(409, `Topping "${label}" đã có trong danh mục`)
@@ -643,7 +643,7 @@ export const brandHandlers = [
     const denied = denyUnless(request, BRAND_STAFF)
     if (denied) return denied
     const branchId = branchFromRequest(request)
-    if (!branchId) return problem(422, "Chọn chi nhánh trước khi publish")
+    if (!branchId) return problem(422, "Chọn chi nhánh trước khi công bố")
     let n = 0
     for (const p of bdb.products) {
       if (p.branchId !== branchId) continue
@@ -776,7 +776,7 @@ export const brandHandlers = [
     const denied = denyUnless(request, BRAND_STAFF)
     if (denied) return denied
     const b = (await request.json()) as VoucherInput
-    if (bdb.vouchers.some((v) => v.code === b.code.toUpperCase())) return problem(409, "Mã voucher đã tồn tại")
+    if (bdb.vouchers.some((v) => v.code === b.code.toUpperCase())) return problem(409, "Mã giảm giá đã tồn tại")
     if (!(b.value > 0) || (b.kind === "percent" && b.value > 100)) return problem(422, "Giá trị giảm không hợp lệ")
     const created: Voucher = { ...b, code: b.code.toUpperCase(), id: `v${bdb.vouchers.length + 1}`, used: 0, active: true }
     bdb.vouchers.unshift(created)
@@ -784,7 +784,7 @@ export const brandHandlers = [
   }),
   http.delete("*/api/v1/brand/vouchers/:id", ({ params }) => {
     const i = bdb.vouchers.findIndex((x) => x.id === params.id)
-    if (i < 0) return problem(404, "Không tìm thấy voucher")
+    if (i < 0) return problem(404, "Không tìm thấy mã giảm giá")
     if (bdb.vouchers[i]!.used > 0) return problem(409, "Mã đã dùng cho đơn hàng, chỉ tắt được")
     bdb.vouchers.splice(i, 1)
     return new HttpResponse(null, { status: 204 })
@@ -793,7 +793,7 @@ export const brandHandlers = [
     const denied = denyUnless(request, BRAND_STAFF)
     if (denied) return denied
     const v = bdb.vouchers.find((x) => x.id === params.id)
-    if (!v) return problem(404, "Không tìm thấy voucher")
+    if (!v) return problem(404, "Không tìm thấy mã giảm giá")
     v.active = ((await request.json()) as { active: boolean }).active
     return ok(v)
   }),

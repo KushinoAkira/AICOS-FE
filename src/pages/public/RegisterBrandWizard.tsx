@@ -245,7 +245,7 @@ export default function RegisterBrandWizard({ navigate, onConsult, initialPlanId
                     )}
                     {payment.demo && state !== "paid" && (
                       <div className="rounded-[10px] bg-sand p-3">
-                        <p>Máy này chưa cấu hình payOS nên đang ở chế độ demo.</p>
+                        <p>Máy này chưa cấu hình payOS nên đang ở chế độ dùng thử.</p>
                         <Button variant="secondary" className="mt-2" loading={simulate.isPending} onClick={() => simulate.mutate(payment.reference)}>
                           Giả lập đã chuyển tiền
                         </Button>

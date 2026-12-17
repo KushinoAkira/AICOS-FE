@@ -4,7 +4,7 @@ import type { Plan } from "../../lib/api/platform"
 import { quickAsk, type Answer } from "../../lib/quickAsk"
 import { Button } from "../../components/ui"
 
-const EXAMPLES = ["Giá bao nhiêu một tháng?", "Khách có phải tải app không?", "Bao lâu thì dùng được?", "Dữ liệu có an toàn không?"]
+const EXAMPLES = ["Giá bao nhiêu một tháng?", "Khách có phải tải ứng dụng không?", "Bao lâu thì dùng được?", "Dữ liệu có an toàn không?"]
 
 /** "Hỏi nhanh": keyword search over this page's own FAQ and plans (no AI model, answers are the published text). */
 export function QuickAsk({ plans }: { plans: Plan[] }) {

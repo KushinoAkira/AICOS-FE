@@ -154,7 +154,7 @@ export default function CashierOverview({ navigate }: { navigate: (p: Page) => v
             <h2 className="font-serif text-lg text-text-primary">Cơ cấu khoản thu chi nhánh</h2>
             <div className="mt-4">
               {dash.collectionsUnavailable ? (
-                <Banner>Reporting collections chưa bật — không có số liệu khoản thu để hiển thị.</Banner>
+                <Banner>Báo cáo khoản thu chưa bật — không có số liệu khoản thu để hiển thị.</Banner>
               ) : (
                 <CashierPaymentDonut breakdown={{ cash, qr, other }} />
               )}
@@ -179,7 +179,7 @@ export default function CashierOverview({ navigate }: { navigate: (p: Page) => v
               ))}
             </dl>
             {dash.capabilitiesUnavailable && (
-              <p className="mt-3 text-xs text-text-secondary">Backend chưa xác nhận được tính năng của quầy — một số thao tác bị ẩn.</p>
+              <p className="mt-3 text-xs text-text-secondary">Máy chủ chưa xác nhận được tính năng của quầy — một số thao tác bị ẩn.</p>
             )}
           </section>
         </div>

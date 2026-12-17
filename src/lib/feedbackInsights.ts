@@ -408,7 +408,7 @@ export function summarizeFeedbackAnalysis(
   if (unansweredLow.length > 0) {
     findings.push({
       title: `${unansweredLow.length} đánh giá ≤3 sao chưa có câu trả lời của quán`,
-      detail: "Điểm thấp mà im lặng dễ làm khách nghĩ quán không lắng nghe — trả lời công khai trên app của họ.",
+      detail: "Điểm thấp mà im lặng dễ làm khách nghĩ quán không lắng nghe — trả lời công khai trên ứng dụng của họ.",
       quotes: unansweredLow
         .filter((r) => r.comment.trim())
         .slice(0, 3)

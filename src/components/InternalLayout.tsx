@@ -76,14 +76,14 @@ const navMap: Record<StaffRole, NavGroup[]> = {
       item("admin-branches", "Chi nhánh", "building"),
       item("branch-tables", "Bàn & QR", "table"),
       item("branch-floor-plan", "Sơ đồ tầng", "map"),
-      item("kiosk", "Kiosk khách tự gọi", "cup"),
+      item("kiosk", "Máy khách tự gọi món", "cup"),
       item("admin-users", "Tài khoản", "users"),
       item("branch-staff-support", "Hỗ trợ cao điểm", "users"),
     ] },
     { label: "Bán hàng", items: [
       item("manager-menu", "Thực đơn", "menu"),
       item("brand-categories", "Danh mục", "list"),
-      item("brand-toppings", "Topping", "tag"),
+      item("brand-toppings", "Món thêm", "tag"),
       item("brand-pickup", "Khung giờ lấy hàng", "clock"),
       item("brand-promotions", "Khuyến mãi", "tag"),
       item("brand-apriori", "Mua kèm AI", "list"),
@@ -112,7 +112,7 @@ const navMap: Record<StaffRole, NavGroup[]> = {
       item("manager-menu", "Tình trạng món", "menu"),
       item("branch-tables", "Bàn & QR", "table"),
       item("branch-floor-plan", "Sơ đồ tầng", "map"),
-      item("kiosk", "Kiosk khách tự gọi", "cup"),
+      item("kiosk", "Máy khách tự gọi món", "cup"),
       item("branch-pickup", "Khung giờ lấy hàng", "clock"),
     ] },
     { label: "Nhân sự", items: [
@@ -146,7 +146,7 @@ const navMap: Record<StaffRole, NavGroup[]> = {
       item("cashier-overview", "Báo cáo", "chart"),
       item("cashier-payments", "Thanh toán cần xử lý", "card"),
       item("cashier-serve", "Phục vụ và giao món", "cup"),
-      item("kiosk", "Kiosk khách tự gọi", "cup"),
+      item("kiosk", "Máy khách tự gọi món", "cup"),
       item("floor-plan-view", "Sơ đồ tầng", "map"),
       item("my-payslips", "Phiếu lương", "cash"),
     ] },
@@ -208,13 +208,13 @@ export default function InternalLayout({ activePage, navigate, children, headerR
 
   return (
     <div className="flex h-screen overflow-hidden bg-bg-base">
-      <aside aria-label="Menu" className="hidden w-[15.5rem] shrink-0 lg:flex">
+      <aside aria-label="Trình đơn" className="hidden w-[15.5rem] shrink-0 lg:flex">
         <Sidebar role={role} activePage={activePage} navigate={go} />
       </aside>
 
       {drawer && (
-        <div className="fixed inset-0 z-40 flex lg:hidden" role="dialog" aria-modal="true" aria-label="Menu">
-          <button type="button" aria-label="Đóng menu" className="absolute inset-0 bg-ink/35 backdrop-blur-[2px]" onClick={() => setDrawer(false)} />
+        <div className="fixed inset-0 z-40 flex lg:hidden" role="dialog" aria-modal="true" aria-label="Trình đơn">
+          <button type="button" aria-label="Đóng thực đơn" className="absolute inset-0 bg-ink/35 backdrop-blur-[2px]" onClick={() => setDrawer(false)} />
           <div className="relative flex w-72 max-w-[85vw] shadow-xl">
             <Sidebar role={role} activePage={activePage} navigate={go} onClose={() => setDrawer(false)} />
           </div>
@@ -225,7 +225,7 @@ export default function InternalLayout({ activePage, navigate, children, headerR
         <header className="relative z-30 flex shrink-0 items-center justify-between gap-3 border-b border-border/80 bg-bg-base/90 px-4 py-3 backdrop-blur-md sm:px-6 lg:px-8 lg:py-3.5">
           <div className="flex min-w-0 items-center gap-3">
             <button
-              type="button" aria-label="Mở menu" aria-expanded={drawer} onClick={() => setDrawer(true)}
+              type="button" aria-label="Mở thực đơn" aria-expanded={drawer} onClick={() => setDrawer(true)}
               className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[12px] border border-border bg-surface text-espresso lg:hidden"
             >
               <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" aria-hidden><path d="M4 7h16M4 12h16M4 17h16" /></svg>
@@ -441,7 +441,7 @@ function Sidebar({ role, activePage, navigate, onClose }: { role: StaffRole; act
           )}
         </div>
         {onClose && (
-          <button ref={closeRef} type="button" aria-label="Đóng menu" onClick={onClose} className="-mr-2 flex h-10 w-10 items-center justify-center rounded-[10px] text-bg-base/80 hover:bg-white/10">
+          <button ref={closeRef} type="button" aria-label="Đóng thực đơn" onClick={onClose} className="-mr-2 flex h-10 w-10 items-center justify-center rounded-[10px] text-bg-base/80 hover:bg-white/10">
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" aria-hidden><path d="M6 6l12 12M18 6L6 18" /></svg>
           </button>
         )}

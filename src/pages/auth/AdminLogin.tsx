@@ -59,7 +59,7 @@ export default function AdminLogin({ navigate }: Props) {
     <AuthShell
       hero
       title={protectOrphans("Đăng nhập quản trị nền tảng")}
-      subtitle={protectOrphans("Cổng Super Admin — không gắn với thương hiệu nào.")}
+      subtitle={protectOrphans("Cổng Quản trị nền tảng — không gắn với thương hiệu nào.")}
     >
       <form onSubmit={(e) => { e.preventDefault(); void submit() }} className="space-y-4" noValidate>
         {failure?.kind === "network" && (
@@ -84,7 +84,7 @@ export default function AdminLogin({ navigate }: Props) {
         if (!admin) return null
         return (
           <div className="mt-8 border-t border-border pt-5">
-            <p className="mb-3 text-xs font-medium uppercase tracking-wide text-text-secondary">Tài khoản demo</p>
+            <p className="mb-3 text-xs font-medium uppercase tracking-wide text-text-secondary">Tài khoản dùng thử</p>
             <Button
               type="button"
               variant="secondary"

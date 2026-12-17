@@ -126,7 +126,7 @@ async function startSessionBillQr(sessionId: string, provider: string, tableCode
     return charge ? [charge] : []
   } catch (e) {
     if (e instanceof ApiError && (e.status === 503 || e.code === "dependency_unavailable")) {
-      throw new ApiError(503, "PayOS cho hóa đơn phiên chưa sẵn sàng trên server. Thu tiền mặt, hoặc nhờ admin bật PayOS staff bill.", e.code ?? "dependency_unavailable")
+      throw new ApiError(503, "PayOS cho hóa đơn phiên chưa sẵn sàng trên máy chủ. Thu tiền mặt, hoặc nhờ quản trị viên bật PayOS cho hóa đơn của nhân viên.", e.code ?? "dependency_unavailable")
     }
     throw e
   }
@@ -361,7 +361,7 @@ export const beOrdersApi = {
     }
     if (sessionIds.size > 0) {
       if (charges.length === 0) {
-        throw new ApiError(503, "PayOS cho hóa đơn phiên chưa sẵn sàng trên server. Thu tiền mặt, hoặc nhờ admin bật PayOS staff bill.", "dependency_unavailable")
+        throw new ApiError(503, "PayOS cho hóa đơn phiên chưa sẵn sàng trên máy chủ. Thu tiền mặt, hoặc nhờ quản trị viên bật PayOS cho hóa đơn của nhân viên.", "dependency_unavailable")
       }
       return charges
     }
@@ -398,7 +398,7 @@ export const beOrdersApi = {
    * `memberId`: the member's user id, so the order earns points and shows in their history.
    */
   async placeKiosk(lines: LineInput[], opts: { branchId?: string; memberId?: string; promotionCode?: string } = {}): Promise<Order> {
-    return toOrder(rec(await http.post<Raw>("/orders", { ...orderBody("DineIn", null, lines, opts.promotionCode), branchId: opts.branchId || null, customerId: opts.memberId || null, note: "Gọi tại kiosk" })))
+    return toOrder(rec(await http.post<Raw>("/orders", { ...orderBody("DineIn", null, lines, opts.promotionCode), branchId: opts.branchId || null, customerId: opts.memberId || null, note: "Gọi tại máy gọi món" })))
   },
   /** Orders placed at the kiosk that the cashier still has to collect. */
   kioskQueue: async (): Promise<Order[]> => (await listOrders({ paymentStatus: "Unpaid" })).filter(isKioskOrder),
@@ -457,7 +457,7 @@ export const beOrdersApi = {
     // A gateway the platform and the brand have switched on that can be played here (not payOS, which has its own page).
     const methods = toMethods(await http.get<Raw[]>("/payments/merchant-settings/available", { query: { branchId } }))
     const method = methods.find((m) => !HOSTED_GATEWAYS.includes(m.code)) ?? methods[0]
-    if (!method) throw new ApiError(422, "Quán chưa bật cổng thanh toán online.", "payment.no_method")
+    if (!method) throw new ApiError(422, "Quán chưa bật cổng thanh toán trực tuyến.", "payment.no_method")
     const tx = rec(await http.post<Raw>("/payments/transactions", { orderId: id, amount: order.total, providerCode: method.code, branchId }))
     const paid = rec(await http.post<Raw>(`/payments/transactions/${str(tx.id)}/simulate`, { outcome: outcome === "failed" ? "failed" : "success", notify: outcome !== "lost" }))
     // The order hears about the payment through an event, a moment after the gateway answered.

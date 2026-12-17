@@ -101,7 +101,7 @@ export default function Kiosk({ navigate }: { navigate: (p: Page) => void }) {
       <Shell onHoldStart={startHold} onHoldEnd={endHold}>
         <ErrorState
           title={noBranch ? "Tài khoản này chưa gắn chi nhánh" : "Chưa có chi nhánh nào đang mở bán"}
-          description={noBranch ? "Đăng nhập kiosk bằng tài khoản thu ngân hoặc quản lý của một chi nhánh, hoặc tài khoản chủ thương hiệu." : "Chi nhánh của tài khoản này đang tạm ngưng. Kiểm tra ở mục Chi nhánh."}
+          description={noBranch ? "Đăng nhập máy gọi món bằng tài khoản thu ngân hoặc quản lý của một chi nhánh, hoặc tài khoản chủ thương hiệu." : "Chi nhánh của tài khoản này đang tạm ngưng. Kiểm tra ở mục Chi nhánh."}
         />
       </Shell>
     )
@@ -130,7 +130,7 @@ export default function Kiosk({ navigate }: { navigate: (p: Page) => void }) {
             <p className="mt-2 max-w-2xl text-text-secondary">Đồ uống được pha và giao tại chi nhánh này. Giá và món còn bán có thể khác nhau giữa các chi nhánh.</p>
           </div>
           {branchList.isPending ? <LoadingState /> : branchList.isError ? <ErrorState description={branchList.error.message} onRetry={() => void branchList.refetch()} /> : (
-            <BranchPicker branches={allowed} value={branchId} onChange={pickBranch} label="Chi nhánh" hint={allowed.length === 1 ? "Kiosk này đặt món cho chi nhánh của tài khoản đang đăng nhập." : ""} alwaysCards />
+            <BranchPicker branches={allowed} value={branchId} onChange={pickBranch} label="Chi nhánh" hint={allowed.length === 1 ? "Máy gọi món này đặt món cho chi nhánh của tài khoản đang đăng nhập." : ""} alwaysCards />
           )}
           <Button className={`${kioskCta} w-full max-w-md text-base`} disabled={!branchId} disabledReason="Chọn một chi nhánh" onClick={() => setStage("menu")}>
             {branch ? `Gọi món tại ${branch.name}` : "Chọn chi nhánh"}
@@ -254,7 +254,7 @@ function Shell({ children, step = null, onCancel, onHoldStart, onHoldEnd }: { ch
       <header className="border-b border-border/80 bg-surface/95 px-4 py-3.5 backdrop-blur-sm sm:px-8">
         <div className="mx-auto flex max-w-6xl items-center justify-between gap-4">
           <div
-            aria-label="Giữ 2 giây để thoát kiosk (dành cho nhân viên)"
+            aria-label="Giữ 2 giây để thoát máy gọi món (dành cho nhân viên)"
             className="select-none" onPointerDown={onHoldStart} onPointerUp={onHoldEnd} onPointerLeave={onHoldEnd} onContextMenu={(e) => e.preventDefault()}
           >
             <Logo />

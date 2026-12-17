@@ -246,8 +246,8 @@ export const health = (): HealthItem[] => {
 export const revenue: RevenuePoint[] = ["T5", "T6", "T7", "T8", "T9", "T10"].map((month, i) => ({ month, revenue: [4.2, 5.1, 5.9, 6.4, 7.8, 8.2][i] * 1_000_000 }))
 
 export const audit: PlatformAuditEntry[] = [
-  { id: "a1", at: iso(0.1), actor: "admin@aicos.local", action: "Tạm ngưng tenant", target: "Highland Demo" },
+  { id: "a1", at: iso(0.1), actor: "admin@aicos.local", action: "Tạm ngưng thương hiệu", target: "Highland Demo" },
   { id: "a2", at: iso(1), actor: "admin@aicos.local", action: "Đổi gói", target: "Trà Sữa Mây: Starter" },
-  { id: "a3", at: iso(3), actor: "admin@aicos.local", action: "Tạo tenant", target: "Trà Sữa Mây" },
+  { id: "a3", at: iso(3), actor: "admin@aicos.local", action: "Tạo thương hiệu", target: "Trà Sữa Mây" },
   { id: "a4", at: iso(6), actor: "admin@aicos.local", action: "Bật cổng thanh toán", target: "Mock Pay" },
 ]

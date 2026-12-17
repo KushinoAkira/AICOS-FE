@@ -31,11 +31,11 @@ export function BrandLoyalty({ navigate }: P) {
     <PageFrame page="brand-loyalty" navigate={navigate} uc="UC-16" title="Chương trình tích điểm" subtitle="Điểm chỉ được cộng khi đơn hoàn tất và đã thanh toán; đơn hủy/hoàn sẽ đảo điểm.">
       <SettingsForm<LoyaltySettings>
         queryKey={["brand", "loyalty"]} load={brandApi.loyalty} save={brandApi.saveLoyalty}
-        note="Khách đổi điểm thành voucher theo tỷ lệ bên dưới."
+        note="Khách đổi điểm thành mã giảm giá theo tỷ lệ bên dưới."
         fields={[
           { key: "earnPer10k", label: "Điểm cộng cho mỗi 10.000 ₫", kind: "number", suffix: "điểm", min: 0, max: 100 },
-          { key: "redeemPoints", label: "Số điểm cần để đổi 1 voucher", kind: "number", suffix: "điểm", min: 1 },
-          { key: "voucherValue", label: "Giá trị mỗi voucher đổi điểm", kind: "number", suffix: "₫", min: 1000 },
+          { key: "redeemPoints", label: "Số điểm cần để đổi 1 mã giảm giá", kind: "number", suffix: "điểm", min: 1 },
+          { key: "voucherValue", label: "Giá trị mỗi mã giảm giá đổi điểm", kind: "number", suffix: "₫", min: 1000 },
           { key: "expiryMonths", label: "Điểm hết hạn sau", kind: "number", suffix: "tháng", min: 1, max: 60 },
         ]}
       />
@@ -84,12 +84,12 @@ export function BrandPayRules({ navigate }: P) {
 
 export function BrandMerchant({ navigate }: P) {
   return (
-    <PageFrame page="brand-merchant" navigate={navigate} uc="UC-20" title="Thanh toán merchant" subtitle="Thông tin nhận tiền và phương thức thanh toán chấp nhận (mock/sandbox).">
+    <PageFrame page="brand-merchant" navigate={navigate} uc="UC-20" title="Tài khoản nhận tiền" subtitle="Thông tin nhận tiền và phương thức thanh toán chấp nhận (giả lập/thử nghiệm).">
       <SettingsForm<MerchantSettings>
         queryKey={["brand", "merchant"]} load={brandApi.merchant} save={brandApi.saveMerchant}
         fields={[
           { key: "merchantName", label: "Tên hiển thị", kind: "text" },
-          { key: "merchantId", label: "Mã merchant", kind: "text" },
+          { key: "merchantId", label: "Mã đơn vị nhận tiền", kind: "text" },
           { key: "acceptCash", label: "Nhận tiền mặt", kind: "boolean" },
           { key: "acceptQr", label: "Nhận QR / ví điện tử", kind: "boolean" },
         ]}

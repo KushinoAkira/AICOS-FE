@@ -54,7 +54,7 @@ export default function BrandVouchers({ navigate }: { navigate: (p: Page) => voi
     mutationFn: (v: VoucherInput) => (editing
       ? brandApi.updateVoucher(editing.id, { kind: v.kind, value: v.value, minOrder: v.minOrder, expiresAt: v.expiresAt, huntOrders: v.hunt?.orders, huntPerOrder: v.hunt?.perOrder })
       : brandApi.createVoucher(v)),
-    onSuccess: () => { refresh(); showToast(editing ? `Đã lưu voucher ${editing.code}` : "Đã tạo voucher", "success"); setOpen(false); setEditing(null); setForm(emptyForm()) },
+    onSuccess: () => { refresh(); showToast(editing ? `Đã lưu voucher ${editing.code}` : "Đã tạo mã giảm giá", "success"); setOpen(false); setEditing(null); setForm(emptyForm()) },
     onError: (e) => setError(e.message),
   })
   const place = useMutation({
@@ -64,7 +64,7 @@ export default function BrandVouchers({ navigate }: { navigate: (p: Page) => voi
   })
   const allBranches = useMutation({
     mutationFn: () => brandApi.vouchersAllBranches(),
-    onSuccess: (r) => { refresh(); setAllOpen(false); showToast(r.changed ? `Đã cho ${r.changed} voucher dùng ở tất cả chi nhánh` : "Mọi voucher đã dùng được ở tất cả chi nhánh", "success") },
+    onSuccess: (r) => { refresh(); setAllOpen(false); showToast(r.changed ? `Đã cho ${r.changed} voucher dùng ở tất cả chi nhánh` : "Mọi mã giảm giá đã dùng được ở tất cả chi nhánh", "success") },
     onError: (e) => { setAllOpen(false); showToast(e.message, "error") },
   })
   const openEdit = (v: Voucher) => {
@@ -84,7 +84,7 @@ export default function BrandVouchers({ navigate }: { navigate: (p: Page) => voi
   })
   const toggle = useMutation({
     mutationFn: (v: { id: string; active: boolean }) => brandApi.setVoucherActive(v.id, v.active),
-    onSuccess: (_d, v) => { refresh(); showToast(v.active ? "Đã bật lại voucher" : "Đã tắt voucher", "success") },
+    onSuccess: (_d, v) => { refresh(); showToast(v.active ? "Đã bật lại mã giảm giá" : "Đã tắt mã giảm giá", "success") },
     onError: (e) => showToast(e.message, "error"),
   })
 
@@ -137,29 +137,29 @@ export default function BrandVouchers({ navigate }: { navigate: (p: Page) => voi
   ]
 
   return (
-    <PageFrame page="brand-promotions" navigate={navigate} uc="UC-17" eyebrow="Bán hàng" title="Khuyến mãi" subtitle="Voucher hết hạn, hết lượt hoặc sai điều kiện sẽ bị từ chối khi khách áp dụng." action={<div className="flex flex-wrap gap-2"><Button variant="secondary" onClick={() => setAllOpen(true)}>Dùng ở mọi chi nhánh</Button><Button onClick={() => { setEditing(null); setForm(emptyForm()); setError(null); setOpen(true) }}>Tạo voucher</Button></div>}>
-      <QueryBoundary query={vouchers}>{(rows) => <DataTable rows={rows} rowKey={(v) => v.id} columns={columns} emptyTitle="Chưa có voucher nào" />}</QueryBoundary>
+    <PageFrame page="brand-promotions" navigate={navigate} uc="UC-17" eyebrow="Bán hàng" title="Khuyến mãi" subtitle="Mã giảm giá hết hạn, hết lượt hoặc sai điều kiện sẽ bị từ chối khi khách áp dụng." action={<div className="flex flex-wrap gap-2"><Button variant="secondary" onClick={() => setAllOpen(true)}>Dùng ở mọi chi nhánh</Button><Button onClick={() => { setEditing(null); setForm(emptyForm()); setError(null); setOpen(true) }}>Tạo mã giảm giá</Button></div>}>
+      <QueryBoundary query={vouchers}>{(rows) => <DataTable rows={rows} rowKey={(v) => v.id} columns={columns} emptyTitle="Chưa có mã giảm giá nào" />}</QueryBoundary>
       <ConfirmDialog open={!!deleting} danger title={`Xóa voucher ${deleting?.code ?? ""}?`} confirmLabel={remove.isPending ? "Đang xóa…" : "Xóa vĩnh viễn"}
         message={deleting?.hunt
           ? `Voucher săn này sẽ bị xóa vĩnh viễn và khách không lấy thêm được nữa. ${deleting.hunt.claimed ? `${deleting.hunt.claimed} mã khách đã lấy vẫn dùng được.` : ""} Không hoàn tác được.`
-          : deleting?.issuedTo ? `Mã này của ${deleting.issuedTo} sẽ bị xóa vĩnh viễn, khách sẽ không dùng được nữa. Không hoàn tác được.` : "Voucher sẽ bị xóa vĩnh viễn, khách không dùng được nữa. Không hoàn tác được."}
+          : deleting?.issuedTo ? `Mã này của ${deleting.issuedTo} sẽ bị xóa vĩnh viễn, khách sẽ không dùng được nữa. Không hoàn tác được.` : "Mã giảm giá sẽ bị xóa vĩnh viễn, khách không dùng được nữa. Không hoàn tác được."}
         onCancel={() => setDeleting(null)} onConfirm={() => deleting && !remove.isPending && remove.mutate(deleting)} />
-      <ConfirmDialog open={allOpen} title="Cho mọi voucher dùng ở tất cả chi nhánh?" confirmLabel={allBranches.isPending ? "Đang đổi…" : "Áp dụng"}
-        message="Mọi voucher chưa dùng (kể cả mã khách đã lấy) sẽ dùng được ở mọi chi nhánh của thương hiệu. Sau đó vẫn chỉnh từng voucher bằng nút Nơi."
+      <ConfirmDialog open={allOpen} title="Cho mọi mã giảm giá dùng ở tất cả chi nhánh?" confirmLabel={allBranches.isPending ? "Đang đổi…" : "Áp dụng"}
+        message="Mọi mã giảm giá chưa dùng (kể cả mã khách đã lấy) sẽ dùng được ở mọi chi nhánh của thương hiệu. Sau đó vẫn chỉnh từng mã giảm giá bằng nút Nơi."
         onCancel={() => setAllOpen(false)} onConfirm={() => !allBranches.isPending && allBranches.mutate()} />
       <Modal open={!!placing} title={`Voucher ${placing?.code ?? ""} dùng ở đâu?`} onClose={() => setPlacing(null)}
         footer={<><Button variant="secondary" onClick={() => setPlacing(null)}>Hủy</Button><Button loading={place.isPending} onClick={() => placing && place.mutate({ voucher: placing, branchId: placeTo || null })}>Lưu</Button></>}>
         <div className="space-y-3">
           <Select label="Chi nhánh" value={placeTo} onChange={setPlaceTo}
             options={[{ value: "", label: "Tất cả chi nhánh" }, ...(branches.data ?? []).map((b) => ({ value: b.id, label: b.name }))]} />
-          <p className="text-sm text-text-secondary">Khách dùng mã ở chi nhánh khác sẽ bị từ chối. {placing?.hunt ? "Các mã khách đã lấy từ voucher săn này cũng đổi theo." : ""}</p>
+          <p className="text-sm text-text-secondary">Khách dùng mã ở chi nhánh khác sẽ bị từ chối. {placing?.hunt ? "Các mã khách đã lấy từ mã giảm giá săn này cũng đổi theo." : ""}</p>
         </div>
       </Modal>
-      <Modal open={open} title={editing ? `Sửa voucher ${editing.code}` : "Tạo voucher"} onClose={() => setOpen(false)} footer={<><Button variant="secondary" onClick={() => setOpen(false)}>Hủy</Button><Button loading={create.isPending} onClick={submit}>{editing ? "Lưu" : "Tạo"}</Button></>}>
+      <Modal open={open} title={editing ? `Sửa voucher ${editing.code}` : "Tạo mã giảm giá"} onClose={() => setOpen(false)} footer={<><Button variant="secondary" onClick={() => setOpen(false)}>Hủy</Button><Button loading={create.isPending} onClick={submit}>{editing ? "Lưu" : "Tạo"}</Button></>}>
         <div className="space-y-4">
           {error && <Banner>{error}</Banner>}
           {editing && <p className="text-sm text-text-secondary">Mã và loại voucher giữ nguyên. {editing.hunt?.claimed ? `${editing.hunt.claimed} mã khách đã lấy giữ điều kiện cũ.` : ""}</p>}
-          <Field label="Mã voucher" value={form.code} disabled={!!editing} maxLength={form.hunt === "1" ? 25 : 30} placeholder="Ví dụ: GIAM20K, TRADAO10, SAN10DON"
+          <Field label="Mã giảm giá" value={form.code} disabled={!!editing} maxLength={form.hunt === "1" ? 25 : 30} placeholder="Ví dụ: GIAM20K, TRADAO10, SAN10DON"
             onChange={(e) => setForm({ ...form, code: e.target.value.toUpperCase().replace(/\s+/g, "-").replace(/[^A-Z0-9-]/g, "") })}
             hint="Đặt ngắn, dễ nhớ, nói lên ưu đãi: chữ không dấu, số và dấu gạch ngang. Để trống thì hệ thống tự tạo mã." />
           <div className="grid grid-cols-2 gap-3">
@@ -189,7 +189,7 @@ export default function BrandVouchers({ navigate }: { navigate: (p: Page) => voi
                 checked={form.hunt === "1"}
                 onChange={(next) => setForm({ ...form, hunt: next ? "1" : "" })}
               />
-              <span>Cho khách săn voucher này<span className="block text-xs font-normal text-text-secondary">Khách mua đủ số đơn thì bấm "Lấy voucher" trong mục Tích điểm, voucher mới vào "Voucher của bạn".</span></span>
+              <span>Cho khách săn mã giảm giá này<span className="block text-xs font-normal text-text-secondary">Khách mua đủ số đơn thì bấm "Lấy mã giảm giá" trong mục Tích điểm, mã giảm giá mới vào "Mã giảm giá của bạn".</span></span>
             </label>
             {form.hunt === "1" && (
               <div className="mt-3 grid grid-cols-2 gap-3">

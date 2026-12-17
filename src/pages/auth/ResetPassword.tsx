@@ -68,7 +68,7 @@ export default function ResetPassword({ navigate }: Props) {
       setCode("")
       setErrors({})
       setWait(RESEND_SECONDS)
-      showToast("Đã gửi mã mới. Kiểm tra hộp thư (cả mục Spam).", "success")
+      showToast("Đã gửi mã mới. Kiểm tra hộp thư (cả mục thư rác).", "success")
     } catch (err) {
       showToast(err instanceof ApiError ? err.message : "Không thể kết nối máy chủ", "error")
     }

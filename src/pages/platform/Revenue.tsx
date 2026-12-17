@@ -32,7 +32,7 @@ export default function PlatformRevenue({ navigate }: { navigate: (p: Page) => v
   )
 
   return (
-    <PlatformPage page="platform-revenue" navigate={navigate} uc="UC-10" title="Doanh thu nền tảng" subtitle="Chỉ gồm phí đăng ký SaaS. Doanh thu bán hàng của từng thương hiệu không hiển thị ở đây.">
+    <PlatformPage page="platform-revenue" navigate={navigate} uc="UC-10" title="Doanh thu nền tảng" subtitle="Chỉ gồm phí đăng ký dịch vụ. Doanh thu bán hàng của từng thương hiệu không hiển thị ở đây.">
       <div className="mb-6 flex flex-wrap items-end gap-6">
         {monthInputs(from, setFrom, to, setTo, "Kỳ xem:")}
         <label className="flex items-center gap-2 pb-3 text-sm text-text-primary"><Checkbox checked={compare} onChange={setCompare} /> So sánh với kỳ khác</label>
@@ -47,7 +47,7 @@ export default function PlatformRevenue({ navigate }: { navigate: (p: Page) => v
 }
 
 function Report({ a, aLabel, b, bLabel, comparing }: { a: RevenueReport; aLabel: string; b?: RevenueReport; bLabel: string; comparing: boolean }) {
-  if (a.total === 0 && (!b || b.total === 0)) return <EmptyState title="Chưa có doanh thu trong kỳ này" description="Khi ghi nhận thanh toán của tenant, doanh thu sẽ hiện ở đây." />
+  if (a.total === 0 && (!b || b.total === 0)) return <EmptyState title="Chưa có doanh thu trong kỳ này" description="Khi ghi nhận thanh toán của thương hiệu, doanh thu sẽ hiện ở đây." />
   const months = a.byMonth.length || 1
   const payments = a.byPlan.reduce((s, p) => s + p.payments, 0)
   const top = [...a.byPlan].sort((x, y) => y.payments - x.payments || y.amount - x.amount)[0]

@@ -55,7 +55,7 @@ function AiInsightPanel({
   return (
     <StaffPanel
       title="Báo cáo AI cho quản lý"
-      hint="PhoBERT đọc cảm xúc / chủ đề; Knowledge Base F&B gắn issue vận hành, mức nghiêm trọng và đề xuất có bằng chứng cho quản lý & chủ quán."
+      hint="PhoBERT đọc cảm xúc / chủ đề; cơ sở tri thức F&B gắn vấn đề vận hành, mức nghiêm trọng và đề xuất có bằng chứng cho quản lý & chủ quán."
     >
       {loading ? (
         <p className="text-sm text-text-secondary">Đang đọc và tổng hợp góp ý chữ…</p>

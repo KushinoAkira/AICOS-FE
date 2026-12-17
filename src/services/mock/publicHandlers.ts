@@ -97,7 +97,7 @@ export const publicHandlers = [
     if (denied) return denied
     const b = (await request.json()) as { logoUrl?: string; brandColor?: string }
     if (b.brandColor && !/^#[0-9a-fA-F]{6}$/.test(b.brandColor)) return problem(422, "Màu thương hiệu không hợp lệ")
-    if (b.logoUrl && b.logoUrl.length > 700_000) return problem(422, "Logo quá lớn (tối đa 512 KB)")
+    if (b.logoUrl && b.logoUrl.length > 700_000) return problem(422, "Biểu trưng quá lớn (tối đa 512 KB)")
     const slug = tenantSlugOf(userFromRequest(request)!) ?? request.headers.get("x-tenant")
     const t = db.tenantBySlug(slug ?? "") as Tenant | undefined
     if (!t) return problem(404, "Không tìm thấy thương hiệu")

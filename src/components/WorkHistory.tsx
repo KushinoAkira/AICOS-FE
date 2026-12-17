@@ -95,7 +95,7 @@ export function WorkHistory({ shifts, initialType = "all" }: { shifts: Shift[]; 
                 </dl>
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <p className="text-sm text-text-secondary">Tại quán {t.dineIn} · Mang đi {t.takeaway}</p>
-                  <Button variant="secondary" disabled={rows.length === 0} disabledReason="Không có đơn để tải" onClick={download}>Tải file Excel (CSV)</Button>
+                  <Button variant="secondary" disabled={rows.length === 0} disabledReason="Không có đơn để tải" onClick={download}>Tải tệp Excel (CSV)</Button>
                 </div>
                 {rows.length === 0 ? <p className="rounded-[16px] border border-dashed border-border p-8 text-center text-sm text-text-secondary">Không có đơn nào trong khoảng này.</p> : (
                   <div className="overflow-x-auto rounded-[16px] border border-border bg-surface">

@@ -215,7 +215,7 @@ export default function CashierSessionBill({ navigate }: { navigate: (p: Page, p
       uc="UC-28"
       eyebrow="Thu ngân"
       title={`Bill bàn ${tableCode}`}
-      subtitle={bill.data?.mode === "session-bill" ? "Thanh toán theo hóa đơn phiên" : "Thu theo đơn trên bàn (fallback)"}
+      subtitle={bill.data?.mode === "session-bill" ? "Thanh toán theo hóa đơn phiên" : "Thu theo đơn trên bàn (dự phòng)"}
       action={
         <Button variant="secondary" onClick={() => navigate("cashier-table-detail", { tableCode })}>
           Chi tiết bàn
@@ -293,7 +293,7 @@ export default function CashierSessionBill({ navigate }: { navigate: (p: Page, p
                     <ul className="mt-5 divide-y divide-border/80 text-sm">
                       {lines.length === 0 ? (
                         <li className="py-3 text-text-secondary">
-                          {combined ? "Nhóm chưa đặt món — chưa có dòng trên bill." : "Chưa đặt món trên bàn — chưa có dòng trên bill."}
+                          {combined ? "Nhóm chưa đặt món — chưa có dòng trên hóa đơn." : "Chưa đặt món trên bàn — chưa có dòng trên hóa đơn."}
                         </li>
                       ) : (
                         lines.map((l, i) => {
@@ -308,7 +308,7 @@ export default function CashierSessionBill({ navigate }: { navigate: (p: Page, p
                                 <span className="text-text-secondary"> · {l.orderCode}</span>
                                 {options && <span className="mt-0.5 block text-xs text-text-secondary">{options}</span>}
                                 {toppings.length > 0 && (
-                                  <span className="mt-0.5 block text-xs text-text-secondary">Topping: {toppings.join(", ")}</span>
+                                  <span className="mt-0.5 block text-xs text-text-secondary">Món thêm: {toppings.join(", ")}</span>
                                 )}
                               </span>
                               <span className="shrink-0 tabular-nums text-text-primary">{formatVND(l.total)}</span>

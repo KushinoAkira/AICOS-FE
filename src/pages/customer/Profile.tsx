@@ -115,10 +115,10 @@ function PreferencesForm({ initial }: { initial: Preferences }) {
 function VouchersCard() {
   const vouchers = useQuery({ queryKey: ["customer", "vouchers"], queryFn: customerApi.vouchers })
   return (
-    <section aria-label="Voucher của bạn" className={cardCls}>
-      <h2 className="font-serif text-xl text-text-primary">Voucher tại quán này</h2>
+    <section aria-label="Mã giảm giá của bạn" className={cardCls}>
+      <h2 className="font-serif text-xl text-text-primary">Mã giảm giá tại quán này</h2>
       <QueryBoundary query={vouchers}>
-        {(rows) => rows.length === 0 ? <p className="mt-4 text-sm text-text-secondary">Bạn chưa có voucher. Đổi điểm ở mục Tích điểm để nhận voucher.</p> : (
+        {(rows) => rows.length === 0 ? <p className="mt-4 text-sm text-text-secondary">Bạn chưa có mã giảm giá. Đổi điểm ở mục Tích điểm để nhận mã giảm giá.</p> : (
           <ul className="mt-4 space-y-3">
             {rows.map((v) => (
               <li key={v.id} className={`rounded-[12px] border border-border p-3 ${v.usable ? "" : "bg-bg-base opacity-70"}`}>

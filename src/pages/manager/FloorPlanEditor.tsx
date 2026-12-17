@@ -58,7 +58,7 @@ const VISIBLE_TOOLS = TOOLS
 
 function toolHint(tool: EditorTool): string | null {
   if (TABLE_TOOLS.includes(tool)) return "Bấm vào chỗ trống để đặt bàn. Bấm giữ một bàn rồi kéo để đổi chỗ, xong bấm Lưu nháp."
-  if (tool === "wall") return "Bấm từng điểm để vẽ tường · Enter hoặc double-click để kết thúc. (Chưa lưu lên máy chủ.)"
+  if (tool === "wall") return "Bấm từng điểm để vẽ tường · Enter hoặc bấm đúp để kết thúc. (Chưa lưu lên máy chủ.)"
   if (tool === "window") return "Bấm lên sơ đồ để đặt cửa sổ. (Chưa lưu lên máy chủ.)"
   if (DECOR_TOOLS.includes(tool)) return "Bấm lên sơ đồ để đặt. WC / quầy / cửa / cầu thang / khu vực được lưu lên máy chủ."
   if (tool === "pan") return "Kéo để di chuyển khung nhìn (hoặc giữ Alt + kéo)."

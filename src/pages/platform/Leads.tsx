@@ -78,7 +78,7 @@ export default function PlatformLeads({ navigate }: { navigate: (p: Page) => voi
             </div>
             <p className="text-text-secondary">Liên hệ: <a href={`tel:${open.phone ?? ""}`} className="text-clay">{open.phone ?? "không để số"}</a> · <a href={`mailto:${open.email}`} className="text-clay">{open.email}</a></p>
             <label className="block font-medium text-text-primary">Kết quả tư vấn
-              <textarea value={note} maxLength={500} rows={3} onChange={(e) => setNote(e.target.value)} placeholder="Ví dụ: đã gọi, quán 2 chi nhánh, hẹn demo thứ Hai, gợi ý Gói Chuỗi Tiêu Chuẩn" className="mt-1.5 w-full rounded-[10px] border border-border p-3 font-normal" />
+              <textarea value={note} maxLength={500} rows={3} onChange={(e) => setNote(e.target.value)} placeholder="Ví dụ: đã gọi, quán 2 chi nhánh, hẹn dùng thử thứ Hai, gợi ý Gói Chuỗi Tiêu Chuẩn" className="mt-1.5 w-full rounded-[10px] border border-border p-3 font-normal" />
             </label>
           </div>
         )}

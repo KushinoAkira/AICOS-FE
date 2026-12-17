@@ -59,7 +59,7 @@ export default function ShiftTemplates({ navigate }: { navigate: (p: Page) => vo
   function openForm(t: WorkShift | "new") {
     setEditing(t)
     setFormError(null)
-    setForm(t === "new" ? { name: "", startTime: open ?? "", endTime: "", baristas: "0", cashiers: "0" } : { name: t.name, startTime: hhmm(t.startTime), endTime: hhmm(t.endTime), baristas: String(t.baristasNeeded), cashiers: String(t.cashiersNeeded) })
+    setForm(t === "new" ? { name: "", startTime: open ?? "", endTime: "", baristas: "0", cashiers: "0" } : { name: t.name, startTime: hhmm(t.startTime), endTime: hhmm(t.endTime), baristas: String(t.baristasNeeded ?? 0), cashiers: String(t.cashiersNeeded ?? 0) })
   }
   function submit() {
     if (!form.name.trim()) return setFormError("Nhập tên ca")

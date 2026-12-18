@@ -135,13 +135,15 @@ export interface StaffSupportRequest {
   headcount: number
   filledCount: number
   reason: string
+  /** The role the branch is short of. Empty on requests made before the role was asked for: those take either. */
+  role?: "Barista" | "Cashier" | null
   status: StaffSupportStatus
   createdAtUtc: string
   assignments: StaffSupportAssignment[]
 }
 export const staffSupportApi = {
   list: () => http.get<StaffSupportRequest[]>("/workforce/staff-support-requests"),
-  create: (b: { workShiftId: string; workDate: string; headcount: number; reason: string }) => http.post<StaffSupportRequest>("/workforce/staff-support-requests", b),
+  create: (b: { workShiftId: string; workDate: string; headcount: number; reason: string; role: "Barista" | "Cashier" }) => http.post<StaffSupportRequest>("/workforce/staff-support-requests", b),
   assign: (id: string, employeeId: string) => http.post<StaffSupportRequest>(`/workforce/staff-support-requests/${id}/assign`, { employeeId }),
   withdraw: (id: string, assignmentId: string) => http.post<StaffSupportRequest>(`/workforce/staff-support-requests/${id}/assignments/${assignmentId}/withdraw`, {}),
   cancel: (id: string) => http.post<StaffSupportRequest>(`/workforce/staff-support-requests/${id}/cancel`, {}),

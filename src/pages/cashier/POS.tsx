@@ -1,13 +1,14 @@
 import { useMemo, useState } from "react"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import type { Page } from "../../App"
-import { ReceiptModal, type ReceiptData } from "../../components/cashier/ReceiptView"
+import { ReceiptModal, useReceiptBrand, type ReceiptData } from "../../components/cashier/ReceiptView"
 import { CounterDigitalPay } from "../../components/CounterDigitalPay"
 import { OrderComposer, type MenuItem } from "../../components/OrderComposer"
 import { CashTendered } from "../../components/CashTendered"
 import { PageFrame } from "../../components/PageFrame"
 import { Banner, Button, Modal, QueryBoundary } from "../../components/ui"
 import { useAuth } from "../../context/AuthContext"
+import { useActiveBranch } from "../../hooks/useActiveBranch"
 import { useToast } from "../../context/ToastContext"
 import { clusterTables, useSeatingGroups } from "../../hooks/useSeatingGroups"
 import { brandApi } from "../../lib/api/brand"
@@ -21,6 +22,8 @@ const WALK_IN = "__walk-in"
 /** Cashier POS — layout parity with Windows `PosBoard` (bàn | menu+giỏ). Web-only: hàng chờ kiosk. */
 export default function CashierPOS({ navigate }: { navigate: (p: Page, params?: Record<string, string>) => void }) {
   const { user } = useAuth()
+  const brand = useReceiptBrand()
+  const { branch } = useActiveBranch()
   const branchId = user?.branchId ?? DEFAULT_BRANCH
   const qc = useQueryClient()
   const { showToast } = useToast()
@@ -39,8 +42,10 @@ export default function CashierPOS({ navigate }: { navigate: (p: Page, params?: 
 
   function receiptFromOrder(o: Order, methodLabel: string, tendered?: number, change?: number): ReceiptData {
     return {
-      brandName: "Cà phê Nhà",
-      branchName: undefined,
+      ...brand,
+      branchName: branch?.name,
+      address: branch?.address,
+      phone: branch?.phone,
       tableCode: o.tableCode || undefined,
       orderCode: o.code,
       lines: o.lines.map((l) => ({

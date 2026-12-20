@@ -6,7 +6,7 @@ import { Banner, Button, EmptyState, Field, Modal, QueryBoundary, Select } from 
 import { useToast } from "../../context/ToastContext"
 import { ApiError } from "../../lib/api/http"
 import { usersApi } from "../../lib/api/identity"
-import { workShiftApi, type WorkShift } from "../../lib/api/manage"
+import { employeeApi, workShiftApi, type WorkShift } from "../../lib/api/manage"
 import { shiftLabel, staffApi, type Shift } from "../../lib/api/staff"
 import { addDays, dayLabel, mondayOf, todayKey } from "../../lib/dates"
 import { normalizeRole } from "../../router/roles"
@@ -42,6 +42,8 @@ export default function BranchSchedule({ navigate }: { navigate: (p: Page) => vo
   const shifts = useQuery({ queryKey: ["shifts", week], queryFn: () => staffApi.shifts(week) })
   const templates = useQuery({ queryKey: ["work-shifts"], queryFn: workShiftApi.list })
   const users = useQuery({ queryKey: ["users"], queryFn: () => usersApi.list({ pageSize: 200 }) })
+  const employees = useQuery({ queryKey: ["employees"], queryFn: employeeApi.list })
+  const contractOf = (userId: string) => { const e = (employees.data ?? []).find((x) => x.userId === userId); return e ? (e.contractType === "FullTime" ? "Toàn thời gian" : "Bán thời gian") : null }
   const staff = (users.data?.items ?? []).filter((u) => { const r = normalizeRole(u); return r === "barista" || r === "cashier" })
   const roleOf = (userId: string) => { const u = (users.data?.items ?? []).find((x) => x.id === userId); return u ? normalizeRole(u) : null }
   const pending = useQuery({ queryKey: ["shifts", "pending"], queryFn: () => staffApi.pendingShifts(todayKey()), refetchInterval: 15000 })
@@ -191,7 +193,7 @@ export default function BranchSchedule({ navigate }: { navigate: (p: Page) => vo
             value={userId}
             onChange={setUserId}
             placeholder="Chọn nhân viên"
-            options={staff.map((u) => ({ value: u.id, label: `${u.fullName} · ${ROLE_LABEL[normalizeRole(u) ?? ""] ?? ""}` }))}
+            options={staff.map((u) => ({ value: u.id, label: [u.fullName, ROLE_LABEL[normalizeRole(u) ?? ""], contractOf(u.id)].filter(Boolean).join(" · ") }))}
           />
         </div>
       </Modal>

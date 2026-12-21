@@ -1,6 +1,6 @@
 import { http } from "../http"
 import type { BrandCard, BrandPublic, ContactInput, Lead, PlanPayment, PlanPaymentState, PlanPaymentStatus, RegisterBrandInput, HealthItem, PaymentProvider, Plan, PlatformAuditEntry, ProviderInput, RevenuePoint, RevenueReport, Subscription, SubscriptionPaymentInput, Tenant, TenantInput, TenantStatus } from "../platform"
-import { bool, itemsOf, num, randomPassword, rec, recs, str, unsupported, type Raw } from "./util"
+import { bool, itemsOf, num, rec, recs, str, unsupported, type Raw } from "./util"
 
 /** Real backend, SuperAdmin side (reference section 1 "Nền tảng", section 6 providers). Ids of subscriptions are tenant ids. */
 const ID = "/identity"
@@ -10,6 +10,7 @@ const toTenant = (t: Raw): Tenant => ({
   branchCount: num(t.branchCount ?? t.activeBranches), createdAtUtc: str(t.createdAtUtc), logoUrl: str(t.logoUrl) || undefined,
   applicantName: str(t.ownerName) || undefined, applicantEmail: str(t.ownerEmail) || undefined, applicantPhone: str(t.ownerPhone) || undefined, rejectReason: str(t.reviewNote) || undefined,
   requestedPlanId: str(t.requestedPlanId) || undefined, paymentClaimReference: str(t.paymentClaimReference) || undefined,
+  ownerCredentialsEmailed: typeof t.ownerCredentialsEmailed === "boolean" ? t.ownerCredentialsEmailed : undefined,
 })
 
 const toLead = (m: Raw): Lead => ({
@@ -57,7 +58,7 @@ export const bePlatformApi = {
   createTenant: async (b: TenantInput) =>
     toTenant(rec(await http.post<Raw>(`${ID}/tenants`, {
       name: b.name, code: b.slug, planId: b.planId,
-      firstAdmin: { fullName: b.adminName, email: b.adminEmail, phone: b.adminPhone ?? "", password: b.adminPassword || randomPassword() },
+      firstAdmin: { fullName: b.adminName, email: b.adminEmail, phone: b.adminPhone ?? "" },
     }))),
   setTenantStatus: async (id: string, status: TenantStatus) => toTenant(rec(await http.patch<Raw>(`${ID}/tenants/${id}/status`, { status }))),
   approveTenant: async (id: string) => toTenant(rec(await http.post<Raw>(`${ID}/tenants/${id}/approve`, {}))),

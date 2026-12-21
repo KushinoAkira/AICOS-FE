@@ -29,13 +29,12 @@ const infoSchema = z.object({
   }),
 })
 const adminSchema = z.object({ adminName: z.string().trim().min(2, "Nhập họ tên"), adminEmail: z.string().email("Email không hợp lệ") })
-/** Real backend: the first Brand Admin is created with a phone and an initial password (no invite email yet). */
+/** Real backend: the first Brand Admin needs a phone; the password is generated and emailed by the server. */
 const realAdminSchema = adminSchema.extend({
   adminPhone: z.string().regex(/^0\d{9}$/, "SĐT 10 số, bắt đầu bằng 0"),
-  adminPassword: z.string().min(8, "Tối thiểu 8 ký tự").regex(/[A-Z]/, "Cần 1 chữ hoa").regex(/\d/, "Cần 1 chữ số"),
 })
 
-const EMPTY: TenantInput = { name: "", slug: "", planId: "", adminName: "", adminEmail: "", adminPhone: "", adminPassword: "" }
+const EMPTY: TenantInput = { name: "", slug: "", planId: "", adminName: "", adminEmail: "", adminPhone: "" }
 const STEPS = ["Thương hiệu", "Gói dịch vụ", "Brand Admin", "Xác nhận"]
 
 export default function PlatformTenants({ navigate }: { navigate: (p: Page) => void }) {
@@ -131,7 +130,7 @@ export default function PlatformTenants({ navigate }: { navigate: (p: Page) => v
         onConfirm={() => deleting && !remove.isPending && remove.mutate(deleting)}
       />
 
-      <TenantWizard open={wizard} plans={planList} onClose={() => setWizard(false)} onCreated={() => { setWizard(false); void qc.invalidateQueries({ queryKey: ["platform"] }); showToast("Đã tạo thương hiệu", "success") }} />
+      <TenantWizard open={wizard} plans={planList} onClose={() => setWizard(false)} onCreated={(t) => { setWizard(false); void qc.invalidateQueries({ queryKey: ["platform"] }); if (t.ownerCredentialsEmailed === false) showToast("Đã tạo thương hiệu nhưng chưa gửi được email tài khoản cho chủ quán. Chủ quán có thể dùng Quên mật khẩu để đặt mật khẩu.", "error"); else showToast("Đã tạo thương hiệu. Email tài khoản đã gửi cho chủ quán.", "success") }} />
 
       <ConfirmDialog
         open={!!action}
@@ -149,14 +148,14 @@ export default function PlatformTenants({ navigate }: { navigate: (p: Page) => v
   )
 }
 
-function TenantWizard({ open, plans, onClose, onCreated }: { open: boolean; plans: Plan[]; onClose: () => void; onCreated: () => void }) {
+function TenantWizard({ open, plans, onClose, onCreated }: { open: boolean; plans: Plan[]; onClose: () => void; onCreated: (t: Tenant) => void }) {
   const [step, setStep] = useState(0)
   const [form, setForm] = useState<TenantInput>(EMPTY)
   const [errors, setErrors] = useState<Record<string, string>>({})
   const [serverError, setServerError] = useState<string | null>(null)
   const create = useMutation({
     mutationFn: platformApi.createTenant,
-    onSuccess: () => { setStep(0); setForm(EMPTY); onCreated() },
+    onSuccess: (t) => { setStep(0); setForm(EMPTY); onCreated(t) },
     onError: (e) => { setServerError(e.message); if (e instanceof ApiError && e.code === "slug_taken") setStep(0) },
   })
   const set = (k: keyof TenantInput, v: string) => setForm((f) => ({ ...f, [k]: v }))
@@ -217,13 +216,9 @@ function TenantWizard({ open, plans, onClose, onCreated }: { open: boolean; plan
       )}
       {step === 2 && (
         <div className="space-y-4">
-          <p className="text-sm text-text-secondary">{env.useMock ? "Tài khoản chủ quán đầu tiên sẽ nhận email mời đặt mật khẩu." : "Gửi mật khẩu ban đầu này cho chủ quán; họ nên đổi sau lần đăng nhập đầu."}</p>
           <Field label="Họ tên" value={form.adminName} onChange={(e) => set("adminName", e.target.value)} error={errors.adminName} />
           <Field label="Email" type="email" value={form.adminEmail} onChange={(e) => set("adminEmail", e.target.value)} error={errors.adminEmail} />
-          {!env.useMock && <>
-            <Field label="Số điện thoại" type="tel" value={form.adminPhone ?? ""} onChange={(e) => set("adminPhone", e.target.value)} error={errors.adminPhone} />
-            <Field label="Mật khẩu ban đầu" type="text" autoComplete="off" value={form.adminPassword ?? ""} onChange={(e) => set("adminPassword", e.target.value)} error={errors.adminPassword} />
-          </>}
+          {!env.useMock && <Field label="Số điện thoại" type="tel" value={form.adminPhone ?? ""} onChange={(e) => set("adminPhone", e.target.value)} error={errors.adminPhone} />}
         </div>
       )}
       {step === 3 && (

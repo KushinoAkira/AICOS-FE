@@ -19,6 +19,8 @@ export interface Tenant {
   applicantEmail?: string
   applicantPhone?: string
   rejectReason?: string
+  /** Set on the answer to a new brand: false when the sign-in email to the Brand Admin could not be delivered. */
+  ownerCredentialsEmailed?: boolean
   planName?: string
   /** Brand identity shown on the brand's own login page. */
   logoUrl?: string
@@ -73,9 +75,8 @@ export interface TenantInput {
   planId: string
   adminName: string
   adminEmail: string
-  /** Real backend only: the first Brand Admin needs a phone and an initial password. */
+  /** Real backend only: the first Brand Admin needs a phone; the server generates the password and emails it. */
   adminPhone?: string
-  adminPassword?: string
 }
 
 export interface Plan {

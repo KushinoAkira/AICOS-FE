@@ -167,7 +167,7 @@ describe("bePlatformApi", () => {
 
   it("maps tenants and their lifecycle actions", async () => {
     routes["GET /identity/tenants"] = () => ({ items: [tenant] })
-    routes["POST /identity/tenants"] = (c) => ({ ...tenant, code: c.body.code, ownerEmail: c.body.firstAdmin.email, pw: c.body.firstAdmin.password })
+    routes["POST /identity/tenants"] = (c) => ({ ...tenant, code: c.body.code, ownerEmail: c.body.firstAdmin.email, ownerCredentialsEmailed: false })
     routes["PATCH /identity/tenants/t1/status"] = (c) => ({ ...tenant, status: c.body.status })
     routes["POST /identity/tenants/t1/approve"] = () => ({ ...tenant, status: "Active" })
     routes["POST /identity/tenants/t1/reject"] = (c) => ({ ...tenant, status: "Rejected", reviewNote: c.body.reason })
@@ -175,8 +175,8 @@ describe("bePlatformApi", () => {
     const [t] = await bePlatformApi.tenants()
     expect(t).toMatchObject({ slug: "nha", branchCount: 3, applicantName: "O", rejectReason: "r", logoUrl: undefined })
     const created = await bePlatformApi.createTenant({ name: "N", slug: "moi", planId: "p1", adminName: "A", adminEmail: "a@x" } as never)
-    expect(created).toMatchObject({ slug: "moi", applicantEmail: "a@x" })
-    expect(String((calls.at(-1)!.body as any).firstAdmin.password).length).toBeGreaterThan(5)
+    expect(created).toMatchObject({ slug: "moi", applicantEmail: "a@x", ownerCredentialsEmailed: false })
+    expect((calls.at(-1)!.body as any).firstAdmin).toEqual({ fullName: "A", email: "a@x", phone: "" })
     expect((await bePlatformApi.setTenantStatus("t1", "Suspended" as never)).status).toBe("Suspended")
     expect((await bePlatformApi.approveTenant("t1")).status).toBe("Active")
     expect((await bePlatformApi.rejectTenant("t1", "thiếu")).rejectReason).toBe("thiếu")

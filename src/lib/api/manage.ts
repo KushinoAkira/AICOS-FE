@@ -185,20 +185,20 @@ export const cashClosingApi = {
 export interface PayBreakdown {
   /** Working days paid: attendance days plus paid leave days, without double counting. */
   paidDays?: number; paidLeaveDays?: number
-  allowance?: number; bonus?: number; insuranceDeduction?: number; penalty?: number; advance?: number
+  allowance?: number; bonus?: number; penalty?: number; advance?: number
 }
 export interface PayrollLine extends PayBreakdown {
-  employeeId: string; employeeName: string; branchId: string; contractType: ContractType; workedDays: number; regularHours: number; overtimeHours: number; replacementHours: number
-  absences: number; unreviewedRecords: number; basePay: number; overtimePay: number; replacementPay: number; adjustments: number
+  employeeId: string; employeeName: string; branchId: string; contractType: ContractType; workedDays: number; regularHours: number; replacementHours: number
+  absences: number; unreviewedRecords: number; basePay: number; replacementPay: number; adjustments: number
   /** Net pay: income minus deductions, never below 0. */
   totalPay: number
   totalIncome?: number; totalDeductions?: number
 }
 export interface PayrollSummary {
   from: string; to: string
-  rules: { isConfigured: boolean; fullTimeDayRate?: number | null; partTimeHourRate?: number | null; replacementHourRate?: number | null; overtimeAfterHours?: number | null; overtimeMultiplier?: number | null }
+  rules: { isConfigured: boolean; fullTimeDayRate?: number | null; partTimeHourRate?: number | null; replacementHourRate?: number | null; standardWorkingDays?: number | null; fullTimeAllowance?: number | null; allowanceProrated?: boolean | null }
   lines: PayrollLine[]
-  totals: { basePay: number; overtimePay: number; replacementPay: number; adjustments: number; totalPay: number; unreviewedRecords: number; allowance?: number; bonus?: number; insuranceDeduction?: number; penalty?: number; advance?: number; totalIncome?: number; totalDeductions?: number }
+  totals: { basePay: number; replacementPay: number; adjustments: number; totalPay: number; unreviewedRecords: number; allowance?: number; bonus?: number; penalty?: number; advance?: number; totalIncome?: number; totalDeductions?: number }
 }
 /** Bonus and Allowance are positive amounts, Penalty and Advance negative; Other keeps either sign. */
 export type AdjustmentCategory = "Bonus" | "Penalty" | "Advance" | "Allowance" | "Other"
@@ -222,8 +222,8 @@ export const payrollApi = {
 export type PayrollPeriodStatus = "Finalized" | "Paid" | "Reopened"
 export type PayoutMethod = "BankTransfer" | "Cash"
 export interface PayrollPeriodLine extends PayBreakdown {
-  employeeId: string; employeeName: string; contractType: ContractType; workedDays: number; regularHours: number; overtimeHours: number; replacementHours: number
-  basePay: number; overtimePay: number; replacementPay: number; adjustments: number; grossPay: number; netPay: number
+  employeeId: string; employeeName: string; contractType: ContractType; workedDays: number; regularHours: number; replacementHours: number
+  basePay: number; replacementPay: number; adjustments: number; grossPay: number; netPay: number
   bankName: string | null; bankAccountNumber: string | null; bankAccountName: string | null
   isPaid: boolean; paidAtUtc: string | null; payoutMethod: PayoutMethod | null; payoutReference: string | null
 }
@@ -267,8 +267,8 @@ export const managerPayrollApi = {
 
 // ---------- the signed-in employee's own pay
 export interface Payslip extends PayBreakdown {
-  periodId: string; branchId: string; kind?: PayrollKind; from: string; to: string; periodStatus: PayrollPeriodStatus; workedDays: number; regularHours: number; overtimeHours: number
-  replacementHours: number; basePay: number; overtimePay: number; replacementPay: number; adjustments: number; grossPay: number; netPay: number
+  periodId: string; branchId: string; kind?: PayrollKind; from: string; to: string; periodStatus: PayrollPeriodStatus; workedDays: number; regularHours: number
+  replacementHours: number; basePay: number; replacementPay: number; adjustments: number; grossPay: number; netPay: number
   bankName: string | null; bankAccountHint: string | null; isPaid: boolean; paidAtUtc: string | null; payoutMethod: PayoutMethod | null; payoutReference: string | null
 }
 export const myPayApi = {

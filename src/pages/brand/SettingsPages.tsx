@@ -69,12 +69,8 @@ export function BrandPayRules({ navigate }: P) {
           { key: "partTimeHourlyRate", label: "Bán thời gian: lương theo giờ", kind: "number", suffix: "₫/giờ", min: 1, hint: "Dùng khi hồ sơ nhân viên chưa nhập đơn giá giờ riêng." },
           { key: "replacementHourlyRate", label: "Ca thay thế: lương theo giờ", kind: "number", suffix: "₫/giờ", min: 1, hint: "Trả cho mỗi giờ của ca thay đã duyệt, cả toàn thời gian lẫn bán thời gian." },
           { key: "standardWorkingDays", label: "Ngày công chuẩn của tháng", kind: "number", suffix: "ngày", min: 1, max: 31, hint: "Lương cơ bản tháng chia cho số này, nhân số ngày công hưởng lương (mặc định 26)." },
-          { key: "overtimeMultiplier", label: "Hệ số tăng ca ngày thường", kind: "number", suffix: "×", min: 1, max: 5, hint: "1,5 = 150% lương giờ, áp dụng cho giờ vượt 8 giờ mỗi ngày." },
-          { key: "sundayOvertimeMultiplier", label: "Hệ số tăng ca Chủ nhật", kind: "number", suffix: "×", min: 1, max: 5, hint: "2 = 200%. Chưa phân biệt ngày lễ vì hệ thống chưa có lịch lễ." },
           { key: "fullTimeAllowance", label: "Phụ cấp cố định hằng tháng (toàn thời gian)", kind: "number", suffix: "₫/tháng", min: 0, hint: "Cộng cho nhân viên toàn thời gian có lương cơ bản; 0 là không có phụ cấp." },
           { key: "allowanceProrated", label: "Phụ cấp chia theo ngày công", kind: "boolean", hint: "Tắt: trả đủ phụ cấp khi có ngày công. Bật: phụ cấp × ngày công hưởng lương ÷ ngày công chuẩn." },
-          { key: "insuranceEnabled", label: "Trừ bảo hiểm của nhân viên toàn thời gian", kind: "boolean", hint: "Tính trên lương cơ bản, chỉ áp dụng khi hồ sơ có lương cơ bản." },
-          { key: "insuranceRatePercent", label: "Tỷ lệ bảo hiểm", kind: "number", suffix: "%", min: 0, max: 50, hint: "Mặc định 10,5% (BHXH 8%, BHYT 1,5%, BHTN 1%)." },
           { key: "lateDeductPerHour", label: "Trừ khi đi trễ", kind: "number", suffix: "₫/giờ", min: 0 },
         ]}
       />

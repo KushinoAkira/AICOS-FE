@@ -112,7 +112,7 @@ export default function ManagerPayrollDetail({ navigate }: { navigate: (p: Page)
               <KpiCard label="Thực nhận" value={formatVND(line.totalPay)} hint={deductionsOf(line) > incomeOf(line) ? "Khoản trừ lớn hơn thu nhập" : undefined} />
               <KpiCard label="Thu nhập" value={formatVND(incomeOf(line))} hint={`${line.paidDays ?? line.workedDays} ngày công hưởng lương`} />
               <KpiCard label="Khấu trừ" value={formatVND(deductionsOf(line))} />
-              <KpiCard label="Tăng ca, ca thay" value={formatVND(line.overtimePay + line.replacementPay)} hint={`${line.overtimeHours.toFixed(1)} + ${line.replacementHours.toFixed(1)} giờ${line.absences ? ` · vắng ${line.absences} ca` : ""}`} />
+              <KpiCard label="Ca thay" value={formatVND(line.replacementPay)} hint={`${line.replacementHours.toFixed(1)} giờ${line.absences ? ` · vắng ${line.absences} ca` : ""}`} />
             </div>
             <dl className="grid grid-cols-2 gap-x-8 gap-y-1 rounded-[16px] border border-border bg-surface p-5 text-sm md:grid-cols-4">
               {payParts(line).map((p) => (

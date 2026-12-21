@@ -3,8 +3,7 @@ import { useMutation, useQuery } from "@tanstack/react-query"
 import type { Page } from "../../App"
 import { PublicPage } from "../../components/PublicChrome"
 import PlanCards from "../../components/PlanCards"
-import { PasswordMeter } from "../../components/PasswordStrength"
-import { Banner, Button, Field, PasswordField } from "../../components/ui"
+import { Banner, Button, Field } from "../../components/ui"
 import { ApiError } from "../../lib/api/http"
 import { publicApi, type Plan, type PlanPayment } from "../../lib/api/platform"
 import { formatVND } from "../../lib/format"
@@ -44,10 +43,12 @@ export default function RegisterBrandWizard({ navigate, onConsult, initialPlanId
   const [codeTouched, setCodeTouched] = useState(false)
   const [errors, setErrors] = useState<Errors>({})
   const [payment, setPayment] = useState<PlanPayment | null>(null)
+  const [registrationId, setRegistrationId] = useState<string | null>(null)
+  const sent = useRef(false)
   const plans = useQuery({ queryKey: ["public", "plans"], queryFn: publicApi.plans, retry: 1 })
   const plan: Plan | undefined = plans.data?.find((p) => p.id === planId)
   const needsPayment = (plan?.monthlyFee ?? 0) > 0
-  // payOS sends the payer back here after paying; the form and the password are in the first tab, so this tab only says so.
+  // payOS sends the payer back here after paying; the registration is already saved, so this tab only says so.
   const returnedFromPayOs = typeof window !== "undefined" && new URLSearchParams(window.location.search).has("planPayment")
 
   useEffect(() => { window.scrollTo(0, 0) }, [step])
@@ -55,16 +56,32 @@ export default function RegisterBrandWizard({ navigate, onConsult, initialPlanId
   const set = <K extends keyof Form>(k: K, v: Form[K]) => setForm((f) => ({ ...f, [k]: v }))
   const setBrandName = (name: string) => setForm((f) => ({ ...f, brandName: name, code: codeTouched ? f.code : slugify(name) }))
 
+  // The registration is saved first (a paid plan is marked "pay later"); the plan fee is paid after that and attached to it.
   const register = useMutation({
-    mutationFn: (paymentReference?: string) =>
+    mutationFn: () =>
       publicApi.registerBrand({
         brandName: form.brandName.trim(), code: form.code, ownerFullName: form.ownerFullName.trim(), email: form.email.trim(), phone: form.phone,
-        password: form.password, confirmPassword: form.confirmPassword, description: form.description.trim(), planId, paymentReference,
+        description: form.description.trim(), planId, payLater: needsPayment,
       }),
+    onSuccess: (r) => {
+      if (!needsPayment || !planId) { setStep("done"); return }
+      setRegistrationId(r.id)
+      sent.current = false
+      attach.reset()
+      const saved = readSavedPayment(planId)
+      if (saved) { setPayment(saved); sendPayTab(saved) }
+      else { setPayment(null); createPayment.mutate(planId) }
+      setStep("pay")
+    },
+    onError: () => sendPayTab(null),
+  })
+
+  const attach = useMutation({
+    mutationFn: (paymentReference: string) => publicApi.attachBrandPayment({ registrationId: registrationId!, email: form.email.trim(), paymentReference }),
     onSuccess: () => { forgetPayment(); setStep("done") },
   })
 
-  // The payOS page opens in a second tab: this tab keeps the form (and the password) and waits for the money. The blank tab is opened
+  // The payOS page opens in a second tab: this tab waits for the money. The blank tab is opened
   // inside the click, so the browser does not block it, and sent to the payOS link once that exists.
   const payTab = useRef<Window | null>(null)
   const openPayTab = () => {
@@ -95,38 +112,28 @@ export default function RegisterBrandWizard({ navigate, onConsult, initialPlanId
   })
   const state = status.data?.status
 
-  // Once the bank transfer arrived the registration is sent by itself, once.
-  const sent = useRef(false)
-  const { mutate: sendRegistration } = register
+  // Once the bank transfer arrived it is attached to the saved registration, once.
+  const { mutate: sendPayment } = attach
   useEffect(() => {
-    if (step === "pay" && state === "paid" && payment && !sent.current) {
+    if (step === "pay" && state === "paid" && payment && registrationId && !sent.current) {
       sent.current = true
-      sendRegistration(payment.reference)
+      sendPayment(payment.reference)
     }
-  }, [step, state, payment, sendRegistration])
+  }, [step, state, payment, registrationId, sendPayment])
 
   const submitInfo = () => {
     const found = validateInfo(form)
     setErrors(found)
     if (Object.keys(found).length > 0 || !planId) return
-    if (!needsPayment) {
-      register.mutate(undefined)
-      return
-    }
-    sent.current = false
-    register.reset()
-    openPayTab()
-    const saved = readSavedPayment(planId)
-    if (saved) { setPayment(saved); sendPayTab(saved) }
-    else { setPayment(null); createPayment.mutate(planId) }
-    setStep("pay")
+    if (needsPayment) openPayTab()
+    register.mutate()
   }
 
   const newPaymentLink = () => {
     if (!planId) return
     forgetPayment()
     sent.current = false
-    register.reset()
+    attach.reset()
     setPayment(null)
     openPayTab()
     createPayment.mutate(planId)
@@ -183,13 +190,6 @@ export default function RegisterBrandWizard({ navigate, onConsult, initialPlanId
                 />
               </div>
               <Field label="Email đăng nhập" type="email" autoComplete="email" value={form.email} error={errors.email} onChange={(e) => set("email", e.target.value)} />
-              <div className="grid gap-4 sm:grid-cols-2">
-                <div>
-                  <PasswordField label="Mật khẩu" autoComplete="new-password" value={form.password} error={errors.password} onChange={(e) => set("password", e.target.value)} />
-                  <PasswordMeter password={form.password} />
-                </div>
-                <PasswordField label="Nhập lại mật khẩu" autoComplete="new-password" value={form.confirmPassword} error={errors.confirmPassword} onChange={(e) => set("confirmPassword", e.target.value)} />
-              </div>
               <div>
                 <label htmlFor="brand-description" className="mb-1.5 block text-sm font-medium">
                   Giới thiệu quán <span className="font-normal text-text-secondary">(không bắt buộc)</span>
@@ -230,7 +230,7 @@ export default function RegisterBrandWizard({ navigate, onConsult, initialPlanId
               {payment && state !== "failed" && (
                 <div className="mt-4 space-y-4 text-sm" data-testid="plan-pay">
                   <p>
-                    Phí gói là <b>{formatVND(payment.amount)}</b>. Trang thanh toán payOS đã mở ở tab mới, hãy chuyển khoản tại đó. Tab này giữ thông tin của bạn và tự cập nhật khi tiền về.
+                    Phí gói là <b>{formatVND(payment.amount)}</b>. Đăng ký của bạn đã được lưu. Trang thanh toán payOS đã mở ở tab mới, hãy chuyển khoản tại đó. Tab này tự cập nhật khi tiền về.
                   </p>
                   <a
                     href={payment.checkoutUrl}
@@ -241,7 +241,7 @@ export default function RegisterBrandWizard({ navigate, onConsult, initialPlanId
                     Mở trang thanh toán payOS
                   </a>
                   {state === "paid" ? (
-                    <Banner tone="success">{register.isError ? "Đã nhận tiền." : "Đã nhận tiền. Đang gửi đăng ký…"}</Banner>
+                    <Banner tone="success">{attach.isError ? "Đã nhận tiền." : "Đã nhận tiền. Đang ghi nhận vào đăng ký…"}</Banner>
                   ) : (
                     <p role="status" className="text-text-secondary">Đang chờ tiền về — trang tự cập nhật, không cần tải lại.</p>
                   )}
@@ -254,7 +254,7 @@ export default function RegisterBrandWizard({ navigate, onConsult, initialPlanId
                     </div>
                   )}
                   <p className="text-text-secondary">
-                    Giữ nguyên trang này cho đến khi đăng ký xong. Mã có hiệu lực đến {new Date(payment.expiresAtUtc).toLocaleTimeString("vi-VN", { hour: "2-digit", minute: "2-digit" })}.
+                    Mã có hiệu lực đến {new Date(payment.expiresAtUtc).toLocaleTimeString("vi-VN", { hour: "2-digit", minute: "2-digit" })}.
                   </p>
                 </div>
               )}
@@ -266,17 +266,16 @@ export default function RegisterBrandWizard({ navigate, onConsult, initialPlanId
                 </div>
               )}
 
-              {register.isError && (
+              {attach.isError && (
                 <div className="mt-4 space-y-3">
-                  <Banner>{errorText(register.error, "Đã nhận tiền nhưng chưa gửi được đăng ký.")} Khoản thanh toán được giữ lại, bạn không phải trả lại lần nữa.</Banner>
+                  <Banner>{errorText(attach.error, "Đã nhận tiền nhưng chưa ghi nhận được vào đăng ký.")} Khoản thanh toán được giữ lại, bạn không phải trả lại lần nữa.</Banner>
                   <div className="flex flex-wrap gap-3">
-                    <Button variant="secondary" onClick={() => setStep("info")}>Sửa thông tin</Button>
-                    <Button onClick={() => payment && register.mutate(payment.reference)} loading={register.isPending}>Gửi lại đăng ký</Button>
+                    <Button onClick={() => payment && attach.mutate(payment.reference)} loading={attach.isPending}>Ghi nhận lại</Button>
                   </div>
                 </div>
               )}
 
-              {!register.isError && state !== "paid" && !createPayment.isError && (
+              {!attach.isError && state !== "paid" && !createPayment.isError && (
                 <div className="mt-6">
                   <Button variant="secondary" onClick={() => setStep("info")}>Quay lại sửa thông tin</Button>
                 </div>
@@ -289,11 +288,10 @@ export default function RegisterBrandWizard({ navigate, onConsult, initialPlanId
               <h2 className="type-title text-2xl text-text-primary">Đã nhận đăng ký</h2>
               <p className="type-body mt-3 text-text-secondary">
                 {needsPayment ? "Phí gói đã được thu qua payOS. " : ""}Chúng tôi sẽ duyệt đăng ký của <strong>{form.brandName.trim()}</strong> và gửi email tới <strong>{form.email.trim()}</strong>.
-                {needsPayment ? "Sau khi AICOS duyệt và ghi nhận khoản thanh toán, bạn đăng nhập được bằng email và mật khẩu vừa tạo. Nếu chưa vào được, hãy chờ thêm ít phút hoặc liên hệ AICOS." : "Sau khi được duyệt, bạn đăng nhập bằng email và mật khẩu vừa tạo."}
+                {needsPayment ? "Sau khi AICOS duyệt, tài khoản và mật khẩu đăng nhập sẽ được gửi qua email." : "Sau khi được duyệt, tài khoản và mật khẩu đăng nhập sẽ được gửi qua email."}
               </p>
               <div className="mt-6 flex flex-wrap justify-center gap-3">
                 <Button variant="secondary" onClick={() => navigate("landing")}>Về trang chủ</Button>
-                <Button onClick={() => navigate("login")}>Đến trang đăng nhập</Button>
               </div>
             </div>
           )}

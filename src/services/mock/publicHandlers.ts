@@ -58,7 +58,11 @@ export const publicHandlers = [
   http.post("*/api/v1/public/register-brand", async ({ request }) => {
     const b = (await request.json()) as { code: string; brandName?: string }
     await delay(300)
-    return HttpResponse.json({ code: b.code, message: "Đang chờ duyệt" }, { status: 202 })
+    return HttpResponse.json({ id: `reg-${b.code}`, code: b.code, message: "Đang chờ duyệt" }, { status: 202 })
+  }),
+  http.post("*/api/v1/public/register-brand/payment", async () => {
+    await delay(200)
+    return HttpResponse.json({ received: true })
   }),
   http.get("*/api/v1/public/brands/:slug", ({ params }) => {
     const slug = String(params.slug ?? "").trim()

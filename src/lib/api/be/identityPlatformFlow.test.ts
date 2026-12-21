@@ -282,7 +282,11 @@ describe("bePublicApi", () => {
     expect((await bePublicApi.brands())[0]).toMatchObject({ slug: "ch", coverUrl: "img", branchCount: 2 })
     expect(await bePublicApi.contact({ name: "A", email: "a@x", phone: "", topic: "demo", message: "m" })).toEqual({ received: true })
     expect(calls.at(-1)!.body).toMatchObject({ subject: "Xem demo", phone: null })
-    expect(await bePublicApi.registerBrand({ phone: "" } as never)).toEqual({ code: "ch", message: "ok" })
+    routes["POST /identity/auth/register-brand/payment"] = () => ({ message: "ok" })
+    expect(await bePublicApi.registerBrand({ phone: "", payLater: true } as never)).toEqual({ id: "", code: "ch", message: "ok" })
+    expect(calls.at(-1)!.body).toMatchObject({ payLater: true })
+    await bePublicApi.attachBrandPayment({ registrationId: "r1", email: "a@x", paymentReference: "9007" })
+    expect(calls.at(-1)!.body).toEqual({ tenantId: "r1", email: "a@x", paymentReference: "9007" })
     expect(await bePublicApi.qrBrand("tok")).toEqual({ token: "tok", tenantSlug: "", brandName: "", branchId: "" })
   })
 

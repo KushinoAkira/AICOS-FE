@@ -1,5 +1,4 @@
 import type { PlanPayment } from "./api/platform"
-import { isAcceptable } from "./password"
 
 export type Form = {
   brandName: string
@@ -7,14 +6,12 @@ export type Form = {
   ownerFullName: string
   phone: string
   email: string
-  password: string
-  confirmPassword: string
   description: string
 }
 
 export type Errors = Partial<Record<keyof Form, string>>
 
-export const EMPTY_FORM: Form = { brandName: "", code: "", ownerFullName: "", phone: "", email: "", password: "", confirmPassword: "", description: "" }
+export const EMPTY_FORM: Form = { brandName: "", code: "", ownerFullName: "", phone: "", email: "", description: "" }
 
 /** The payment link survives a page reload (the owner may switch to the banking app and come back). */
 const STORAGE_KEY = "aicos.planPayment"
@@ -69,7 +66,5 @@ export function validateInfo(f: Form): Errors {
   if (!f.ownerFullName.trim()) e.ownerFullName = "Vui lòng nhập họ tên chủ quán"
   if (!/^0\d{9}$/.test(f.phone)) e.phone = "Số điện thoại gồm 10 số, bắt đầu bằng 0"
   if (!/^\S+@\S+\.\S+$/.test(f.email.trim())) e.email = "Email chưa hợp lệ"
-  if (!isAcceptable(f.password)) e.password = "Mật khẩu cần ít nhất 8 ký tự, có chữ hoa và chữ số"
-  if (f.confirmPassword !== f.password) e.confirmPassword = "Mật khẩu nhập lại chưa khớp"
   return e
 }

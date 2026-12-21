@@ -10,6 +10,8 @@ import { ORDER_STATUS_LABEL } from "../../lib/orderStateMachine"
 import { addDays, attendanceApi, PAYMENT_METHOD_LABEL, reportApi, today as todayYmd, type BranchReport, type ChainReport } from "../../lib/api/manage"
 import { ordersApi } from "../../lib/api/orders"
 import { getActiveBranchId } from "../../lib/branch"
+import { dayLabel, mondayOf } from "../../lib/dates"
+import { staffApi } from "../../lib/api/staff"
 import type { OrderStatus } from "../../lib/orderStateMachine"
 import type { Page } from "../../App"
 
@@ -81,6 +83,14 @@ export default function ManagerDashboard({ navigate, scope = "branch" }: Props) 
   const best = useQuery({ queryKey: ["dash", "best", branchId], queryFn: () => ordersApi.recommendations(branchId!), enabled: !brand && !!branchId })
   const shifts = useQuery({ queryKey: ["dash", "shifts", t], queryFn: () => attendanceApi.report({ from: t, to: t }), enabled: !brand })
 
+  // Friday to Sunday: remind the manager when next week's schedule is still empty.
+  const weekday = now.getDay()
+  const remindNextWeek = !brand && (weekday === 5 || weekday === 6 || weekday === 0)
+  const nextMonday = addDays(mondayOf(t), 7)
+  const nextWeekShifts = useQuery({ queryKey: ["dash", "next-week-shifts", branchId, nextMonday], queryFn: () => staffApi.shifts(nextMonday), enabled: remindNextWeek })
+  const nextWeekPlanned = (nextWeekShifts.data ?? []).filter((x) => x.status !== "rejected" && x.status !== "declined" && x.status !== "requested").length
+  const showScheduleReminder = remindNextWeek && nextWeekShifts.isSuccess && nextWeekPlanned === 0
+
   const days = weekFrom(branchWeek.data, from)
   const todayRow = days[6]
   const yesterdayRow = days[5]
@@ -150,6 +160,20 @@ export default function ManagerDashboard({ navigate, scope = "branch" }: Props) 
           )}
         </div>
       </header>
+
+      {showScheduleReminder && (
+        <div role="status" className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-[14px] border border-clay/30 bg-clay/10 px-4 py-3">
+          <div className="min-w-0">
+            <p className="text-sm font-medium text-text-primary">Tuần sau chưa có lịch làm việc</p>
+            <p className="mt-0.5 text-sm text-text-secondary">
+              Tuần {dayLabel(nextMonday)} - {dayLabel(addDays(nextMonday, 6))} chưa có ca nào. Hãy xếp lịch để nhân viên biết ca của mình.
+            </p>
+          </div>
+          <button type="button" onClick={() => navigate("branch-schedule")} className="rounded-full bg-terracotta px-4 py-2 text-sm font-medium text-white hover:opacity-90">
+            Xếp lịch tuần sau
+          </button>
+        </div>
+      )}
 
       <div className="mb-5 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
         <StaffMetric

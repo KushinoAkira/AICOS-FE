@@ -71,15 +71,8 @@ export interface LoyaltySettings { earnPer10k: number; redeemPoints: number; vou
 export interface CancelPolicy { freeCancelBeforeMinutes: number; refundPercentAfterLock: number; autoRefund: boolean; exceptionNeedsApproval: boolean }
 export interface PayRules {
   fullTimeDailyRate: number; partTimeHourlyRate: number; replacementMultiplier: number; lateDeductPerHour: number
-  /** Overtime on a normal day, beyond the daily threshold (1.5 = 150%). */
-  overtimeMultiplier?: number
   /** The working days of a month a full-time base salary is divided by. */
   standardWorkingDays?: number
-  /** Overtime on a Sunday (2 = 200%). Public holidays are not told apart: there is no holiday calendar yet. */
-  sundayOvertimeMultiplier?: number
-  insuranceEnabled?: boolean
-  /** Insurance share deducted from a full-time base salary, in percent (10.5). */
-  insuranceRatePercent?: number
   /** A fixed monthly allowance of every full-time employee that has a base salary. */
   fullTimeAllowance?: number
   /** false: the allowance is paid in full; true: multiplied by paid days / standard working days. */

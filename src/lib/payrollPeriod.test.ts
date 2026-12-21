@@ -75,31 +75,31 @@ describe("status labels", () => {
 })
 
 describe("the sample table of the payroll redesign", () => {
-  const an = { basePay: 7_500_000, overtimePay: 324_519, replacementPay: 0, adjustments: -350_000, allowance: 600_000, bonus: 200_000, insuranceDeduction: 787_500, penalty: 50_000, advance: 500_000 }
-  const binh = { basePay: 6_461_538, overtimePay: 0, replacementPay: 0, adjustments: 0, allowance: 600_000, bonus: 0, insuranceDeduction: 735_000, penalty: 0, advance: 0 }
-  const chi = { basePay: 1_900_000, overtimePay: 150_000, replacementPay: 240_000, adjustments: 0, allowance: 0, bonus: 0, insuranceDeduction: 0, penalty: 0, advance: 0 }
+  const an = { basePay: 7_500_000, replacementPay: 0, adjustments: -350_000, allowance: 600_000, bonus: 200_000, penalty: 50_000, advance: 500_000 }
+  const binh = { basePay: 6_461_538, replacementPay: 0, adjustments: 0, allowance: 600_000, bonus: 0, penalty: 0, advance: 0 }
+  const chi = { basePay: 2_000_000, replacementPay: 240_000, adjustments: 0, allowance: 0, bonus: 0, penalty: 0, advance: 0 }
 
-  it("adds up An: income 8.624.519, deductions 1.337.500, net 7.287.019", () => {
-    expect(incomeOf(an)).toBe(8_624_519)
-    expect(deductionsOf(an)).toBe(1_337_500)
-    expect(netOf(an)).toBe(7_287_019)
+  it("adds up An: income 8.300.000, deductions 550.000, net 7.750.000", () => {
+    expect(incomeOf(an)).toBe(8_300_000)
+    expect(deductionsOf(an)).toBe(550_000)
+    expect(netOf(an)).toBe(7_750_000)
   })
-  it("adds up Bình and Chi (no insurance, no allowance)", () => {
+  it("adds up Bình and Chi (no deductions)", () => {
     expect(incomeOf(binh)).toBe(7_061_538)
-    expect(netOf(binh)).toBe(6_326_538)
-    expect(netOf(chi)).toBe(2_290_000)
-    expect(payParts(chi).map((p) => p.key)).toEqual(["base", "overtime", "replacement"])
+    expect(netOf(binh)).toBe(7_061_538)
+    expect(netOf(chi)).toBe(2_240_000)
+    expect(payParts(chi).map((p) => p.key)).toEqual(["base", "replacement"])
   })
   it("lists income before deductions and hides parts that are zero, but always the base pay", () => {
-    expect(payParts(an).map((p) => `${p.key}:${p.kind}`)).toEqual(["base:income", "overtime:income", "allowance:income", "bonus:income", "insurance:deduction", "penalty:deduction", "advance:deduction"])
-    expect(payParts({ basePay: 0, overtimePay: 0, replacementPay: 0, adjustments: 0, allowance: 0, bonus: 0 }).map((p) => p.key)).toEqual(["base"])
+    expect(payParts(an).map((p) => `${p.key}:${p.kind}`)).toEqual(["base:income", "allowance:income", "bonus:income", "penalty:deduction", "advance:deduction"])
+    expect(payParts({ basePay: 0, replacementPay: 0, adjustments: 0, allowance: 0, bonus: 0 }).map((p) => p.key)).toEqual(["base"])
   })
   it("never pays below zero when the deductions are larger than the income", () => {
     expect(netOf({ ...chi, advance: 5_000_000 })).toBe(0)
   })
   it("reads a line without a breakdown (older server or frozen before the redesign) from its adjustment", () => {
-    expect(incomeOf({ basePay: 300_000, overtimePay: 0, replacementPay: 0, adjustments: 50_000 })).toBe(350_000)
-    expect(deductionsOf({ basePay: 300_000, overtimePay: 0, replacementPay: 0, adjustments: -20_000 })).toBe(20_000)
+    expect(incomeOf({ basePay: 300_000, replacementPay: 0, adjustments: 50_000 })).toBe(350_000)
+    expect(deductionsOf({ basePay: 300_000, replacementPay: 0, adjustments: -20_000 })).toBe(20_000)
   })
 })
 
@@ -142,7 +142,7 @@ describe("parseEmployeePay", () => {
 
 describe("workMeta", () => {
   it("says the paid days, the leave days and the hours behind them", () => {
-    expect(workMeta({ contractType: "FullTime", workedDays: 25, paidDays: 26, paidLeaveDays: 1, regularHours: 200, overtimeHours: 6, replacementHours: 0 })).toBe("Toàn thời gian · 26 ngày công (1 phép) · 200 giờ · 6 giờ tăng ca")
+    expect(workMeta({ contractType: "FullTime", workedDays: 25, paidDays: 26, paidLeaveDays: 1, regularHours: 200, replacementHours: 0 })).toBe("Toàn thời gian · 26 ngày công (1 phép) · 200 giờ")
     expect(workMeta({ contractType: "PartTime", workedDays: 10, regularHours: 76.5, replacementHours: 8 })).toBe("Bán thời gian · 10 ngày công · 76.5 giờ · 8 giờ ca thay")
   })
 })

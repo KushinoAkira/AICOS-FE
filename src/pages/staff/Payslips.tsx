@@ -35,7 +35,7 @@ export default function MyPayslips({ navigate }: { navigate: (p: Page) => void }
   const columns: Column<Payslip>[] = [
     { key: "p", header: "Kỳ lương", sort: (s) => s.from, render: (s) => <button className="font-medium text-clay hover:underline" onClick={() => setOpen(s)}>{formatDate(s.from)} - {formatDate(s.to)}</button> },
     { key: "d", header: "Ngày công", render: (s) => (s.kind === "Managers" ? "Lương tháng" : s.paidDays ?? s.workedDays) },
-    { key: "h", header: "Giờ", render: (s) => (s.kind === "Managers" ? "-" : (s.regularHours + s.overtimeHours + s.replacementHours).toFixed(1)) },
+    { key: "h", header: "Giờ", render: (s) => (s.kind === "Managers" ? "-" : (s.regularHours + s.replacementHours).toFixed(1)) },
     { key: "a", header: "Khấu trừ", render: (s) => (deductionsOf(s) ? <span className="text-state-danger">{formatVND(deductionsOf(s))}</span> : "-") },
     { key: "n", header: "Thực nhận", sort: (s) => s.netPay, render: (s) => <b className="text-text-primary">{formatVND(s.netPay)}</b> },
     { key: "k", header: "Kỳ", render: (s) => PERIOD_STATUS_LABEL[s.periodStatus] },
@@ -94,7 +94,7 @@ export default function MyPayslips({ navigate }: { navigate: (p: Page) => void }
             {open.kind !== "Managers" && (
               <>
                 <dt className="text-text-secondary">Ngày công hưởng lương</dt><dd className="text-right">{open.paidDays ?? open.workedDays}{open.paidLeaveDays ? ` (gồm ${open.paidLeaveDays} ngày phép)` : ""}</dd>
-                <dt className="text-text-secondary">Giờ thường · tăng ca · ca thay</dt><dd className="text-right">{open.regularHours.toFixed(1)} · {open.overtimeHours.toFixed(1)} · {open.replacementHours.toFixed(1)}</dd>
+                <dt className="text-text-secondary">Giờ làm · ca thay</dt><dd className="text-right">{open.regularHours.toFixed(1)} · {open.replacementHours.toFixed(1)}</dd>
               </>
             )}
             {payParts(open).map((p) => (

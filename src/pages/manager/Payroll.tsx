@@ -56,7 +56,7 @@ export default function ManagerPayroll({ navigate }: { navigate: (p: Page) => vo
 
   const openDetail = (employeeId: string) => isOwner ? undefined : () => routerNavigate(`${PAGE_PATHS["manager-payroll-detail"]}?employee=${employeeId}&month=${month}`)
   const draftRow = (l: PayrollLine): PayRow => ({
-    id: l.employeeId, name: l.employeeName, meta: workMeta(l), base: l.basePay, extra: l.overtimePay + l.replacementPay, adjustments: l.adjustments,
+    id: l.employeeId, name: l.employeeName, meta: workMeta(l), base: l.basePay, extra: l.replacementPay, adjustments: l.adjustments,
     income: incomeOf(l), deductions: deductionsOf(l), parts: payParts(l), gross: incomeOf(l) - deductionsOf(l), net: l.totalPay, waiting: l.unreviewedRecords, onOpen: openDetail(l.employeeId),
   })
   const unreviewed = summary.data?.totals.unreviewedRecords ?? 0
@@ -128,7 +128,7 @@ export default function ManagerPayroll({ navigate }: { navigate: (p: Page) => vo
         <div className="space-y-3 text-sm text-text-secondary">
           {error && <Banner>{error}</Banner>}
           <p>Chốt lương từ <b className="text-text-primary">{formatDate(range.from)}</b> đến <b className="text-text-primary">{formatDate(range.to)}</b>, tổng <b className="text-text-primary">{formatVND(summary.data?.totals.totalPay ?? 0)}</b>.</p>
-          <p>Sau khi chốt, số tiền được cố định (kể cả bảo hiểm, phụ cấp, thưởng, phạt, tạm ứng); chấm công, ngày phép có lương và điều chỉnh của tháng này bị khóa. Tài khoản nhận lương lấy theo thông tin hiện tại của từng người.</p>
+          <p>Sau khi chốt, số tiền được cố định (kể cả phụ cấp, thưởng, phạt, tạm ứng); chấm công, ngày phép có lương và điều chỉnh của tháng này bị khóa. Tài khoản nhận lương lấy theo thông tin hiện tại của từng người.</p>
         </div>
       </Modal>
     </PageFrame>

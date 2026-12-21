@@ -322,8 +322,7 @@ export const bePolicyApi = {
     const part = num(r.partTimeHourRate)
     return {
       fullTimeDailyRate: num(r.fullTimeDayRate), partTimeHourlyRate: part, replacementMultiplier: part ? Math.round((num(r.replacementHourRate) / part) * 100) / 100 : 1, lateDeductPerHour: 0,
-      overtimeMultiplier: num(r.overtimeMultiplier, 1.5), standardWorkingDays: num(r.standardWorkingDays, 26), sundayOvertimeMultiplier: num(r.sundayOvertimeMultiplier, 2),
-      insuranceEnabled: r.insuranceEnabled === undefined ? true : bool(r.insuranceEnabled), insuranceRatePercent: Math.round(num(r.insuranceRate, 0.105) * 10000) / 100,
+      standardWorkingDays: num(r.standardWorkingDays, 26),
       fullTimeAllowance: num(r.fullTimeAllowance), allowanceProrated: bool(r.allowanceProrated), replacementHourlyRate: num(r.replacementHourRate),
     }
   },
@@ -331,9 +330,7 @@ export const bePolicyApi = {
     const r = rec(await http.get<Raw>("/workforce/pay-rules"))
     await http.put<Raw>("/workforce/pay-rules", {
       fullTimeDayRate: v.fullTimeDailyRate, partTimeHourRate: v.partTimeHourlyRate, replacementHourRate: v.replacementHourlyRate ?? Math.round(v.partTimeHourlyRate * v.replacementMultiplier),
-      overtimeAfterHours: num(r.overtimeAfterHours, 8), overtimeMultiplier: v.overtimeMultiplier ?? num(r.overtimeMultiplier, 1.5),
-      standardWorkingDays: v.standardWorkingDays ?? num(r.standardWorkingDays, 26), sundayOvertimeMultiplier: v.sundayOvertimeMultiplier ?? num(r.sundayOvertimeMultiplier, 2),
-      insuranceEnabled: v.insuranceEnabled ?? true, insuranceRate: v.insuranceRatePercent === undefined ? num(r.insuranceRate, 0.105) : Math.round(v.insuranceRatePercent * 100) / 10000,
+      standardWorkingDays: v.standardWorkingDays ?? num(r.standardWorkingDays, 26),
       fullTimeAllowance: v.fullTimeAllowance ?? num(r.fullTimeAllowance), allowanceProrated: v.allowanceProrated ?? false,
     })
     return v

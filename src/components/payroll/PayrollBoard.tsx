@@ -14,12 +14,12 @@ export interface PayRow {
   /** What the pay is made of, in a few words: "22 ngày công · 132 giờ", "Lương tháng". */
   meta: string
   base: number
-  /** Overtime and replacement shifts (staff only). */
+  /** Replacement shifts (staff only). */
   extra: number
   adjustments: number
   gross: number
   net: number
-  /** Staff: what the person earns (base, overtime, replacement, allowance, bonus) and what is deducted (insurance, penalty, advance). */
+  /** Staff: what the person earns (base, replacement, allowance, bonus) and what is deducted (penalty, advance). */
   income?: number
   deductions?: number
   /** The parts of the pay, listed when the row is opened. */
@@ -71,7 +71,7 @@ export function PayrollBoard({
   /** Shown above the people (a warning about the month). */
   notice?: ReactNode
   emptyText: string
-  /** Show the overtime column (staff); managers only have a salary and a bonus or deduction. */
+  /** Show the income and deduction columns (staff); managers only have a salary and a bonus or deduction. */
   showExtra?: boolean
 }) {
   const { showToast } = useToast()
@@ -369,7 +369,7 @@ export function PayrollBoard({
 /** The people of a finalized period as board rows. */
 export function rowsOfPeriod(p: PayrollPeriod, meta: (l: PayrollPeriodLine) => string, open?: (l: PayrollPeriodLine) => (() => void) | undefined): PayRow[] {
   return (p.lines ?? []).map((l) => ({
-    id: l.employeeId, name: l.employeeName, meta: meta(l), base: l.basePay, extra: l.overtimePay + l.replacementPay, adjustments: l.adjustments,
+    id: l.employeeId, name: l.employeeName, meta: meta(l), base: l.basePay, extra: l.replacementPay, adjustments: l.adjustments,
     income: incomeOf(l), deductions: deductionsOf(l), parts: payParts(l),
     gross: l.grossPay, net: l.netPay, line: l, onOpen: open?.(l),
   }))

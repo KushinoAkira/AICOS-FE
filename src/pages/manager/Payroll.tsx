@@ -3,14 +3,14 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { useNavigate, useSearchParams } from "react-router"
 import type { Page } from "../../App"
 import { PageFrame } from "../../components/PageFrame"
-import { PayrollBoard, rowsOfPeriod, type PayRow } from "../../components/payroll/PayrollBoard"
+import { PayrollBoard, rowsOfPeriod, type PayRow, type ShiftLine } from "../../components/payroll/PayrollBoard"
 import { Banner, Button, Modal, QueryBoundary, Select } from "../../components/ui"
 import { useAuth } from "../../context/AuthContext"
 import { useToast } from "../../context/ToastContext"
 import { ApiError } from "../../lib/api/http"
 import { branchesApi } from "../../lib/api/identity"
-import { monthRange, payrollApi, payrollErrorMessage, payrollPeriodApi, today, type PayrollLine, type PayrollPeriod, type PayrollPeriodLine } from "../../lib/api/manage"
-import { formatDate, formatVND } from "../../lib/format"
+import { attendanceApi, monthRange, payrollApi, payrollErrorMessage, payrollPeriodApi, today, type PayrollLine, type PayrollPeriod, type PayrollPeriodLine } from "../../lib/api/manage"
+import { formatDate, formatTime, formatVND } from "../../lib/format"
 import { deductionsOf, finalizeBlocker, incomeOf, monthLabel, monthPayState, payParts, periodOf, recentMonths, workMeta } from "../../lib/payrollPeriod"
 import { PAGE_PATHS } from "../../router/pages"
 
@@ -37,6 +37,23 @@ export default function ManagerPayroll({ navigate }: { navigate: (p: Page) => vo
   const current = periods.data ? periodOf(periods.data, range) : null
   const live = current && current.status !== "Reopened" ? current : null
   const detail = useQuery({ queryKey: ["payroll-periods", "one", live?.id], queryFn: () => payrollPeriodApi.get(live!.id), enabled: !!live })
+  // The shifts behind each person's pay (the Branch Manager's own branch; the server scopes it).
+  const attendance = useQuery({ queryKey: ["attendance", "month", month], queryFn: () => attendanceApi.report(range), enabled: ready && !isOwner })
+  const shiftsOf = (employeeId: string): ShiftLine[] =>
+    (attendance.data?.rows ?? [])
+      .filter((r) => r.shift.employeeId === employeeId)
+      .sort((a, b) => a.shift.workDate.localeCompare(b.shift.workDate) || a.shift.startTime.localeCompare(b.shift.startTime))
+      .map((r) => {
+        const inAt = r.shift.adjustedCheckInAtUtc ?? r.shift.checkInAtUtc
+        const outAt = r.shift.adjustedCheckOutAtUtc ?? r.shift.checkOutAtUtc
+        return {
+          id: r.shift.id, date: r.shift.workDate, name: r.shift.shiftName,
+          time: `${r.shift.startTime.slice(0, 5)} - ${r.shift.endTime.slice(0, 5)}`,
+          attended: inAt && outAt ? `${formatTime(inAt)} - ${formatTime(outAt)}` : "",
+          hours: r.workedHours, replacement: r.shift.isReplacement,
+          state: r.shift.isAbsent ? "absent" : r.shift.reviewStatus === "Approved" ? "approved" : "unreviewed",
+        }
+      })
   const noRules = summary.error instanceof ApiError && summary.error.code === "payroll.rules_missing"
 
   const [confirming, setConfirming] = useState(false)
@@ -57,7 +74,7 @@ export default function ManagerPayroll({ navigate }: { navigate: (p: Page) => vo
   const openDetail = (employeeId: string) => isOwner ? undefined : () => routerNavigate(`${PAGE_PATHS["manager-payroll-detail"]}?employee=${employeeId}&month=${month}`)
   const draftRow = (l: PayrollLine): PayRow => ({
     id: l.employeeId, name: l.employeeName, meta: workMeta(l), base: l.basePay, extra: l.replacementPay, adjustments: l.adjustments,
-    income: incomeOf(l), deductions: deductionsOf(l), parts: payParts(l), gross: incomeOf(l) - deductionsOf(l), net: l.totalPay, waiting: l.unreviewedRecords, onOpen: openDetail(l.employeeId),
+    income: incomeOf(l), deductions: deductionsOf(l), parts: payParts(l), shifts: shiftsOf(l.employeeId), gross: incomeOf(l) - deductionsOf(l), net: l.totalPay, waiting: l.unreviewedRecords, onOpen: openDetail(l.employeeId),
   })
   const unreviewed = summary.data?.totals.unreviewedRecords ?? 0
   const months = recentMonths(thisMonth, 6).map((m) => ({ month: m, state: periods.data ? monthPayState(periods.data, monthRange(m)) : ("open" as const) }))
@@ -95,7 +112,7 @@ export default function ManagerPayroll({ navigate }: { navigate: (p: Page) => vo
               {() => {
                 const finalized = live ? detail.data ?? null : null
                 if (live && !finalized) return <p className="py-10 text-center text-sm text-text-secondary">Đang tải tháng đã chốt…</p>
-                const rows = finalized ? rowsOfPeriod(finalized, (l: PayrollPeriodLine) => workMeta(l), (l) => openDetail(l.employeeId)) : s.lines.map(draftRow)
+                const rows = finalized ? rowsOfPeriod(finalized, (l: PayrollPeriodLine) => workMeta(l), (l) => openDetail(l.employeeId)).map((r) => ({ ...r, shifts: shiftsOf(r.id) })) : s.lines.map(draftRow)
                 return (
                   <PayrollBoard
                     months={months} month={month} onMonth={setMonth}

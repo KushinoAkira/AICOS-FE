@@ -7,6 +7,20 @@ import { payrollErrorMessage, payrollPeriodApi, type BankAccount, type PayoutMet
 import { formatDate, formatDateTime, formatSignedVND, formatVND } from "../../lib/format"
 import { deductionsOf, incomeOf, MONTH_STATE_LABEL, monthLabel, payParts, type MonthPayState, type PayPart } from "../../lib/payrollPeriod"
 
+/** One shift behind a person's pay, shown when their row is opened. */
+export interface ShiftLine {
+  id: string
+  date: string
+  name: string
+  /** "08:00 - 16:00" */
+  time: string
+  /** "08:02 - 16:05", or "" when nobody checked in. */
+  attended: string
+  hours: number
+  replacement: boolean
+  state: "approved" | "unreviewed" | "absent"
+}
+
 /** One person of the month, before or after the month is finalized. */
 export interface PayRow {
   id: string
@@ -24,6 +38,8 @@ export interface PayRow {
   deductions?: number
   /** The parts of the pay, listed when the row is opened. */
   parts?: PayPart[]
+  /** The shifts of the month behind the pay, listed when the row is opened. */
+  shifts?: ShiftLine[]
   /** Only once the month is finalized. */
   line?: PayrollPeriodLine
   /** Shifts still waiting for review (before finalizing). */
@@ -275,6 +291,28 @@ export function PayrollBoard({
                           </div>
                         ))}
                       </dl>
+                    </details>
+                  )}
+                  {r.shifts && r.shifts.length > 0 && (
+                    <details className="md:col-span-3">
+                      <summary className="cursor-pointer text-xs text-clay hover:underline">Các ca đã làm ({r.shifts.length})</summary>
+                      <ul className="mt-2 divide-y divide-border/60 text-xs">
+                        {r.shifts.map((x) => (
+                          <li key={x.id} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 py-1.5">
+                            <span className="min-w-0">
+                              <span className="font-medium text-text-primary">{formatDate(x.date)} · {x.name}</span>
+                              {x.replacement && <span className="ml-2 text-clay">Ca thay</span>}
+                              <span className="block text-text-secondary">Ca {x.time}{x.attended ? ` · Chấm công ${x.attended}` : ""}</span>
+                            </span>
+                            <span className="flex items-center gap-3 tabular-nums">
+                              <span className="text-text-primary">{x.state === "absent" ? "0" : x.hours.toFixed(1).replace(".", ",")} giờ</span>
+                              <span className={x.state === "absent" ? "text-state-danger" : x.state === "approved" ? "text-state-success" : "text-state-warning"}>
+                                {x.state === "absent" ? "Vắng" : x.state === "approved" ? "Đã duyệt" : "Chưa duyệt"}
+                              </span>
+                            </span>
+                          </li>
+                        ))}
+                      </ul>
                     </details>
                   )}
                 </li>

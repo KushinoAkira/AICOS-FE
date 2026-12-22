@@ -2,12 +2,14 @@ import { useState } from "react"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { z } from "zod"
 import type { Page } from "../../App"
-import { Banner, Button, ConfirmDialog, DataTable, Field, Modal, QueryBoundary, StatusPill, selectClass, type Column, type Tone } from "../../components/ui"
+import { Banner, Button, ConfirmDialog, DataTable, Field, Modal, PasswordField, QueryBoundary, StatusPill, selectClass, type Column, type Tone } from "../../components/ui"
+import { PasswordMeter } from "../../components/PasswordStrength"
 import { env } from "../../config/env"
 import { useToast } from "../../context/ToastContext"
 import { formatDate, formatVND } from "../../lib/format"
 import { ApiError } from "../../lib/api/http"
 import { platformApi, type Plan, type Tenant, type TenantInput, type TenantStatus } from "../../lib/api/platform"
+import { isAcceptable } from "../../lib/password"
 import { validateTenantSlug } from "../../lib/tenantSlug"
 import { PLAN_NAME, PlatformPage } from "./PlatformPage"
 
@@ -32,7 +34,7 @@ const adminSchema = z.object({ adminName: z.string().trim().min(2, "Nhập họ 
 /** Real backend: the first Brand Admin is created with a phone and an initial password (no invite email yet). */
 const realAdminSchema = adminSchema.extend({
   adminPhone: z.string().regex(/^0\d{9}$/, "SĐT 10 số, bắt đầu bằng 0"),
-  adminPassword: z.string().min(8, "Tối thiểu 8 ký tự").regex(/[A-Z]/, "Cần 1 chữ hoa").regex(/\d/, "Cần 1 chữ số"),
+  adminPassword: z.string().refine(isAcceptable, "Mật khẩu cần ít nhất 8 ký tự, có chữ hoa và chữ số"),
 })
 
 const EMPTY: TenantInput = { name: "", slug: "", planId: "", adminName: "", adminEmail: "", adminPhone: "", adminPassword: "" }
@@ -217,12 +219,14 @@ function TenantWizard({ open, plans, onClose, onCreated }: { open: boolean; plan
       )}
       {step === 2 && (
         <div className="space-y-4">
-          <p className="text-sm text-text-secondary">{env.useMock ? "Tài khoản chủ quán đầu tiên sẽ nhận email mời đặt mật khẩu." : "Gửi mật khẩu ban đầu này cho chủ quán; họ nên đổi sau lần đăng nhập đầu."}</p>
           <Field label="Họ tên" value={form.adminName} onChange={(e) => set("adminName", e.target.value)} error={errors.adminName} />
           <Field label="Email" type="email" value={form.adminEmail} onChange={(e) => set("adminEmail", e.target.value)} error={errors.adminEmail} />
           {!env.useMock && <>
             <Field label="Số điện thoại" type="tel" value={form.adminPhone ?? ""} onChange={(e) => set("adminPhone", e.target.value)} error={errors.adminPhone} />
-            <Field label="Mật khẩu ban đầu" type="text" autoComplete="off" value={form.adminPassword ?? ""} onChange={(e) => set("adminPassword", e.target.value)} error={errors.adminPassword} />
+            <div>
+              <PasswordField label="Mật khẩu" autoComplete="new-password" value={form.adminPassword ?? ""} error={errors.adminPassword} onChange={(e) => set("adminPassword", e.target.value)} />
+              <PasswordMeter password={form.adminPassword ?? ""} />
+            </div>
           </>}
         </div>
       )}

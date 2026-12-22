@@ -62,9 +62,19 @@ export interface RegisterBrandInput {
   password: string
   confirmPassword: string
   description: string
+  /** The 6-digit code mailed to the owner's address. */
+  verificationCode: string
   /** From the pricing page checkout. */
   planId?: string
   paymentReference?: string
+  /** Save the registration now; the plan fee is paid and attached afterwards. */
+  payLater?: boolean
+}
+
+export interface AttachBrandPaymentInput {
+  registrationId: string
+  email: string
+  paymentReference: string
 }
 
 export interface TenantInput {
@@ -205,7 +215,9 @@ const mockPublicApi = {
   brand: (slug: string) => http.get<BrandPublic>(`${PUB}/brands/${slug}`, { anonymous: true }),
   qrBrand: (token: string) => http.get<{ token: string; tenantSlug: string; brandName: string; branchId: string }>(`${PUB}/qr/${token}`, { anonymous: true }),
   contact: (body: ContactInput) => http.post<{ received: true }>(`${PUB}/contact`, body, { anonymous: true }),
-  registerBrand: (body: RegisterBrandInput) => http.post<{ code: string; message: string }>(`${PUB}/register-brand`, body, { anonymous: true }),
+  sendBrandRegistrationCode: (body: { email: string; ownerFullName: string; brandCode: string }) => http.post<{ email: string; expiresInSeconds: number; resendAfterSeconds: number }>(`${PUB}/register-brand/code`, body, { anonymous: true }),
+  registerBrand: (body: RegisterBrandInput) => http.post<{ id: string; code: string; message: string }>(`${PUB}/register-brand`, body, { anonymous: true }),
+  attachBrandPayment: (body: AttachBrandPaymentInput) => http.post<unknown>(`${PUB}/register-brand/payment`, body, { anonymous: true }),
   createPlanPayment: (planId: string) => http.post<PlanPayment>("/payments/plan-payments", { planId }, { anonymous: true }),
   simulatePlanPaid: (reference: string) => http.post<unknown>(`/payments/plan-payments/${encodeURIComponent(reference)}/simulate-paid`, {}, { anonymous: true }),
   planPaymentStatus: (reference: string, planId: string) =>

@@ -4,6 +4,7 @@ import { cleanup, render, screen, waitFor } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { MemoryRouter } from "react-router"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
+import { ApiError } from "../../lib/api/http"
 import { publicApi, type Plan } from "../../lib/api/platform"
 import RegisterBrandWizard from "./RegisterBrandWizard"
 
@@ -29,19 +30,30 @@ async function fillForm(user: ReturnType<typeof userEvent.setup>) {
   await user.type(screen.getByLabelText("Họ tên chủ quán"), "Nguyễn Văn Chủ")
   await user.type(screen.getByLabelText("Số điện thoại"), "0901234567")
   await user.type(screen.getByLabelText("Email đăng nhập"), "chu@cafe.vn")
-  await user.type(screen.getByLabelText("Mật khẩu"), "Secret123")
-  await user.type(screen.getByLabelText("Nhập lại mật khẩu"), "Secret123")
+  await user.type(screen.getByLabelText("Mật khẩu"), "Matkhau123")
+  await user.type(screen.getByLabelText("Nhập lại mật khẩu"), "Matkhau123")
 }
 
-beforeEach(() => { sessionStorage.clear(); window.scrollTo = vi.fn() })
+async function verifyEmail(user: ReturnType<typeof userEvent.setup>, label: string) {
+  await user.click(screen.getByRole("button", { name: "Gửi mã xác thực" }))
+  await user.type(await screen.findByLabelText("Mã xác thực"), "123456")
+  await user.click(screen.getByRole("button", { name: label }))
+}
+
+beforeEach(() => {
+  sessionStorage.clear()
+  window.scrollTo = vi.fn()
+  vi.spyOn(publicApi, "sendBrandRegistrationCode").mockResolvedValue({ email: "chu@cafe.vn", expiresInSeconds: 600, resendAfterSeconds: 60 })
+})
 afterEach(() => { cleanup(); vi.restoreAllMocks() })
 
 describe("RegisterBrandWizard", () => {
-  it("sends the payer to the payOS page in a second tab and registers by itself once the payment arrived", async () => {
+  it("saves the registration before payOS, then attaches the payment once it arrived", async () => {
     vi.spyOn(publicApi, "plans").mockResolvedValue([plan({})])
     const create = vi.spyOn(publicApi, "createPlanPayment").mockResolvedValue(paymentLink)
     vi.spyOn(publicApi, "planPaymentStatus").mockResolvedValue({ reference: paymentLink.reference, status: "paid", amount: 490_000 })
-    const register = vi.spyOn(publicApi, "registerBrand").mockResolvedValue({ code: "ca-phe-sai-gon", message: "ok" })
+    const register = vi.spyOn(publicApi, "registerBrand").mockResolvedValue({ id: "reg-1", code: "ca-phe-sai-gon", message: "ok" })
+    const attach = vi.spyOn(publicApi, "attachBrandPayment").mockResolvedValue(undefined)
     const tab = { closed: false, location: { href: "" }, close: vi.fn() }
     const openTab = vi.spyOn(window, "open").mockReturnValue(tab as unknown as Window)
     const user = userEvent.setup()
@@ -51,48 +63,66 @@ describe("RegisterBrandWizard", () => {
     expect(screen.getByLabelText<HTMLInputElement>("Mã thương hiệu").value).toBe("")
     await fillForm(user)
     expect(screen.getByLabelText<HTMLInputElement>("Mã thương hiệu").value).toBe("ca-phe-sai-gon")
-    await user.click(screen.getByRole("button", { name: "Tiếp tục thanh toán" }))
+    await verifyEmail(user, "Xác nhận và thanh toán")
 
+    await waitFor(() => expect(register).toHaveBeenCalledTimes(1))
+    expect(register.mock.calls[0]![0]).toMatchObject({ planId: "p1", payLater: true, code: "ca-phe-sai-gon", email: "chu@cafe.vn", password: "Matkhau123", confirmPassword: "Matkhau123", verificationCode: "123456" })
+    expect(register.mock.invocationCallOrder[0]).toBeLessThan(create.mock.invocationCallOrder[0]!)   // saved before the payment link exists
     await waitFor(() => expect(create).toHaveBeenCalledWith("p1"))
     expect(openTab).toHaveBeenCalledTimes(1)
     await waitFor(() => expect(tab.location.href).toBe("https://pay.payos.vn/web/x"))
-    await waitFor(() => expect(register).toHaveBeenCalledTimes(1))
-    expect(register.mock.calls[0]![0]).toMatchObject({ planId: "p1", paymentReference: "9007199254000001", code: "ca-phe-sai-gon", email: "chu@cafe.vn" })
+    await waitFor(() => expect(attach).toHaveBeenCalledWith({ registrationId: "reg-1", email: "chu@cafe.vn", paymentReference: "9007199254000001" }))
     expect(await screen.findByText("Đã nhận đăng ký")).toBeTruthy()
     expect(sessionStorage.getItem("aicos.planPayment")).toBeNull()
   })
 
-  it("does not register while the transfer has not arrived", async () => {
+  it("keeps the saved registration without a payment while the transfer has not arrived", async () => {
     vi.spyOn(publicApi, "plans").mockResolvedValue([plan({})])
     vi.spyOn(publicApi, "createPlanPayment").mockResolvedValue(paymentLink)
     vi.spyOn(publicApi, "planPaymentStatus").mockResolvedValue({ reference: paymentLink.reference, status: "pending", amount: 490_000 })
-    const register = vi.spyOn(publicApi, "registerBrand").mockResolvedValue({ code: "x", message: "ok" })
+    const register = vi.spyOn(publicApi, "registerBrand").mockResolvedValue({ id: "reg-2", code: "x", message: "ok" })
+    const attach = vi.spyOn(publicApi, "attachBrandPayment").mockResolvedValue(undefined)
     vi.spyOn(window, "open").mockReturnValue({ closed: false, location: { href: "" }, close: vi.fn() } as unknown as Window)
     const user = userEvent.setup()
     open()
 
     await user.click(await screen.findByRole("button", { name: /Gói Quán/ }))
     await fillForm(user)
-    await user.click(screen.getByRole("button", { name: "Tiếp tục thanh toán" }))
+    await verifyEmail(user, "Xác nhận và thanh toán")
 
     expect(await screen.findByText(/Đang chờ tiền về/)).toBeTruthy()
     expect(screen.getByRole("link", { name: "Mở trang thanh toán payOS" }).getAttribute("href")).toBe("https://pay.payos.vn/web/x")
-    expect(register).not.toHaveBeenCalled()
+    expect(register).toHaveBeenCalledTimes(1)
+    expect(attach).not.toHaveBeenCalled()
   })
 
   it("registers a free plan straight away, without a payment link", async () => {
     vi.spyOn(publicApi, "plans").mockResolvedValue([plan({ id: "free", name: "Gói Thử", monthlyFee: 0 })])
     const create = vi.spyOn(publicApi, "createPlanPayment")
-    const register = vi.spyOn(publicApi, "registerBrand").mockResolvedValue({ code: "x", message: "ok" })
+    const register = vi.spyOn(publicApi, "registerBrand").mockResolvedValue({ id: "reg-3", code: "x", message: "ok" })
     const user = userEvent.setup()
     open()
 
     await user.click(await screen.findByRole("button", { name: /Gói Thử/ }))
     await fillForm(user)
-    await user.click(screen.getByRole("button", { name: "Gửi đăng ký" }))
+    await verifyEmail(user, "Xác nhận và gửi đăng ký")
 
     await waitFor(() => expect(register).toHaveBeenCalledTimes(1))
     expect(register.mock.calls[0]![0].paymentReference).toBeUndefined()
     expect(create).not.toHaveBeenCalled()
+  })
+
+  it("shows a taken brand code next to the field before any code is mailed", async () => {
+    vi.spyOn(publicApi, "plans").mockResolvedValue([plan({})])
+    vi.spyOn(publicApi, "sendBrandRegistrationCode").mockRejectedValue(new ApiError(409, "Mã thương hiệu 'ca-phe-sai-gon' đã được sử dụng.", "tenant.duplicate_code"))
+    const user = userEvent.setup()
+    open()
+
+    await user.click(await screen.findByRole("button", { name: /Gói Quán/ }))
+    await fillForm(user)
+    await user.click(screen.getByRole("button", { name: "Gửi mã xác thực" }))
+
+    expect(await screen.findByText("Mã thương hiệu 'ca-phe-sai-gon' đã được sử dụng.")).toBeTruthy()
+    expect(screen.queryByLabelText("Mã xác thực")).toBeNull()
   })
 })

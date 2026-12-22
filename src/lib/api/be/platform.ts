@@ -1,5 +1,5 @@
 import { http } from "../http"
-import type { BrandCard, BrandPublic, ContactInput, Lead, PlanPayment, PlanPaymentState, PlanPaymentStatus, RegisterBrandInput, HealthItem, PaymentProvider, Plan, PlatformAuditEntry, ProviderInput, RevenuePoint, RevenueReport, Subscription, SubscriptionPaymentInput, Tenant, TenantInput, TenantStatus } from "../platform"
+import type { BrandCard, BrandPublic, ContactInput, Lead, PlanPayment, PlanPaymentState, PlanPaymentStatus, RegisterBrandInput, AttachBrandPaymentInput, HealthItem, PaymentProvider, Plan, PlatformAuditEntry, ProviderInput, RevenuePoint, RevenueReport, Subscription, SubscriptionPaymentInput, Tenant, TenantInput, TenantStatus } from "../platform"
 import { bool, itemsOf, num, randomPassword, rec, recs, str, unsupported, type Raw } from "./util"
 
 /** Real backend, SuperAdmin side (reference section 1 "Nền tảng", section 6 providers). Ids of subscriptions are tenant ids. */
@@ -133,9 +133,16 @@ export const bePublicApi = {
     await http.post<Raw>(`${ID}/public/contact`, { fullName: b.name, email: b.email, phone: b.phone || null, subject: TOPIC_LABEL[b.topic], message: b.message }, { anonymous: true })
     return { received: true }
   },
-  async registerBrand(b: RegisterBrandInput): Promise<{ code: string; message: string }> {
-    const r = rec(await http.post<Raw>(`${ID}/auth/register-brand`, { ...b, phone: b.phone || null, description: b.description || null, planId: b.planId || null, paymentReference: b.paymentReference || null }, { anonymous: true }))
-    return { code: str(r.code), message: str(r.message) }
+  async sendBrandRegistrationCode(b: { email: string; ownerFullName: string; brandCode: string }) {
+    const r = rec(await http.post<Raw>(`${ID}/auth/register-brand/code`, b, { anonymous: true }))
+    return { email: str(r.email), expiresInSeconds: num(r.expiresInSeconds), resendAfterSeconds: num(r.resendAfterSeconds) }
+  },
+  async registerBrand(b: RegisterBrandInput): Promise<{ id: string; code: string; message: string }> {
+    const r = rec(await http.post<Raw>(`${ID}/auth/register-brand`, { ...b, phone: b.phone || null, description: b.description || null, planId: b.planId || null, paymentReference: b.paymentReference || null, payLater: b.payLater === true }, { anonymous: true }))
+    return { id: str(r.tenantId), code: str(r.code), message: str(r.message) }
+  },
+  async attachBrandPayment(b: AttachBrandPaymentInput): Promise<void> {
+    await http.post<Raw>(`${ID}/auth/register-brand/payment`, { tenantId: b.registrationId, email: b.email, paymentReference: b.paymentReference }, { anonymous: true })
   },
   /** Creates the payOS link for the fee of a plan; the amount is decided by the server from the plan, never by the caller. */
   async createPlanPayment(planId: string): Promise<PlanPayment> {

@@ -226,6 +226,8 @@ export interface PayrollPeriodLine extends PayBreakdown {
   basePay: number; replacementPay: number; adjustments: number; grossPay: number; netPay: number
   bankName: string | null; bankAccountNumber: string | null; bankAccountName: string | null
   isPaid: boolean; paidAtUtc: string | null; payoutMethod: PayoutMethod | null; payoutReference: string | null
+  /** When the employee confirmed the money arrived; null while the payer's transfer is still unconfirmed. */
+  receivedAtUtc?: string | null
 }
 /** `NoBankAccount`: cannot be transferred. `DeductionsExceedPay`: nothing to pay. */
 export interface PayrollWarning { employeeId: string; employeeName: string; code: "NoBankAccount" | "DeductionsExceedPay" | string; message: string }
@@ -274,8 +276,12 @@ export interface Payslip extends PayBreakdown {
   paidByName?: string | null
   /** Toàn thời gian hay bán thời gian; absent on older servers. */
   contractType?: ContractType
+  /** When the employee confirmed receiving the money; null until then (the payer's `paidAtUtc` is the transfer). */
+  receivedAtUtc?: string | null
 }
 export const myPayApi = {
+  /** The employee confirms this period's money arrived. Only after the payer recorded the transfer. */
+  confirmReceived: (periodId: string) => http.post<unknown>(`/workforce/payroll/payslips/${periodId}/received`, {}),
   payslips: () => emptyIfMissing(async () => itemsOf(await http.get<Payslip[]>("/workforce/payroll/payslips/mine"))),
   async bankAccount(): Promise<BankAccount> {
     const me = await http.get<{ bankName?: string | null; bankAccountNumber?: string | null; bankAccountName?: string | null }>("/workforce/employees/me")

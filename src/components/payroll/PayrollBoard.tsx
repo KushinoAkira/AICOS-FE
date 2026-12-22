@@ -134,7 +134,7 @@ export function PayrollBoard({
   }
   function submitPay() {
     if (!paying || !period) return
-    if (!paying.ids.length) return setError("Chọn ít nhất một người đã nhận tiền.")
+    if (!paying.ids.length) return setError("Chọn ít nhất một người đã được chuyển tiền.")
     if (paying.method === "BankTransfer" && !paying.reference.trim()) return setError("Nhập mã giao dịch chuyển khoản.")
     if (paying.reference.trim().length > REFERENCE_MAX) return setError(`Mã giao dịch tối đa ${REFERENCE_MAX} ký tự.`)
     setError(null)
@@ -152,7 +152,7 @@ export function PayrollBoard({
   const steps = [
     { n: 1, title: "Tính lương", text: period ? "Đã khóa số liệu" : blocker ?? "Số liệu đã đủ" },
     { n: 2, title: "Chốt", text: period ? `Lúc ${formatDateTime(period.finalizedAtUtc)}` : "Cố định số tiền" },
-    { n: 3, title: "Trả", text: period ? `${period.paid}/${period.employees} người đã nhận` : "Chuyển khoản hoặc tiền mặt" },
+    { n: 3, title: "Chuyển tiền", text: period ? `${period.paid}/${period.employees} đã chuyển${lines.length ? ` · ${lines.filter((l) => l.receivedAtUtc).length} đã nhận` : ""}` : "Chuyển khoản hoặc tiền mặt" },
   ]
 
   return (
@@ -204,7 +204,7 @@ export function PayrollBoard({
               {period?.status === "Finalized" && (
                 <>
                   <Button variant="secondary" className="min-h-11" loading={transferList.isPending} disabled={!toPay.some(hasAccount)} disabledReason="Không còn ai nhận chuyển khoản." onClick={() => transferList.mutate(period)}>Tải danh sách chuyển khoản</Button>
-                  <Button className="min-h-11" disabled={!toPay.length} onClick={() => startPay()}>Ghi nhận đã trả</Button>
+                  <Button className="min-h-11" disabled={!toPay.length} onClick={() => startPay()}>Xác nhận đã chuyển tiền</Button>
                 </>
               )}
             </div>
@@ -270,16 +270,18 @@ export function PayrollBoard({
                     <div className="md:text-right">
                       <p className="font-serif text-xl tabular-nums text-text-primary">{formatVND(Math.max(0, r.net))}</p>
                       {l?.isPaid
-                        ? <p className="text-xs text-state-success">Đã nhận · {METHOD_TEXT[l.payoutMethod ?? "BankTransfer"]}{l.paidAtUtc ? ` · ${formatDate(l.paidAtUtc)}` : ""}</p>
+                        ? (l.receivedAtUtc
+                          ? <p className="text-xs text-state-success">Nhân viên đã nhận · {formatDate(l.receivedAtUtc)}</p>
+                          : <p className="text-xs text-clay">Đã chuyển · {METHOD_TEXT[l.payoutMethod ?? "BankTransfer"]}{l.paidAtUtc ? ` · ${formatDate(l.paidAtUtc)}` : ""} · chờ nhân viên xác nhận</p>)
                         : l ? (l.netPay <= 0 ? <p className="text-xs text-text-secondary">Không có khoản trả</p>
                           : hasAccount(l) ? <p className="text-xs text-text-secondary">{l.bankName} ·••{l.bankAccountNumber!.slice(-4)}</p>
                             : <p className="text-xs text-state-warning">Chưa có tài khoản</p>)
                           : null}
                     </div>
-                    {l && !readOnly && period?.status === "Finalized" && !owed(l) && <span aria-hidden className="hidden w-[4.25rem] shrink-0 md:block" />}
+                    {l && !readOnly && period?.status === "Finalized" && !owed(l) && <span aria-hidden className="hidden w-[6.5rem] shrink-0 md:block" />}
                     {l && !readOnly && period?.status === "Finalized" && owed(l) && (
-                      <div className="flex w-[4.25rem] shrink-0 flex-col items-end gap-1">
-                        <Button variant="secondary" className="min-h-10 px-3 text-sm" onClick={() => startPay([l.employeeId])}>Trả</Button>
+                      <div className="flex w-[6.5rem] shrink-0 flex-col items-end gap-1">
+                        <Button variant="secondary" className="min-h-10 px-3 text-sm" onClick={() => startPay([l.employeeId])}>Đã chuyển tiền</Button>
                         {!hasAccount(l) && <button type="button" className="text-xs text-clay hover:underline" onClick={() => { setError(null); setAccount(l) }}>Thêm tài khoản</button>}
                       </div>
                     )}
@@ -320,9 +322,9 @@ export function PayrollBoard({
 
       <Modal
         open={!!paying}
-        title="Ghi nhận đã trả lương"
+        title="Xác nhận đã chuyển tiền lương"
         onClose={() => setPaying(null)}
-        footer={<><Button variant="secondary" onClick={() => setPaying(null)}>Hủy</Button><Button loading={pay.isPending} onClick={submitPay}>Ghi nhận {paying ? formatVND(toPay.filter((l) => paying.ids.includes(l.employeeId)).reduce((s, l) => s + l.netPay, 0)) : ""}</Button></>}
+        footer={<><Button variant="secondary" onClick={() => setPaying(null)}>Hủy</Button><Button loading={pay.isPending} onClick={submitPay}>Xác nhận đã chuyển {paying ? formatVND(toPay.filter((l) => paying.ids.includes(l.employeeId)).reduce((s, l) => s + l.netPay, 0)) : ""}</Button></>}
       >
         {paying && (
           <div className="space-y-5">
@@ -340,7 +342,7 @@ export function PayrollBoard({
               ))}
             </div>
             <fieldset>
-              <legend className="mb-2 text-sm font-medium text-text-primary">Người đã nhận tiền</legend>
+              <legend className="mb-2 text-sm font-medium text-text-primary">Người đã được chuyển tiền</legend>
               <ul className="max-h-64 space-y-1 overflow-y-auto">
                 {toPay.map((l) => {
                   const off = paying.method === "BankTransfer" && !hasAccount(l)
@@ -361,7 +363,7 @@ export function PayrollBoard({
             </fieldset>
             <Field label={paying.method === "BankTransfer" ? "Mã giao dịch chuyển khoản" : "Ghi chú hoặc số phiếu chi (không bắt buộc)"} value={paying.reference} maxLength={REFERENCE_MAX}
               placeholder={paying.method === "BankTransfer" ? "Ví dụ: FT26305123456" : ""} onChange={(e) => setPaying({ ...paying, reference: e.target.value })} />
-            <p className="text-xs text-text-secondary">Chỉ chọn người đã thực sự nhận tiền. Chuyển khoản lỗi thì bỏ chọn người đó và ghi nhận sau.</p>
+            <p className="text-xs text-text-secondary">Chỉ chọn người đã thực sự được chuyển tiền. Chuyển khoản lỗi thì bỏ chọn người đó và xác nhận sau. Nhân viên sẽ tự xác nhận đã nhận tiền trong phiếu lương của họ.</p>
           </div>
         )}
       </Modal>

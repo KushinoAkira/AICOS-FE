@@ -25,11 +25,12 @@ export function payslipHtml(slip: Payslip, employeeName: string): string {
   const deductionRows = [...deductions.map((p) => row(p.label, `−${formatVND(p.amount)}`)), advance ? row("Tạm ứng", `−${formatVND(advance)}`) : ""].join("")
   const paid = slip.isPaid
     ? [
-        row("Trạng thái", "Đã nhận"),
+        row("Trạng thái", slip.receivedAtUtc ? "Đã nhận" : "Đã chuyển, chờ nhân viên xác nhận"),
         row("Hình thức", METHOD_TEXT[slip.payoutMethod ?? ""] ?? "-"),
         slip.payoutMethod === "BankTransfer" && slip.bankName ? row("Tài khoản nhận", `${slip.bankName} ${slip.bankAccountHint ?? ""}`.trim()) : "",
         row("Người trả lương", slip.paidByName ? `${slip.paidByName} (${payerRole})` : payerRole),
-        slip.paidAtUtc ? row("Thời điểm nhận", formatDateTime(slip.paidAtUtc)) : "",
+        slip.paidAtUtc ? row("Thời điểm chuyển", formatDateTime(slip.paidAtUtc)) : "",
+        slip.receivedAtUtc ? row("Nhân viên xác nhận nhận tiền", formatDateTime(slip.receivedAtUtc)) : "",
         slip.payoutReference ? row("Mã giao dịch", slip.payoutReference) : "",
       ].join("")
     : row("Trạng thái", slip.netPay > 0 ? "Chưa trả" : "Không có khoản trả")

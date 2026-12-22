@@ -50,7 +50,7 @@ export default function PlatformTenants({ navigate }: { navigate: (p: Page) => v
   const [deleteReason, setDeleteReason] = useState("")
   const remove = useMutation({
     mutationFn: (t: Tenant) => platformApi.deleteTenant(t.id, deleteReason),
-    onSuccess: (_d, t) => { void qc.invalidateQueries({ queryKey: ["platform"] }); showToast(`Đã xóa ${t.name}. Dữ liệu vẫn được giữ lại.`, "success"); setDeleting(null); setDeleteReason("") },
+    onSuccess: (_d, t) => { void qc.invalidateQueries({ queryKey: ["platform"] }); showToast(`Đã xóa ${t.name} cùng toàn bộ tài khoản và dữ liệu của thương hiệu.`, "success"); setDeleting(null); setDeleteReason("") },
     onError: (e) => showToast(e.message, "error"),
   })
 
@@ -122,7 +122,7 @@ export default function PlatformTenants({ navigate }: { navigate: (p: Page) => v
         open={!!deleting}
         danger
         title={`Xóa ${deleting?.name ?? ""}?`}
-        message="Xóa mềm: thương hiệu biến mất khỏi danh sách, mọi người dùng của thương hiệu bị đăng xuất và không đăng nhập được nữa. Dữ liệu và mã thương hiệu vẫn được giữ lại."
+        message="Xóa vĩnh viễn thương hiệu cùng toàn bộ tài khoản, chi nhánh, gói đăng ký và dữ liệu vận hành của thương hiệu. Không thể khôi phục."
         requireReason
         reason={deleteReason}
         onReason={setDeleteReason}

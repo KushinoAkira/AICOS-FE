@@ -6,6 +6,7 @@ import { AuthShell } from "../../components/AuthShell"
 import { Banner, Button, Field, PasswordField } from "../../components/ui"
 import { env } from "../../config/env"
 import { useToast } from "../../context/ToastContext"
+import { PasswordMeter } from "../../components/PasswordStrength"
 import { ApiError } from "../../lib/api/http"
 import { authApi } from "../../lib/api/identity"
 
@@ -85,7 +86,7 @@ export default function ResetPassword({ navigate }: Props) {
     setNetworkError(false)
     try {
       await authApi.resetPassword({ token, code: code.trim(), newPassword, confirmNewPassword: confirm })
-      showToast("Đã đặt lại mật khẩu. Hãy đăng nhập.", "success")
+      showToast("Mật khẩu đã được thay đổi. Hãy đăng nhập lại.", "success")
       navigate("staff-entry")
     } catch (err) {
       // The code ran out between the two screens (expired, or a newer one was requested): back to the code screen.
@@ -101,15 +102,15 @@ export default function ResetPassword({ navigate }: Props) {
 
   if (expired) {
     return (
-      <AuthShell title="Liên kết không còn hiệu lực" subtitle="Liên kết đặt lại mật khẩu đã hết hạn hoặc đã được dùng. Hãy yêu cầu liên kết mới.">
-        <Button className="w-full" onClick={() => navigate("auth-forgot-password")}>Yêu cầu liên kết mới</Button>
+      <AuthShell title="Phiên đặt lại mật khẩu đã hết hạn" subtitle="Hãy yêu cầu mã xác thực mới để tiếp tục.">
+        <Button className="w-full" onClick={() => navigate("auth-forgot-password")}>Yêu cầu mã mới</Button>
       </AuthShell>
     )
   }
 
   if (step === "code") {
     return (
-      <AuthShell title="Nhập mã xác nhận" subtitle={`Mã 6 số đã được gửi tới ${token}. Mã có hiệu lực 15 phút.`}>
+      <AuthShell title="Nhập mã xác nhận" subtitle={`Mã 6 số đã được gửi tới ${token}. Mã có hiệu lực 10 phút.`}>
         <form onSubmit={(e) => { e.preventDefault(); void checkCode() }} className="space-y-4" noValidate>
           {networkError && <Banner>Không thể kết nối máy chủ. Thử lại sau.</Banner>}
           <Field label="Mã xác nhận (6 số)" inputMode="numeric" maxLength={6} autoComplete="one-time-code" autoFocus value={code}
@@ -126,10 +127,11 @@ export default function ResetPassword({ navigate }: Props) {
   }
 
   return (
-    <AuthShell title="Đặt mật khẩu mới" subtitle={env.useMock ? "Mã đã đúng. Mật khẩu tối thiểu 8 ký tự, có chữ hoa và chữ số." : `Mã đã đúng. Mật khẩu mới cho tài khoản ${token}: tối thiểu 8 ký tự, có chữ hoa và chữ số.`}>
+    <AuthShell title="Đặt mật khẩu mới" subtitle={env.useMock ? "Mật khẩu tối thiểu 8 ký tự, có chữ hoa và chữ số." : `Tạo mật khẩu mới cho ${token}. Mật khẩu tối thiểu 8 ký tự, có chữ hoa và chữ số.`}>
       <form onSubmit={(e) => { e.preventDefault(); void submit() }} className="space-y-4" noValidate>
         {networkError && <Banner>Không thể kết nối máy chủ. Thử lại sau.</Banner>}
         <PasswordField label="Mật khẩu mới" autoComplete="new-password" autoFocus value={newPassword} onChange={(e) => setNewPassword(e.target.value)} error={errors.newPassword} />
+        <PasswordMeter password={newPassword} />
         <PasswordField label="Nhập lại mật khẩu" autoComplete="new-password" value={confirm} onChange={(e) => setConfirm(e.target.value)} error={errors.confirm} />
         <Button type="submit" loading={loading} className="w-full">Đặt mật khẩu</Button>
       </form>

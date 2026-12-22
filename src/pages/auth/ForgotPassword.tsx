@@ -39,10 +39,10 @@ export default function ForgotPassword({ navigate }: Props) {
   }
 
   return (
-    <AuthShell title="Khôi phục mật khẩu" subtitle="Nhập email đã đăng ký để nhận liên kết đặt lại mật khẩu.">
+    <AuthShell title="Khôi phục mật khẩu" subtitle="Nhập email đã đăng ký, chúng tôi sẽ gửi mã xác thực gồm 6 số.">
       {sent ? (
         <div className="space-y-4">
-          <Banner tone="success">Nếu có tài khoản với email <b>{email.trim()}</b>, mã đặt lại mật khẩu đã được gửi tới đó. Hãy kiểm tra hộp thư.</Banner>
+          <Banner tone="success">Nếu email <b>{email.trim()}</b> có tài khoản, mã xác thực đã được gửi tới hộp thư của bạn. Mã có hiệu lực 10 phút.</Banner>
           <p className="text-xs text-text-secondary">Không đúng email? Trình duyệt có thể đã tự điền email khác. <button type="button" className="underline" onClick={() => setSent(null)}>Nhập lại email</button></p>
           {!env.useMock && (
             <Button className="w-full" onClick={() => routerNavigate(`/reset-password/${encodeURIComponent(email.trim())}`)}>Nhập mã xác nhận</Button>
@@ -53,14 +53,14 @@ export default function ForgotPassword({ navigate }: Props) {
             </Button>
           )}
           <Button variant="ghost" className="w-full" disabled={cooldown > 0} disabledReason={`Gửi lại sau ${cooldown}s`} onClick={() => void submit()} loading={loading}>
-            {cooldown > 0 ? `Gửi lại sau ${cooldown}s` : "Gửi lại liên kết"}
+            {cooldown > 0 ? `Gửi lại sau ${cooldown}s` : "Gửi lại mã"}
           </Button>
         </div>
       ) : (
         <form onSubmit={(e) => { e.preventDefault(); void submit() }} className="space-y-4" noValidate>
           {error && <Banner>{error}</Banner>}
           <Field label="Email" type="email" autoComplete="email" required value={email} onChange={(e) => setEmail(e.target.value)} />
-          <Button type="submit" loading={loading} disabled={!email.includes("@")} disabledReason="Nhập email hợp lệ" className="w-full">Gửi liên kết</Button>
+          <Button type="submit" loading={loading} disabled={!email.includes("@")} disabledReason="Nhập email hợp lệ" className="w-full">Gửi mã xác thực</Button>
         </form>
       )}
       <div className="mt-5 text-center">

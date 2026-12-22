@@ -272,6 +272,8 @@ export interface Payslip extends PayBreakdown {
   bankName: string | null; bankAccountHint: string | null; isPaid: boolean; paidAtUtc: string | null; payoutMethod: PayoutMethod | null; payoutReference: string | null
   /** Who recorded the payment; absent on older servers and for accounts without an employee profile. */
   paidByName?: string | null
+  /** Toàn thời gian hay bán thời gian; absent on older servers. */
+  contractType?: ContractType
 }
 export const myPayApi = {
   payslips: () => emptyIfMissing(async () => itemsOf(await http.get<Payslip[]>("/workforce/payroll/payslips/mine"))),

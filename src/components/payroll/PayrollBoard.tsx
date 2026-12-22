@@ -298,28 +298,9 @@ export function PayrollBoard({
                     </details>
                   )}
                   {r.shifts && r.shifts.length > 0 && (
-                    <details className="md:col-span-3">
-                      <summary className="cursor-pointer text-xs text-clay hover:underline">Các ca đã làm ({r.shifts.length})</summary>
-                      <ul className="mt-2 divide-y divide-border/60 text-xs">
-                        {r.shifts.map((x) => (
-                          <li key={x.id} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 py-1.5">
-                            <span className="min-w-0">
-                              <span className="font-medium text-text-primary">{formatDate(x.date)} · {x.name}</span>
-                              {x.replacement && <span className="ml-2 text-clay">Ca thay</span>}
-                              <span className="block text-text-secondary">Ca {x.time}{x.attended ? ` · Chấm công ${x.attended}` : ""}</span>
-                            </span>
-                            <span className="flex items-center gap-3 tabular-nums">
-                              <span className="text-text-primary">{x.state === "absent" ? "0" : x.hours.toFixed(1).replace(".", ",")} giờ</span>
-                              <span className="w-24 text-right font-medium text-text-primary">{x.pay === undefined ? "-" : x.sameDay ? <span className="font-normal text-text-secondary">tính chung ngày</span> : formatVND(x.pay)}</span>
-                              <span className={x.state === "absent" ? "text-state-danger" : x.state === "approved" ? "text-state-success" : "text-state-warning"}>
-                                {x.state === "absent" ? "Vắng" : x.state === "approved" ? "Đã duyệt" : "Chưa duyệt"}
-                              </span>
-                            </span>
-                          </li>
-                        ))}
-                      </ul>
-                      <p className="mt-2 text-right text-xs text-text-secondary">Cộng tiền các ca đã duyệt: <b className="text-text-primary">{formatVND(r.shifts.reduce((sum, x) => sum + (x.pay ?? 0), 0))}</b></p>
-                    </details>
+                    <div className="md:col-span-3">
+                      <ShiftsButton name={r.name} shifts={r.shifts} />
+                    </div>
                   )}
                 </li>
               )
@@ -407,6 +388,64 @@ export function PayrollBoard({
         )}
       </Modal>
     </div>
+  )
+}
+
+/** "Các ca đã làm (n)": opens a table in a dialog instead of unfolding a long list inside the row. */
+function ShiftsButton({ name, shifts }: { name: string; shifts: ShiftLine[] }) {
+  const [open, setOpen] = useState(false)
+  const total = shifts.reduce((sum, x) => sum + (x.pay ?? 0), 0)
+  return (
+    <>
+      <button type="button" onClick={() => setOpen(true)} className="text-xs text-clay hover:underline">
+        Các ca đã làm ({shifts.length})
+      </button>
+      <Modal
+        open={open}
+        size="lg"
+        title={`Các ca đã làm · ${name}`}
+        onClose={() => setOpen(false)}
+        footer={
+          <div className="flex w-full flex-wrap items-center justify-between gap-3">
+            <span className="text-sm text-text-secondary">Cộng tiền các ca đã duyệt: <b className="text-text-primary">{formatVND(total)}</b></span>
+            <Button variant="secondary" onClick={() => setOpen(false)}>Đóng</Button>
+          </div>
+        }
+      >
+        <div className="overflow-x-auto">
+          <table className="w-full min-w-[640px] border-collapse text-sm">
+            <thead>
+              <tr className="border-b border-border text-left text-xs text-text-secondary">
+                <th className="py-2 pr-3 font-medium">Ngày</th>
+                <th className="py-2 pr-3 font-medium">Ca</th>
+                <th className="py-2 pr-3 font-medium">Giờ ca</th>
+                <th className="py-2 pr-3 font-medium">Chấm công</th>
+                <th className="py-2 pr-3 text-right font-medium">Giờ làm</th>
+                <th className="py-2 pr-3 text-right font-medium">Tiền</th>
+                <th className="py-2 font-medium">Trạng thái</th>
+              </tr>
+            </thead>
+            <tbody>
+              {shifts.map((x) => (
+                <tr key={x.id} className="border-b border-border/60 align-top">
+                  <td className="whitespace-nowrap py-2 pr-3 text-text-primary">{formatDate(x.date)}</td>
+                  <td className="py-2 pr-3 text-text-primary">{x.name}{x.replacement && <span className="ml-2 text-xs text-clay">Ca thay</span>}</td>
+                  <td className="whitespace-nowrap py-2 pr-3 tabular-nums text-text-secondary">{x.time}</td>
+                  <td className="whitespace-nowrap py-2 pr-3 tabular-nums text-text-secondary">{x.attended || "-"}</td>
+                  <td className="whitespace-nowrap py-2 pr-3 text-right tabular-nums text-text-primary">{x.state === "absent" ? "0" : x.hours.toFixed(1).replace(".", ",")} giờ</td>
+                  <td className="whitespace-nowrap py-2 pr-3 text-right tabular-nums font-medium text-text-primary">
+                    {x.pay === undefined ? "-" : x.sameDay ? <span className="font-normal text-text-secondary">tính chung ngày</span> : formatVND(x.pay)}
+                  </td>
+                  <td className={`whitespace-nowrap py-2 ${x.state === "absent" ? "text-state-danger" : x.state === "approved" ? "text-state-success" : "text-state-warning"}`}>
+                    {x.state === "absent" ? "Vắng" : x.state === "approved" ? "Đã duyệt" : "Chưa duyệt"}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </Modal>
+    </>
   )
 }
 

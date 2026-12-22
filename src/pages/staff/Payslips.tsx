@@ -8,7 +8,7 @@ import { useAuth } from "../../context/AuthContext"
 import { useToast } from "../../context/ToastContext"
 import { myPayApi, payrollErrorMessage, type BankAccount, type Payslip } from "../../lib/api/manage"
 import { formatDate, formatDateTime, formatVND } from "../../lib/format"
-import { deductionsOf, payParts, PERIOD_STATUS_LABEL } from "../../lib/payrollPeriod"
+import { contractLabel, deductionsOf, payParts, PERIOD_STATUS_LABEL } from "../../lib/payrollPeriod"
 import { printPayslip } from "../../lib/payslipPrint"
 
 const METHOD_TEXT: Record<string, string> = { BankTransfer: "Chuyển khoản", Cash: "Tiền mặt" }
@@ -65,7 +65,7 @@ function PayslipDetail({ slip, employeeName }: { slip: Payslip; employeeName: st
   const statusText = slip.isPaid ? "Đã nhận" : slip.netPay > 0 ? "Chưa trả" : "Không có khoản trả"
   const hint = (key: string) => {
     if (manager) return undefined
-    if (key === "base") return `${slip.paidDays ?? slip.workedDays} ngày công · ${hoursText(slip.regularHours)} giờ`
+    if (key === "base") return slip.contractType === "FullTime" ? `${slip.paidDays ?? slip.workedDays} ngày công` : `${slip.paidDays ?? slip.workedDays} ngày công · ${hoursText(slip.regularHours)} giờ`
     if (key === "replacement") return `${hoursText(slip.replacementHours)} giờ ca thay`
     return undefined
   }
@@ -78,7 +78,7 @@ function PayslipDetail({ slip, employeeName }: { slip: Payslip; employeeName: st
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="min-w-0">
             <p className="font-serif text-xl leading-tight">{employeeName || "-"}</p>
-            <p className="mt-1 text-sm text-on-dark-muted">{formatDate(slip.from)} - {formatDate(slip.to)} · {manager ? "Quản lý" : "Nhân viên"}</p>
+            <p className="mt-1 text-sm text-on-dark-muted">{formatDate(slip.from)} - {formatDate(slip.to)} · {manager ? "Quản lý" : "Nhân viên"}{slip.contractType ? ` · ${contractLabel(slip.contractType)}` : ""}</p>
           </div>
           <span className={`rounded-full px-3 py-1 text-xs font-medium ${slip.isPaid ? "bg-olive-bg text-state-success" : slip.netPay > 0 ? "bg-pending-bg text-clay" : "bg-bg-warm text-text-secondary"}`}>{statusText}</span>
         </div>

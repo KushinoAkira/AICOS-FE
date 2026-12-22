@@ -1,6 +1,6 @@
 import type { Payslip } from "./api/manage"
 import { formatDate, formatDateTime, formatVND } from "./format"
-import { payParts } from "./payrollPeriod"
+import { contractLabel, payParts } from "./payrollPeriod"
 
 const METHOD_TEXT: Record<string, string> = { BankTransfer: "Chuyển khoản", Cash: "Tiền mặt" }
 const esc = (v: string | number) => String(v).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;")
@@ -19,7 +19,7 @@ export function payslipHtml(slip: Payslip, employeeName: string): string {
   const row = (label: string, value: string, strong = false) => `<tr${strong ? ' class="strong"' : ""}><td>${esc(label)}</td><td class="num">${esc(value)}</td></tr>`
   const title = (t: string) => `<h2>${esc(t)}</h2>`
   const incomeRows = income.map((p) => {
-    const hint = manager ? "" : p.key === "base" ? ` (${slip.paidDays ?? slip.workedDays} ngày công, ${hours(slip.regularHours)} giờ)` : p.key === "replacement" ? ` (${hours(slip.replacementHours)} giờ)` : ""
+    const hint = manager ? "" : p.key === "base" ? ` (${slip.paidDays ?? slip.workedDays} ngày công${slip.contractType === "FullTime" ? "" : `, ${hours(slip.regularHours)} giờ`})` : p.key === "replacement" ? ` (${hours(slip.replacementHours)} giờ)` : ""
     return row(`${manager && p.key === "base" ? "Lương tháng" : p.label}${hint}`, formatVND(p.amount))
   }).join("")
   const deductionRows = [...deductions.map((p) => row(p.label, `−${formatVND(p.amount)}`)), advance ? row("Tạm ứng", `−${formatVND(advance)}`) : ""].join("")
@@ -48,7 +48,7 @@ export function payslipHtml(slip: Payslip, employeeName: string): string {
   .foot { margin-top: 28px; color: #8A7A6C; font-size: 11px; }
 </style></head><body>
 <h1>PHIẾU LƯƠNG</h1>
-<p class="sub">${manager ? "Lương quản lý" : "Lương nhân viên"} · ${esc(formatDate(slip.from))} - ${esc(formatDate(slip.to))}</p>
+<p class="sub">${manager ? "Lương quản lý" : "Lương nhân viên"}${slip.contractType ? ` · ${esc(contractLabel(slip.contractType))}` : ""} · ${esc(formatDate(slip.from))} - ${esc(formatDate(slip.to))}</p>
 ${title("Người nhận lương")}
 <table>${row("Họ và tên", employeeName || "-")}${row("Kỳ lương", `${formatDate(slip.from)} - ${formatDate(slip.to)}`)}${manager ? "" : row("Ngày công hưởng lương", `${slip.paidDays ?? slip.workedDays}${slip.paidLeaveDays ? ` (gồm ${slip.paidLeaveDays} ngày phép có lương)` : ""}`)}${manager ? "" : row("Giờ làm · ca thay", `${hours(slip.regularHours)} · ${hours(slip.replacementHours)}`)}</table>
 ${title("Tổng hợp")}

@@ -8,6 +8,7 @@
 import { env } from "../../config/env"
 import { getActiveBranchId } from "../branch"
 import { currentBrandSlug } from "../brand"
+import { vietnameseError } from "./errorText"
 import { tokenStore, type StoredSession } from "./tokenStore"
 
 export const API_BASE_URL: string = env.useMock
@@ -87,15 +88,24 @@ async function toApiError(res: Response): Promise<ApiError> {
   // A validation answer says what is wrong in `errors`; its title only says that something is.
   const firstFieldError = Object.values((data?.errors as Record<string, string[]> | undefined) ?? {})[0]?.[0]
   const code = (data?.code as string | undefined) ?? (data?.errorCode as string | undefined)
-  const message =
+  const message = vietnameseError(
     (code ? CODE_MESSAGES[code] : undefined) ??
-    firstFieldError ??
-    (data?.detail as string | undefined) ?? (data?.title as string | undefined) ?? `Yêu cầu thất bại (${res.status})`
+      firstFieldError ??
+      (data?.detail as string | undefined) ?? (data?.title as string | undefined),
+    code,
+    res.status,
+  )
+  const rawFields = data?.errors as Record<string, string[]> | undefined
+  const fieldErrors = rawFields
+    ? Object.fromEntries(
+        Object.entries(rawFields).map(([k, v]) => [k, v.map((m) => vietnameseError(m, code, res.status))]),
+      )
+    : undefined
   return new ApiError(
     res.status,
     message,
     (data?.code as string | undefined) ?? (data?.errorCode as string | undefined),
-    data?.errors as Record<string, string[]> | undefined,
+    fieldErrors,
     data?.retryAfterSeconds as number | undefined,
   )
 }

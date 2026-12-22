@@ -2,7 +2,7 @@ import { useState } from "react"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { z } from "zod"
 import type { Page } from "../../App"
-import { Banner, Button, ConfirmDialog, DataTable, Field, Modal, PasswordField, QueryBoundary, StatusPill, selectClass, type Column, type Tone } from "../../components/ui"
+import { Banner, Button, ConfirmDialog, DataTable, Field, Modal, PasswordField, QueryBoundary, StatusPill, selectClass, type Column } from "../../components/ui"
 import { PasswordMeter } from "../../components/PasswordStrength"
 import { env } from "../../config/env"
 import { useToast } from "../../context/ToastContext"
@@ -12,9 +12,7 @@ import { platformApi, type Plan, type Tenant, type TenantInput, type TenantStatu
 import { isAcceptable } from "../../lib/password"
 import { validateTenantSlug } from "../../lib/tenantSlug"
 import { PLAN_NAME, PlatformPage } from "./PlatformPage"
-
-const STATUS_LABEL: Record<TenantStatus, string> = { Pending: "Chờ duyệt", Active: "Đang hoạt động", Suspended: "Tạm ngưng", Closed: "Đã đóng", Rejected: "Đã từ chối", AwaitingPayment: "Chờ thanh toán", Deleted: "Đã xóa" }
-const STATUS_TONE: Record<TenantStatus, Tone> = { Pending: "info", Active: "success", Suspended: "pending", Closed: "neutral", Rejected: "danger", AwaitingPayment: "pending", Deleted: "neutral" }
+import { TENANT_STATUS_LABEL as STATUS_LABEL, TENANT_STATUS_TONE as STATUS_TONE, TenantDetailModal } from "./TenantDetailModal"
 
 const infoSchema = z.object({
   name: z.string().trim().min(2, "Nhập tên thương hiệu"),
@@ -48,6 +46,7 @@ export default function PlatformTenants({ navigate }: { navigate: (p: Page) => v
   const [wizard, setWizard] = useState(false)
   const [action, setAction] = useState<{ tenant: Tenant; status: TenantStatus } | null>(null)
   const [reason, setReason] = useState("")
+  const [viewing, setViewing] = useState<Tenant | null>(null)
   const [deleting, setDeleting] = useState<Tenant | null>(null)
   const [deletePhrase, setDeletePhrase] = useState("")
   const remove = useMutation({
@@ -71,7 +70,7 @@ export default function PlatformTenants({ navigate }: { navigate: (p: Page) => v
   const planList = plans.data ?? []
   const paidViaPayOs = (t: Tenant) => !!t.paymentClaimReference?.startsWith("payos:")
   const columns: Column<Tenant>[] = [
-    { key: "name", header: "Thương hiệu", sort: (t) => t.name, render: (t) => <div className="flex items-center gap-3">{t.logoUrl ? <img src={t.logoUrl} alt="" className="h-9 w-9 shrink-0 rounded-[10px] border border-border object-contain" /> : <span aria-hidden className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[10px] bg-sand font-serif text-clay">{t.name.charAt(0)}</span>}<div><p className="font-medium text-text-primary">{t.name}</p><p className="text-xs text-text-secondary">Mã: {t.slug}</p>{t.applicantEmail && <p className="text-xs text-text-secondary">{t.applicantName} · {t.applicantEmail}{t.applicantPhone ? ` · ${t.applicantPhone}` : ""}</p>}{t.rejectReason && <p className="text-xs text-state-danger">Lý do từ chối: {t.rejectReason}</p>}{(t.status === "Pending" || t.status === "AwaitingPayment") && t.requestedPlanId && <p className="text-xs text-clay">Chọn gói {PLAN_NAME(planList, t.requestedPlanId)} trên bảng giá{t.paymentClaimReference ? ` · báo đã thanh toán, mã ${t.paymentClaimReference}` : ""}</p>}</div></div> },
+    { key: "name", header: "Thương hiệu", sort: (t) => t.name, render: (t) => <div className="flex items-center gap-3">{t.logoUrl ? <img src={t.logoUrl} alt="" className="h-9 w-9 shrink-0 rounded-[10px] border border-border object-contain" /> : <span aria-hidden className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[10px] bg-sand font-serif text-clay">{t.name.charAt(0)}</span>}<div><p className="font-medium text-text-primary">{t.name}</p><p className="text-xs text-text-secondary">Mã: {t.slug}</p>{t.applicantEmail && <p className="text-xs text-text-secondary">{t.applicantName} · {t.applicantEmail}</p>}{t.rejectReason && <p className="text-xs text-state-danger">Lý do từ chối: {t.rejectReason}</p>}</div></div> },
     {
       key: "plan", header: "Gói", sort: (t) => t.planName ?? "",
       render: (t) => t.planId
@@ -81,13 +80,13 @@ export default function PlatformTenants({ navigate }: { navigate: (p: Page) => v
           : <span className="text-text-secondary">Chưa có</span>,
     },
     { key: "branches", header: "Chi nhánh", sort: (t) => t.branchCount, render: (t) => t.branchCount },
-    { key: "status", header: "Trạng thái", render: (t) => <div className="flex flex-col items-start gap-1"><StatusPill tone={STATUS_TONE[t.status]}>{STATUS_LABEL[t.status]}</StatusPill>{paidViaPayOs(t) && (t.status === "Pending" || t.status === "AwaitingPayment") && <span className="text-xs text-text-secondary">{t.status === "AwaitingPayment" ? "Đã thu qua payOS, chờ ghi nhận" : "Đã thu phí gói qua payOS"}</span>}</div> },
+    { key: "status", header: "Trạng thái", render: (t) => <div className="flex flex-col items-start gap-1"><StatusPill tone={STATUS_TONE[t.status]}>{STATUS_LABEL[t.status]}</StatusPill></div> },
     { key: "created", header: "Tạo ngày", sort: (t) => t.createdAtUtc, render: (t) => formatDate(t.createdAtUtc) },
     {
       key: "actions", header: "", className: "text-right",
       render: (t) => (
         <span className="flex justify-end gap-2">
-          {t.status === "Pending" && <><Button className="px-3 py-1.5 text-xs" onClick={() => setAction({ tenant: t, status: "Active" })}>Duyệt</Button><Button variant="ghost" className="px-3 py-1.5 text-xs text-state-danger" onClick={() => setAction({ tenant: t, status: "Rejected" })}>Từ chối</Button></>}
+          {(t.status === "Pending" || t.status === "AwaitingPayment") && <Button variant="secondary" className="px-3 py-1.5 text-xs" onClick={() => setViewing(t)}>Xem chi tiết</Button>}
           {t.status === "Active" && <Button variant="secondary" className="px-3 py-1.5 text-xs" onClick={() => setAction({ tenant: t, status: "Suspended" })}>Tạm ngưng</Button>}
           {t.status === "Suspended" && <Button variant="secondary" className="px-3 py-1.5 text-xs" onClick={() => setAction({ tenant: t, status: "Active" })}>Kích hoạt lại</Button>}
           {(t.status === "Active" || t.status === "Suspended") && <Button variant="ghost" className="px-3 py-1.5 text-xs text-state-danger" onClick={() => setAction({ tenant: t, status: "Closed" })}>Đóng</Button>}
@@ -131,6 +130,15 @@ export default function PlatformTenants({ navigate }: { navigate: (p: Page) => v
         confirmLabel={remove.isPending ? "Đang xóa…" : "Xóa thương hiệu"}
         onCancel={() => setDeleting(null)}
         onConfirm={() => deleting && !remove.isPending && remove.mutate(deleting)}
+      />
+
+      <TenantDetailModal
+        tenant={viewing}
+        plans={planList}
+        busy={setStatus.isPending}
+        onClose={() => setViewing(null)}
+        onApprove={(t) => { setViewing(null); setAction({ tenant: t, status: "Active" }) }}
+        onReject={(t) => { setViewing(null); setAction({ tenant: t, status: "Rejected" }) }}
       />
 
       <TenantWizard open={wizard} plans={planList} onClose={() => setWizard(false)} onCreated={() => { setWizard(false); void qc.invalidateQueries({ queryKey: ["platform"] }); showToast("Đã tạo thương hiệu", "success") }} />

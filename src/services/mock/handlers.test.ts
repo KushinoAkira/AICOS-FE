@@ -112,9 +112,9 @@ describe("mock auth handlers", () => {
   it("registers a customer, rejecting duplicates and short passwords", async () => {
     expect((await call("POST", "/identity/auth/register", { body: { fullName: "A", email: "new1@x.vn", password: "short" } })).status).toBe(422)
     const r = await call("POST", "/identity/auth/register", { body: { fullName: "A", email: "New1@x.vn", password: "Passw0rd!" } })
-    expect(r.status).toBe(201)
-    expect(r.json.user.role).toBe("Customer")
-    expect((await call("POST", "/identity/auth/register", { body: { fullName: "A", email: "new1@x.vn", password: "Passw0rd!" } })).status).toBe(409)
+    expect(r.status).toBe(202)
+    expect(r.json.email).toBe("new1@x.vn")
+    expect((await call("POST", "/identity/auth/register", { body: { fullName: "A", email: db.users[0]!.email, password: "Passw0rd!" } })).status).toBe(409)
     expect((await call("POST", "/identity/auth/register/verify", { body: { email: "zz@x.vn", code: "000000" } })).status).toBe(422)
     expect((await call("POST", "/identity/auth/register/resend", { body: { email: " A@B.vn " } })).json.email).toBe("a@b.vn")
   })

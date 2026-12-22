@@ -49,7 +49,7 @@ export function payslipHtml(slip: Payslip, employeeName: string): string {
   .foot { margin-top: 28px; color: #8A7A6C; font-size: 11px; }
 </style></head><body>
 <h1>PHIẾU LƯƠNG</h1>
-<p class="sub">${manager ? "Lương quản lý" : "Lương nhân viên"}${slip.contractType ? ` · ${esc(contractLabel(slip.contractType))}` : ""} · ${esc(formatDate(slip.from))} - ${esc(formatDate(slip.to))}</p>
+<p class="sub">${manager ? "Lương quản lý" : "Lương nhân viên"}${slip.contractType ? ` · ${esc(contractLabel(slip.contractType))}` : ""}${slip.branchName ? ` · ${esc(slip.branchName)}` : ""} · ${esc(formatDate(slip.from))} - ${esc(formatDate(slip.to))}</p>
 ${title("Người nhận lương")}
 <table>${row("Họ và tên", employeeName || "-")}${row("Kỳ lương", `${formatDate(slip.from)} - ${formatDate(slip.to)}`)}${manager ? "" : row("Ngày công hưởng lương", `${slip.paidDays ?? slip.workedDays}${slip.paidLeaveDays ? ` (gồm ${slip.paidLeaveDays} ngày phép có lương)` : ""}`)}${manager ? "" : row("Giờ làm · ca thay", `${hours(slip.regularHours)} · ${hours(slip.replacementHours)}`)}</table>
 ${title("Tổng hợp")}

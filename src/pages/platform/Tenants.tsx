@@ -123,7 +123,7 @@ export default function PlatformTenants({ navigate }: { navigate: (p: Page) => v
         danger
         title={`Xóa ${deleting?.name ?? ""}?`}
         message="Xóa vĩnh viễn thương hiệu cùng toàn bộ tài khoản, chi nhánh, gói đăng ký và dữ liệu vận hành của thương hiệu. Không thể khôi phục."
-        confirmPhrase={deleting?.code}
+        confirmPhrase={deleting?.slug}
         phrase={deletePhrase}
         onPhrase={setDeletePhrase}
         confirmLabel={remove.isPending ? "Đang xóa…" : "Xóa thương hiệu"}

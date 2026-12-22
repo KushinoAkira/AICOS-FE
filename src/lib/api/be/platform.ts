@@ -101,7 +101,7 @@ export const bePlatformApi = {
       byPlan: recs(raw.byPlan).map((p) => ({ planName: str(p.planName), amount: num(p.amount), payments: num(p.payments) })),
     }
   },
-  deleteTenant: async (id: string, reason: string) => { await http.delete<void>(`${ID}/tenants/${id}`, { query: reason.trim() ? { reason: reason.trim() } : {} }) },
+  deleteTenant: async (id: string, reason = "") => { await http.delete<void>(`${ID}/tenants/${id}`, { query: reason.trim() ? { reason: reason.trim() } : {} }) },
   deletePlan: async (id: string) => { await http.delete<void>(`${ID}/subscription-plans/${id}`) },
   leads: async () => recs(itemsOf(await http.get<Raw[]>(`${ID}/contact-messages`, { query: { pageSize: 100 } }))).map(toLead),
   handleLead: async (id: string, note: string) => toLead(rec(await http.post<Raw>(`${ID}/contact-messages/${id}/handled`, { note: note.trim() || null }))),

@@ -47,10 +47,10 @@ export default function PlatformTenants({ navigate }: { navigate: (p: Page) => v
   const [action, setAction] = useState<{ tenant: Tenant; status: TenantStatus } | null>(null)
   const [reason, setReason] = useState("")
   const [deleting, setDeleting] = useState<Tenant | null>(null)
-  const [deleteReason, setDeleteReason] = useState("")
+  const [deletePhrase, setDeletePhrase] = useState("")
   const remove = useMutation({
-    mutationFn: (t: Tenant) => platformApi.deleteTenant(t.id, deleteReason),
-    onSuccess: (_d, t) => { void qc.invalidateQueries({ queryKey: ["platform"] }); showToast(`Đã xóa ${t.name}. Dữ liệu vẫn được giữ lại.`, "success"); setDeleting(null); setDeleteReason("") },
+    mutationFn: (t: Tenant) => platformApi.deleteTenant(t.id),
+    onSuccess: (_d, t) => { void qc.invalidateQueries({ queryKey: ["platform"] }); showToast(`Đã xóa ${t.name} cùng toàn bộ tài khoản và dữ liệu của thương hiệu.`, "success"); setDeleting(null); setDeletePhrase("") },
     onError: (e) => showToast(e.message, "error"),
   })
 
@@ -90,7 +90,7 @@ export default function PlatformTenants({ navigate }: { navigate: (p: Page) => v
           {t.status === "Suspended" && <Button variant="secondary" className="px-3 py-1.5 text-xs" onClick={() => setAction({ tenant: t, status: "Active" })}>Kích hoạt lại</Button>}
           {(t.status === "Active" || t.status === "Suspended") && <Button variant="ghost" className="px-3 py-1.5 text-xs text-state-danger" onClick={() => setAction({ tenant: t, status: "Closed" })}>Đóng</Button>}
           {t.status === "AwaitingPayment" && <Button variant="secondary" className="px-3 py-1.5 text-xs" onClick={() => navigate("platform-subscriptions")}>Ghi nhận thanh toán</Button>}
-          {t.status !== "Pending" && <Button variant="ghost" className="px-3 py-1.5 text-xs text-state-danger" onClick={() => { setDeleteReason(""); setDeleting(t) }}>Xóa</Button>}
+          {t.status !== "Pending" && <Button variant="ghost" className="px-3 py-1.5 text-xs text-state-danger" onClick={() => { setDeletePhrase(""); setDeleting(t) }}>Xóa</Button>}
         </span>
       ),
     },
@@ -122,10 +122,10 @@ export default function PlatformTenants({ navigate }: { navigate: (p: Page) => v
         open={!!deleting}
         danger
         title={`Xóa ${deleting?.name ?? ""}?`}
-        message="Xóa mềm: thương hiệu biến mất khỏi danh sách, mọi người dùng của thương hiệu bị đăng xuất và không đăng nhập được nữa. Dữ liệu và mã thương hiệu vẫn được giữ lại."
-        requireReason
-        reason={deleteReason}
-        onReason={setDeleteReason}
+        message="Xóa vĩnh viễn thương hiệu cùng toàn bộ tài khoản, chi nhánh, gói đăng ký và dữ liệu vận hành của thương hiệu. Không thể khôi phục."
+        confirmPhrase={deleting?.code}
+        phrase={deletePhrase}
+        onPhrase={setDeletePhrase}
         confirmLabel={remove.isPending ? "Đang xóa…" : "Xóa thương hiệu"}
         onCancel={() => setDeleting(null)}
         onConfirm={() => deleting && !remove.isPending && remove.mutate(deleting)}

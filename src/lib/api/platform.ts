@@ -233,7 +233,7 @@ const mockPlatformApi = {
   revenue: () => http.get<RevenuePoint[]>(`${BASE}/revenue`),
   /** `from`/`to`: YYYY-MM (first and last month included). */
   revenueReport: (from: string, to: string) => http.get<RevenueReport>(`${BASE}/revenue/report?from=${from}&to=${to}`),
-  deleteTenant: (id: string) => http.delete<void>(`${BASE}/tenants/${id}`),
+  deleteTenant: (id: string, _reason = "") => http.delete<void>(`${BASE}/tenants/${id}`),
   deletePlan: (id: string) => http.delete<void>(`${BASE}/plans/${id}`),
   leads: () => http.get<Lead[]>(`${BASE}/leads`),
   handleLead: (id: string, note: string) => http.post<Lead>(`${BASE}/leads/${id}/handled`, { note }),

@@ -12,6 +12,7 @@ import { platformApi, type Plan, type Tenant, type TenantInput, type TenantStatu
 import { isAcceptable } from "../../lib/password"
 import { validateTenantSlug } from "../../lib/tenantSlug"
 import { PLAN_NAME, PlatformPage } from "./PlatformPage"
+import { decideTenant } from "./tenantDecision"
 import { TENANT_STATUS_LABEL as STATUS_LABEL, TENANT_STATUS_TONE as STATUS_TONE, TenantDetailModal } from "./TenantDetailModal"
 
 const infoSchema = z.object({
@@ -56,7 +57,7 @@ export default function PlatformTenants({ navigate }: { navigate: (p: Page) => v
   })
 
   const setStatus = useMutation({
-    mutationFn: (v: { id: string; status: TenantStatus; reason?: string }) => platformApi.setTenantStatus(v.id, v.status, v.reason),
+    mutationFn: (v: { id: string; from: TenantStatus; status: TenantStatus; reason?: string }) => decideTenant(platformApi, { id: v.id, from: v.from, to: v.status, reason: v.reason }),
     onSuccess: () => { void qc.invalidateQueries({ queryKey: ["platform"] }); showToast("Đã cập nhật thương hiệu", "success"); setAction(null); setReason("") },
     onError: (e) => showToast(e.message, "error"),
   })
@@ -153,7 +154,7 @@ export default function PlatformTenants({ navigate }: { navigate: (p: Page) => v
         onReason={setReason}
         confirmLabel="Xác nhận"
         onCancel={() => { setAction(null); setReason("") }}
-        onConfirm={() => action && setStatus.mutate({ id: action.tenant.id, status: action.status, reason })}
+        onConfirm={() => action && setStatus.mutate({ id: action.tenant.id, from: action.tenant.status, status: action.status, reason })}
       />
     </PlatformPage>
   )

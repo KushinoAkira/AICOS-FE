@@ -165,7 +165,7 @@ export default function ManagerPayroll({ navigate }: { navigate: (p: Page) => vo
         <div className="space-y-3 text-sm text-text-secondary">
           {error && <Banner>{error}</Banner>}
           <p>Chốt lương từ <b className="text-text-primary">{formatDate(range.from)}</b> đến <b className="text-text-primary">{formatDate(range.to)}</b>, tổng <b className="text-text-primary">{formatVND(summary.data?.totals.totalPay ?? 0)}</b>.</p>
-          <p>Sau khi chốt, số tiền được cố định (kể cả phụ cấp, thưởng, phạt, tạm ứng); chấm công, ngày phép có lương và điều chỉnh của tháng này bị khóa. Tài khoản nhận lương lấy theo thông tin hiện tại của từng người.</p>
+          <p>Sau khi chốt, số tiền được cố định (kể cả phụ cấp, thưởng, thưởng chuyên cần, tạm ứng); chấm công, ngày phép có lương và điều chỉnh của tháng này bị khóa. Tài khoản nhận lương lấy theo thông tin hiện tại của từng người.</p>
         </div>
       </Modal>
     </PageFrame>

@@ -58,14 +58,14 @@ export type PayFigures = PayBreakdown & { basePay: number; replacementPay: numbe
 export interface PayPart { key: string; label: string; amount: number; kind: "income" | "deduction" }
 
 /**
- * Older workforce images (and lines frozen before the redesign) have no breakdown: their adjustment becomes a bonus when positive and a
- * penalty when negative, which is what the redesign's migration does too.
+ * Older workforce images (and lines frozen before the redesign) have no breakdown: their adjustment becomes a bonus when positive and an
+ * advance when negative.
  */
 function breakdownOf(l: PayFigures) {
-  const known = l.allowance !== undefined || l.bonus !== undefined || l.penalty !== undefined || l.advance !== undefined
+  const known = l.allowance !== undefined || l.bonus !== undefined || l.attendanceBonus !== undefined || l.advance !== undefined
   return known
-    ? { allowance: l.allowance ?? 0, bonus: l.bonus ?? 0, penalty: l.penalty ?? 0, advance: l.advance ?? 0 }
-    : { allowance: 0, bonus: Math.max(0, l.adjustments), penalty: Math.max(0, -l.adjustments), advance: 0 }
+    ? { allowance: l.allowance ?? 0, bonus: l.bonus ?? 0, attendanceBonus: l.attendanceBonus ?? 0, advance: l.advance ?? 0 }
+    : { allowance: 0, bonus: Math.max(0, l.adjustments), attendanceBonus: 0, advance: Math.max(0, -l.adjustments) }
 }
 
 /** Every part of the pay that is not zero, income first, in the order of a payslip. The base pay is always listed. */
@@ -76,7 +76,7 @@ export function payParts(l: PayFigures): PayPart[] {
     { key: "replacement", label: "Ca thay thế", amount: l.replacementPay, kind: "income" },
     { key: "allowance", label: "Phụ cấp", amount: b.allowance, kind: "income" },
     { key: "bonus", label: "Thưởng", amount: b.bonus, kind: "income" },
-    { key: "penalty", label: "Phạt", amount: b.penalty, kind: "deduction" },
+    { key: "attendanceBonus", label: "Thưởng chuyên cần", amount: b.attendanceBonus, kind: "income" },
     { key: "advance", label: "Tạm ứng", amount: b.advance, kind: "deduction" },
   ]
   return parts.filter((p) => p.key === "base" || p.amount !== 0)
@@ -102,21 +102,21 @@ export function workMeta(l: { contractType: string; workedDays: number; regularH
 }
 
 // ---------- adjustments
-export const ADJUSTMENT_LABEL: Record<AdjustmentCategory, string> = { Bonus: "Thưởng", Penalty: "Phạt", Advance: "Tạm ứng", Allowance: "Phụ cấp", Other: "Khác" }
+export const ADJUSTMENT_LABEL: Record<AdjustmentCategory, string> = { Bonus: "Thưởng", Penalty: "Khoản trừ cũ", Advance: "Tạm ứng", Allowance: "Phụ cấp", Other: "Khác" }
 
 /**
- * The signed amount the server wants for what the manager typed. Bonus and allowance add, penalty and advance deduct, so the manager
- * types a plain positive number and the sign follows the category; "Khác" keeps the typed sign (negative deducts). Mirrors the server's
- * check, which refuses a bonus below zero or a penalty above it.
+ * The signed amount the server wants for what the manager typed. Bonus, allowance and "Khác" add, an advance deducts, so the manager
+ * types a plain positive number and the sign follows the category. Mirrors the server's check, which refuses a bonus below zero or an
+ * advance above it.
  */
 export function signedAdjustment(category: AdjustmentCategory, typed: string): { amount: number } | { error: string } {
   const text = typed.trim()
   if (!/^-?\d+$/.test(text) || Number(text) === 0) return { error: "Nhập số tiền khác 0 (số nguyên, đơn vị đồng)." }
   const n = Number(text)
   if (Math.abs(n) > 50_000_000) return { error: "Mỗi khoản điều chỉnh tối đa 50.000.000 ₫." }
-  if (category === "Other") return { amount: n }
-  if (n < 0) return { error: `Nhập số dương, hệ thống tự ${category === "Bonus" || category === "Allowance" ? "cộng" : "trừ"} theo loại "${ADJUSTMENT_LABEL[category]}".` }
-  return { amount: category === "Penalty" || category === "Advance" ? -n : n }
+  if (category === "Penalty") return { error: "Loại này không còn được thêm mới." }
+  if (n < 0) return { error: `Nhập số dương, hệ thống tự ${category === "Advance" ? "trừ" : "cộng"} theo loại "${ADJUSTMENT_LABEL[category]}".` }
+  return { amount: category === "Advance" ? -n : n }
 }
 
 // ---------- pay of an employee

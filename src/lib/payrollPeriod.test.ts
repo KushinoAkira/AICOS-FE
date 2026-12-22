@@ -75,14 +75,14 @@ describe("status labels", () => {
 })
 
 describe("the sample table of the payroll redesign", () => {
-  const an = { basePay: 7_500_000, replacementPay: 0, adjustments: -350_000, allowance: 600_000, bonus: 200_000, penalty: 50_000, advance: 500_000 }
-  const binh = { basePay: 6_461_538, replacementPay: 0, adjustments: 0, allowance: 600_000, bonus: 0, penalty: 0, advance: 0 }
-  const chi = { basePay: 2_000_000, replacementPay: 240_000, adjustments: 0, allowance: 0, bonus: 0, penalty: 0, advance: 0 }
+  const an = { basePay: 7_500_000, replacementPay: 0, adjustments: -300_000, allowance: 600_000, bonus: 200_000, advance: 500_000 }
+  const binh = { basePay: 6_461_538, replacementPay: 0, adjustments: 0, allowance: 600_000, bonus: 0, advance: 0 }
+  const chi = { basePay: 2_000_000, replacementPay: 240_000, adjustments: 0, allowance: 0, bonus: 0, advance: 0 }
 
-  it("adds up An: income 8.300.000, deductions 550.000, net 7.750.000", () => {
+  it("adds up An: income 8.300.000, deductions 500.000, net 7.800.000", () => {
     expect(incomeOf(an)).toBe(8_300_000)
-    expect(deductionsOf(an)).toBe(550_000)
-    expect(netOf(an)).toBe(7_750_000)
+    expect(deductionsOf(an)).toBe(500_000)
+    expect(netOf(an)).toBe(7_800_000)
   })
   it("adds up Bình and Chi (no deductions)", () => {
     expect(incomeOf(binh)).toBe(7_061_538)
@@ -91,8 +91,14 @@ describe("the sample table of the payroll redesign", () => {
     expect(payParts(chi).map((p) => p.key)).toEqual(["base", "replacement"])
   })
   it("lists income before deductions and hides parts that are zero, but always the base pay", () => {
-    expect(payParts(an).map((p) => `${p.key}:${p.kind}`)).toEqual(["base:income", "allowance:income", "bonus:income", "penalty:deduction", "advance:deduction"])
+    expect(payParts(an).map((p) => `${p.key}:${p.kind}`)).toEqual(["base:income", "allowance:income", "bonus:income", "advance:deduction"])
     expect(payParts({ basePay: 0, replacementPay: 0, adjustments: 0, allowance: 0, bonus: 0 }).map((p) => p.key)).toEqual(["base"])
+  })
+  it("adds the attendance bonus to the income and lists it after the bonus", () => {
+    const withBonus = { ...binh, attendanceBonus: 300_000 }
+    expect(incomeOf(withBonus)).toBe(7_361_538)
+    expect(netOf(withBonus)).toBe(7_361_538)
+    expect(payParts(withBonus).map((p) => p.label)).toEqual(["Lương theo công", "Phụ cấp", "Thưởng chuyên cần"])
   })
   it("never pays below zero when the deductions are larger than the income", () => {
     expect(netOf({ ...chi, advance: 5_000_000 })).toBe(0)
@@ -104,19 +110,19 @@ describe("the sample table of the payroll redesign", () => {
 })
 
 describe("signedAdjustment", () => {
-  it("gives a bonus or allowance a plus and a penalty or advance a minus", () => {
+  it("gives a bonus or allowance a plus and an advance a minus", () => {
     expect(signedAdjustment("Bonus", "200000")).toEqual({ amount: 200_000 })
     expect(signedAdjustment("Allowance", "50000")).toEqual({ amount: 50_000 })
-    expect(signedAdjustment("Penalty", "50000")).toEqual({ amount: -50_000 })
+    expect(signedAdjustment("Other", "30000")).toEqual({ amount: 30_000 })
     expect(signedAdjustment("Advance", "500000")).toEqual({ amount: -500_000 })
   })
-  it("keeps the typed sign for Khác", () => {
-    expect(signedAdjustment("Other", "-30000")).toEqual({ amount: -30_000 })
-    expect(signedAdjustment("Other", "30000")).toEqual({ amount: 30_000 })
+  it("refuses a negative Khác and the retired category", () => {
+    expect(signedAdjustment("Other", "-30000")).toHaveProperty("error")
+    expect(signedAdjustment("Penalty", "30000")).toHaveProperty("error")
   })
   it("refuses a negative number for a typed category, zero, text and amounts above the limit", () => {
     expect(signedAdjustment("Bonus", "-1000")).toHaveProperty("error")
-    expect(signedAdjustment("Penalty", "-1000")).toHaveProperty("error")
+    expect(signedAdjustment("Advance", "-1000")).toHaveProperty("error")
     expect(signedAdjustment("Bonus", "0")).toHaveProperty("error")
     expect(signedAdjustment("Bonus", "abc")).toHaveProperty("error")
     expect(signedAdjustment("Bonus", "50000001")).toHaveProperty("error")

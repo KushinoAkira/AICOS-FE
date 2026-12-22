@@ -37,7 +37,7 @@ export interface PayRow {
   adjustments: number
   gross: number
   net: number
-  /** Staff: what the person earns (base, replacement, allowance, bonus) and what is deducted (penalty, advance). */
+  /** Staff: what the person earns (base, replacement, allowance, bonus, attendance bonus) and what is deducted (advance). */
   income?: number
   deductions?: number
   /** The parts of the pay, listed when the row is opened. */

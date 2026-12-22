@@ -19,6 +19,10 @@ export interface ShiftLine {
   hours: number
   replacement: boolean
   state: "approved" | "unreviewed" | "absent"
+  /** What this shift is worth (đ). Undefined when it is not paid (absent or not yet approved). */
+  pay?: number
+  /** Full-time staff are paid per day: a second shift on the same day adds nothing. */
+  sameDay?: boolean
 }
 
 /** One person of the month, before or after the month is finalized. */
@@ -306,6 +310,7 @@ export function PayrollBoard({
                             </span>
                             <span className="flex items-center gap-3 tabular-nums">
                               <span className="text-text-primary">{x.state === "absent" ? "0" : x.hours.toFixed(1).replace(".", ",")} giờ</span>
+                              <span className="w-24 text-right font-medium text-text-primary">{x.pay === undefined ? "-" : x.sameDay ? <span className="font-normal text-text-secondary">tính chung ngày</span> : formatVND(x.pay)}</span>
                               <span className={x.state === "absent" ? "text-state-danger" : x.state === "approved" ? "text-state-success" : "text-state-warning"}>
                                 {x.state === "absent" ? "Vắng" : x.state === "approved" ? "Đã duyệt" : "Chưa duyệt"}
                               </span>
@@ -313,6 +318,7 @@ export function PayrollBoard({
                           </li>
                         ))}
                       </ul>
+                      <p className="mt-2 text-right text-xs text-text-secondary">Cộng tiền các ca đã duyệt: <b className="text-text-primary">{formatVND(r.shifts.reduce((sum, x) => sum + (x.pay ?? 0), 0))}</b></p>
                     </details>
                   )}
                 </li>

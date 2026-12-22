@@ -62,7 +62,7 @@ function PayslipDetail({ slip, employeeName }: { slip: Payslip; employeeName: st
   const totalDeductions = deductions.reduce((sum, p) => sum + p.amount, 0)
   const paid = slip.isPaid ? slip.netPay : 0
   const owed = Math.max(0, slip.netPay - paid)
-  const statusText = slip.isPaid ? "Đã nhận" : slip.netPay > 0 ? "Chưa trả" : "Không có khoản trả"
+  const statusText = slip.isPaid ? (slip.receivedAtUtc ? "Đã nhận" : "Đã chuyển, chờ bạn xác nhận") : slip.netPay > 0 ? "Chưa chuyển" : "Không có khoản trả"
   const hint = (key: string) => {
     if (manager) return undefined
     if (key === "base") return slip.contractType === "FullTime" ? `${slip.paidDays ?? slip.workedDays} ngày công` : `${slip.paidDays ?? slip.workedDays} ngày công · ${hoursText(slip.regularHours)} giờ`
@@ -96,13 +96,14 @@ function PayslipDetail({ slip, employeeName }: { slip: Payslip; employeeName: st
 
       <Panel title="Thanh toán">
         <Row label="Trạng thái" value={statusText} tone={slip.isPaid ? "success" : undefined} strong />
-        <Row label="Đã trả" value={formatVND(paid)} />
-        <Row label="Còn lại chưa trả" value={formatVND(owed)} tone={owed ? "danger" : undefined} />
+        <Row label="Đã chuyển" value={formatVND(paid)} />
+        <Row label="Còn lại chưa chuyển" value={formatVND(owed)} tone={owed ? "danger" : undefined} />
         {slip.isPaid && (
           <>
             <Row label="Người trả lương" value={payer} hint={slip.paidByName ? (manager ? "Chủ thương hiệu" : "Quản lý chi nhánh") : undefined} />
             <Row label="Hình thức" value={METHOD_TEXT[slip.payoutMethod ?? ""] ?? "-"} hint={slip.payoutMethod === "BankTransfer" && slip.bankName ? `${slip.bankName} ${slip.bankAccountHint ?? ""}`.trim() : undefined} />
-            {slip.paidAtUtc && <Row label="Thời điểm nhận" value={formatDateTime(slip.paidAtUtc)} />}
+            {slip.paidAtUtc && <Row label="Thời điểm chuyển" value={formatDateTime(slip.paidAtUtc)} />}
+            <Row label="Bạn xác nhận đã nhận" value={slip.receivedAtUtc ? formatDateTime(slip.receivedAtUtc) : "Chưa xác nhận"} tone={slip.receivedAtUtc ? "success" : undefined} />
             {slip.payoutReference && <Row label="Mã giao dịch" value={slip.payoutReference} />}
           </>
         )}
@@ -141,6 +142,17 @@ export default function MyPayslips({ navigate }: { navigate: (p: Page) => void }
   const [editing, setEditing] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [open, setOpen] = useState<Payslip | null>(null)
+  const confirm = useMutation({
+    mutationFn: (periodId: string) => myPayApi.confirmReceived(periodId),
+    onSuccess: (_r, periodId) => {
+      const at = new Date().toISOString()
+      setOpen((s) => (s && s.periodId === periodId ? { ...s, receivedAtUtc: at } : s))
+      void qc.invalidateQueries({ queryKey: ["my-payslips"] })
+      showToast("Đã xác nhận bạn nhận được tiền lương.", "success")
+    },
+    onError: (e) => showToast(payrollErrorMessage(e), "error"),
+  })
+  const waiting = (s: Payslip) => s.isPaid && !s.receivedAtUtc
   const save = useMutation({
     mutationFn: (b: BankAccount) => myPayApi.setBankAccount(b),
     onSuccess: (_r, b) => {
@@ -161,8 +173,8 @@ export default function MyPayslips({ navigate }: { navigate: (p: Page) => void }
     { key: "k", header: "Kỳ", render: (s) => PERIOD_STATUS_LABEL[s.periodStatus] },
     {
       key: "s", header: "Thanh toán", render: (s) => s.isPaid
-        ? <span><StatusPill tone="success">Đã nhận</StatusPill><br /><span className="text-xs text-text-secondary">{METHOD_TEXT[s.payoutMethod ?? ""] ?? ""}{s.paidAtUtc ? ` · ${formatDateTime(s.paidAtUtc)}` : ""}</span></span>
-        : s.netPay > 0 ? <StatusPill tone="pending">Chưa trả</StatusPill> : <StatusPill tone="neutral">Không có khoản trả</StatusPill>,
+        ? <span>{waiting(s) ? <StatusPill tone="pending">Chờ bạn xác nhận</StatusPill> : <StatusPill tone="success">Đã nhận</StatusPill>}<br /><span className="text-xs text-text-secondary">{METHOD_TEXT[s.payoutMethod ?? ""] ?? ""}{s.paidAtUtc ? ` · ${formatDateTime(s.paidAtUtc)}` : ""}</span></span>
+        : s.netPay > 0 ? <StatusPill tone="pending">Chưa chuyển</StatusPill> : <StatusPill tone="neutral">Không có khoản trả</StatusPill>,
     },
   ]
 
@@ -184,7 +196,7 @@ export default function MyPayslips({ navigate }: { navigate: (p: Page) => void }
         </Card>
         <QueryBoundary query={slips}>
           {(rows) => {
-            const unpaid = rows.filter((s) => !s.isPaid && s.netPay > 0)
+            const unpaid = rows.filter((s) => !s.receivedAtUtc && s.netPay > 0)
             const last = rows[0]
             return (
               <div className="grid grid-cols-2 gap-4">
@@ -208,7 +220,7 @@ export default function MyPayslips({ navigate }: { navigate: (p: Page) => void }
       </Modal>
 
       <Modal open={!!open} title={open ? `Phiếu lương ${formatDate(open.from)} - ${formatDate(open.to)}` : ""} onClose={() => setOpen(null)}
-        footer={open ? <><Button variant="secondary" onClick={() => setOpen(null)}>Đóng</Button><Button onClick={() => printPayslip(open, user?.fullName ?? "")}>Xuất phiếu lương (PDF)</Button></> : undefined}>
+        footer={open ? <><Button variant="secondary" onClick={() => setOpen(null)}>Đóng</Button>{waiting(open) && <Button loading={confirm.isPending} onClick={() => confirm.mutate(open.periodId)}>Xác nhận đã nhận tiền</Button>}<Button variant={waiting(open) ? "secondary" : undefined} onClick={() => printPayslip(open, user?.fullName ?? "")}>Xuất phiếu lương (PDF)</Button></> : undefined}>
         {open && <PayslipDetail slip={open} employeeName={user?.fullName ?? ""} />}
       </Modal>
     </PageFrame>

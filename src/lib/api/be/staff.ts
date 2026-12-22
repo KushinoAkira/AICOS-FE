@@ -33,11 +33,14 @@ function toShift(a: Raw, users: Map<string, string>): Shift {
   }
 }
 
+const RETRACTED_NOTE = "Taken back by the employee."
+
 /** A replacement shift as the backend lists it; `applicants` come from the separate applications call (managers only). */
 function toReplacement(r: Raw, users: Map<string, string>, applicants: Raw[] = []): Replacement {
   const mine = str(r.myApplication)
+  const turnedDown = str(r.status) === "Cancelled" && !!str(r.managerNote) && str(r.managerNote) !== RETRACTED_NOTE
   return {
-    id: str(r.id), reason: str(r.reason), status: str(r.status) === "Filled" ? "filled" : "open",
+    id: str(r.id), reason: str(r.reason), status: str(r.status) === "Filled" ? "filled" : turnedDown ? "rejected" : "open", rejectReason: turnedDown ? str(r.managerNote) : undefined,
     shift: { id: str(r.originalAssignmentId) || str(r.id), date: str(r.workDate).slice(0, 10), period: periodOf(str(r.startTime, "07:00")), ...templateOf(r), userId: "", userName: str(r.originalEmployeeName), branchId: str(r.branchId), checkInAtUtc: null, checkOutAtUtc: null },
     applicants: applicants.filter((x) => str(x.status) === "Pending").map((x) => ({ userId: users.get(str(x.employeeId)) ?? str(x.employeeId), name: str(x.employeeName), branchName: "" })),
     filledBy: str(r.approvedEmployeeName) || undefined, applied: mine === "Pending" || mine === "Approved", applications: num(r.applications),
@@ -110,11 +113,11 @@ export const beStaffApi = {
   checkIn: async (id: string) => toShift(rec(await http.post<Raw>(`${W}/attendance/check-in`, { assignmentId: id })), new Map()),
   checkOut: async (id: string) => toShift(rec(await http.post<Raw>(`${W}/attendance/check-out`, { assignmentId: id })), new Map()),
 
-  /** Staff see the open shifts of their branch; managers see every status, so cancelled ones are dropped here. */
+  /** Staff see the open shifts of their branch and their own requests the manager turned down; managers see every status, so cancelled ones are dropped here. */
   async replacements(): Promise<Replacement[]> {
     const manager = tokenStore.get()?.user.role !== "Cashier" && tokenStore.get()?.user.role !== "Barista"
     const [list, users] = await Promise.all([http.get<Raw[]>(`${W}/replacement-shifts`), userIdByEmployee().catch(() => new Map<string, string>())])
-    const rows = recs(itemsOf(list)).filter((r) => str(r.status) !== "Cancelled")
+    const rows = recs(itemsOf(list)).filter((r) => str(r.status) !== "Cancelled" || !manager)
     return Promise.all(rows.map(async (r) => {
       const applicants = manager && str(r.status) === "Open" && num(r.applications) > 0 ? recs(itemsOf(await http.get<Raw[]>(`${W}/replacement-shifts/${str(r.id)}/applications`))) : []
       return toReplacement(r, users, applicants)
@@ -128,6 +131,9 @@ export const beStaffApi = {
   },
   async apply(id: string): Promise<Replacement> {
     return { ...toReplacement(rec(await http.post<Raw>(`${W}/replacement-shifts/${id}/register`, { note: "" })), new Map()), applied: true }
+  },
+  async reject(id: string, reason: string): Promise<Replacement> {
+    return toReplacement(rec(await http.post<Raw>(`${W}/replacement-shifts/${id}/cancel`, { note: reason })), await userIdByEmployee().catch(() => new Map<string, string>()))
   },
   async approve(id: string, userId: string): Promise<Replacement> {
     const users = await userIdByEmployee()

@@ -25,12 +25,20 @@ export default function ShiftRequests({ navigate }: { navigate: (p: Page) => voi
   const [reason, setReason] = useState("")
   const [error, setError] = useState<string | null>(null)
   const [picked, setPicked] = useState<Record<string, string>>({})
+  const [rejecting, setRejecting] = useState<Replacement | null>(null)
+  const [rejectReason, setRejectReason] = useState("")
   const refresh = () => void qc.invalidateQueries({ queryKey: ["replacements"] })
   const create = useMutation({ mutationFn: () => staffApi.openReplacement({ shiftId, reason }), onSuccess: () => { refresh(); setOpen(false); setReason(""); showToast("Đã mở ca cần người thay", "success") }, onError: (e) => setError(e.message) })
   const approve = useMutation({
     mutationFn: (v: { id: string; userId: string }) => staffApi.approve(v.id, v.userId),
     onSuccess: (r) => { refresh(); void qc.invalidateQueries({ queryKey: ["shifts"] }); showToast(`Đã xếp ${r.filledBy ?? "người"} thay ca`, "success") },
     onError: (e) => { showToast(e.message, "error"); refresh() },
+  })
+
+  const reject = useMutation({
+    mutationFn: () => staffApi.reject(rejecting!.id, rejectReason.trim()),
+    onSuccess: () => { refresh(); setRejecting(null); showToast("Đã từ chối yêu cầu", "success") },
+    onError: (e) => { showToast(e.message, "error"); refresh(); setRejecting(null) },
   })
 
   // Only somebody of the same role can cover: a barista's shift goes to a barista, a cashier's to a cashier.
@@ -73,6 +81,7 @@ export default function ShiftRequests({ navigate }: { navigate: (p: Page) => voi
                             />
                           </div>
                           <Button loading={approve.isPending && approve.variables?.id === r.id} disabled={!choice} disabledReason="Chọn người thay ca" onClick={() => approve.mutate({ id: r.id, userId: choice })}>Xếp thay ca</Button>
+                          <Button variant="secondary" onClick={() => { setRejecting(r); setRejectReason("") }}>Từ chối</Button>
                         </div>
                       )}
                     </li>
@@ -83,6 +92,10 @@ export default function ShiftRequests({ navigate }: { navigate: (p: Page) => voi
           )
         }}
       </QueryBoundary>
+      <Modal open={!!rejecting} title={rejecting?.shift.userName ? `Từ chối yêu cầu của ${rejecting.shift.userName}?` : "Từ chối yêu cầu?"} onClose={() => setRejecting(null)}
+        footer={<><Button variant="secondary" onClick={() => setRejecting(null)}>Hủy</Button><Button variant="danger" loading={reject.isPending} disabled={!rejectReason.trim()} disabledReason="Nhập lý do từ chối" onClick={() => reject.mutate()}>Từ chối</Button></>}>
+        <Field label="Lý do" value={rejectReason} maxLength={500} onChange={(e) => setRejectReason(e.target.value)} placeholder="Ví dụ: ca này thiếu người, bạn vui lòng đi ca" />
+      </Modal>
       <Modal open={open} title="Mở ca cần người thay" onClose={() => setOpen(false)} footer={<><Button variant="secondary" onClick={() => setOpen(false)}>Hủy</Button><Button loading={create.isPending} disabled={!shiftId || !reason.trim()} disabledReason="Chọn ca và nhập lý do" onClick={() => create.mutate()}>Mở</Button></>}>
         <div className="space-y-4">
           {error && <Banner>{error}</Banner>}

@@ -38,6 +38,9 @@ function registerError(e: Error): string {
   return e.message
 }
 
+/** A turned-down registration is noise once the same person holds a live assignment for that day and shift template. */
+const supersededRejection = (s: Shift, all: Shift[]) => s.status === "rejected" && all.some((o) => o.id !== s.id && o.date === s.date && o.workShiftId === s.workShiftId && o.status !== "rejected" && o.status !== "declined")
+
 /**
  * "My shifts": attendance (Vào ca / Kết thúc ca), telling the manager you are busy for a coming shift (the manager arranges who replaces
  * you) and, for the cashier, taking the drawer over at the start of the shift and the shift summary. You register for the shifts you want to work;
@@ -72,9 +75,9 @@ export default function MyShifts({ navigate }: { navigate: (p: Page) => void }) 
     onSuccess: () => { refresh(); showToast("Đã rút yêu cầu. Ca vẫn là của bạn.", "success") },
     onError: (e) => showToast(e.message, "error"),
   })
-  /** My open request for somebody to take this shift, if any. */
   /** My latest request for this shift that the manager turned down, with the reason. */
   const rejectedOf = (s: Shift) => (reps.data ?? []).find((r) => r.shift.id === s.id && r.status === "rejected")
+  /** My open request for somebody to take this shift, if any. */
   const requestOf = (s: Shift) => (reps.data ?? []).find((r) => r.shift.id === s.id && r.status === "open")
 
   return (
@@ -85,8 +88,9 @@ export default function MyShifts({ navigate }: { navigate: (p: Page) => void }) 
           <QueryBoundary query={mine}>
             {(rows) => rows.length === 0 ? <EmptyState title="Bạn chưa có ca nào" description="Đăng ký ca ở mục bên dưới, quản lý duyệt xong ca sẽ hiện ở đây." /> : (
               <ul className="space-y-3">
-                {rows.map((s) => {
+                {rows.filter((s) => !supersededRejection(s, rows)).map((s) => {
                   const request = requestOf(s)
+                  const turnedDown = !request && !s.replaced && !s.checkInAtUtc ? rejectedOf(s) : undefined
                   const over = request ? replacementOver(request) : false
                   return (
                     <li key={s.id} className="rounded-[16px] border border-border bg-surface p-4">
@@ -100,13 +104,14 @@ export default function MyShifts({ navigate }: { navigate: (p: Page) => void }) 
                           : s.checkInAtUtc ? <Button variant="secondary" loading={att.isPending} onClick={() => att.mutate({ s, out: true })}>Kết thúc ca</Button>
                           : <span className="flex flex-wrap gap-2">
                               {request && !over && <Button variant="secondary" loading={retract.isPending && retract.variables?.id === request.id} onClick={() => retract.mutate(request)}>Rút yêu cầu</Button>}
-                              {!request && s.date >= todayKey() && <Button variant="secondary" onClick={() => { setAsking(s); setAskReason("") }}>Báo bận</Button>}
+                              {turnedDown && <StatusPill tone="danger">Báo bận bị từ chối</StatusPill>}
+                              {!request && !turnedDown && s.date >= todayKey() && <Button variant="secondary" onClick={() => { setAsking(s); setAskReason("") }}>Báo bận</Button>}
                               <Button loading={att.isPending} disabled={s.date !== todayKey() || !checkInOpen(s)} disabledReason={s.date !== todayKey() ? "Chỉ vào ca đúng ngày" : "Vào ca được từ 15 phút trước giờ bắt đầu đến hết ca"} onClick={() => att.mutate({ s, out: false })}>Vào ca</Button>
                             </span>}
                       </div>
-                      {!request && !s.replaced && !s.checkInAtUtc && rejectedOf(s) && (
+                      {turnedDown && (
                         <div className="mt-3 rounded-[12px] bg-danger-bg px-3 py-2 text-sm text-state-danger">
-                          Quản lý không đồng ý cho bạn nghỉ ca này{rejectedOf(s)?.rejectReason ? <>: <b>{rejectedOf(s)?.rejectReason}</b></> : ""}. Bạn vẫn làm ca này.
+                          Quản lý không đồng ý cho bạn nghỉ ca này{turnedDown.rejectReason ? <>: <b>{turnedDown.rejectReason}</b></> : ""}. Bạn vẫn làm ca này.
                         </div>
                       )}
                       {request && !s.replaced && !s.checkInAtUtc && (

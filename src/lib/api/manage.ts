@@ -276,6 +276,8 @@ export interface Payslip extends PayBreakdown {
   paidByName?: string | null
   /** Toàn thời gian hay bán thời gian; absent on older servers. */
   contractType?: ContractType
+  /** Tên chi nhánh đã trả kỳ lương này; absent on older servers. */
+  branchName?: string | null
   /** When the employee confirmed receiving the money; null until then (the payer's `paidAtUtc` is the transfer). */
   receivedAtUtc?: string | null
 }

@@ -78,7 +78,7 @@ function PayslipDetail({ slip, employeeName }: { slip: Payslip; employeeName: st
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="min-w-0">
             <p className="font-serif text-xl leading-tight">{employeeName || "-"}</p>
-            <p className="mt-1 text-sm text-on-dark-muted">{formatDate(slip.from)} - {formatDate(slip.to)} · {manager ? "Quản lý" : "Nhân viên"}{slip.contractType ? ` · ${contractLabel(slip.contractType)}` : ""}</p>
+            <p className="mt-1 text-sm text-on-dark-muted">{formatDate(slip.from)} - {formatDate(slip.to)} · {manager ? "Quản lý" : "Nhân viên"}{slip.contractType ? ` · ${contractLabel(slip.contractType)}` : ""}{slip.branchName ? ` · ${slip.branchName}` : ""}</p>
           </div>
           <span className={`rounded-full px-3 py-1 text-xs font-medium ${slip.isPaid ? "bg-olive-bg text-state-success" : slip.netPay > 0 ? "bg-pending-bg text-clay" : "bg-bg-warm text-text-secondary"}`}>{statusText}</span>
         </div>

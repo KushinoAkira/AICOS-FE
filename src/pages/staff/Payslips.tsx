@@ -1,21 +1,141 @@
-import { Fragment, useState } from "react"
+import { useState, type ReactNode } from "react"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import type { Page } from "../../App"
 import { BankAccountForm } from "../../components/BankAccountForm"
 import { PageFrame } from "../../components/PageFrame"
 import { Button, Card, DataTable, KpiCard, Modal, QueryBoundary, StatusPill, type Column } from "../../components/ui"
+import { useAuth } from "../../context/AuthContext"
 import { useToast } from "../../context/ToastContext"
 import { myPayApi, payrollErrorMessage, type BankAccount, type Payslip } from "../../lib/api/manage"
 import { formatDate, formatDateTime, formatVND } from "../../lib/format"
 import { deductionsOf, payParts, PERIOD_STATUS_LABEL } from "../../lib/payrollPeriod"
+import { printPayslip } from "../../lib/payslipPrint"
 
 const METHOD_TEXT: Record<string, string> = { BankTransfer: "Chuyển khoản", Cash: "Tiền mặt" }
 const masked = (n: string | null) => (n ? `••••${n.slice(-4)}` : "")
+
+const hoursText = (h: number) => (Number.isInteger(h) ? `${h}` : h.toFixed(1).replace(".", ","))
+
+function Row({ label, value, hint, tone, strong }: { label: string; value: string; hint?: string; tone?: "danger" | "success"; strong?: boolean }) {
+  return (
+    <div className="flex items-start justify-between gap-4 py-2">
+      <div className="min-w-0">
+        <p className={strong ? "font-medium text-text-primary" : "text-text-secondary"}>{label}</p>
+        {hint && <p className="mt-0.5 text-xs text-text-secondary">{hint}</p>}
+      </div>
+      <p className={`shrink-0 text-right tabular-nums ${strong ? "font-semibold text-text-primary" : "text-text-primary"} ${tone === "danger" ? "!text-state-danger" : ""} ${tone === "success" ? "!text-state-success" : ""}`}>{value}</p>
+    </div>
+  )
+}
+
+function Panel({ title, count, children }: { title: string; count?: number; children: ReactNode }) {
+  return (
+    <section className="rounded-2xl border border-border bg-surface px-4 pb-2 pt-3.5">
+      <h3 className="mb-1 flex items-center gap-2 font-serif text-base text-text-primary">
+        {title}
+        {count !== undefined && <span className="rounded-full bg-bg-warm px-2 py-0.5 font-sans text-xs text-text-secondary">{count}</span>}
+      </h3>
+      <div className="divide-y divide-border/60 text-sm">{children}</div>
+    </section>
+  )
+}
+
+/** One cell of the "income - deductions - advance = net" strip. */
+function Sum({ sign, label, amount, tone }: { sign: string; label: string; amount: number; tone?: "danger" | "success" }) {
+  const color = tone === "danger" ? "text-state-danger" : tone === "success" ? "text-state-success" : "text-text-primary"
+  return (
+    <div className="rounded-xl bg-bg-warm px-3 py-2.5">
+      <p className="text-xs text-text-secondary"><span className="mr-1 font-semibold text-text-primary">{sign}</span>{label}</p>
+      <p className={`mt-1 font-serif text-base tabular-nums sm:text-lg ${color}`}>{formatVND(amount)}</p>
+    </div>
+  )
+}
+
+/** One finalized period of the signed-in employee, laid out like a payslip: who and how much, the sum, how it was paid, then every income and deduction. */
+function PayslipDetail({ slip, employeeName }: { slip: Payslip; employeeName: string }) {
+  const manager = slip.kind === "Managers"
+  const parts = payParts(slip)
+  const income = parts.filter((p) => p.kind === "income")
+  const deductions = parts.filter((p) => p.kind === "deduction" && p.key !== "advance")
+  const advance = parts.find((p) => p.key === "advance")?.amount ?? 0
+  const totalIncome = income.reduce((sum, p) => sum + p.amount, 0)
+  const totalDeductions = deductions.reduce((sum, p) => sum + p.amount, 0)
+  const paid = slip.isPaid ? slip.netPay : 0
+  const owed = Math.max(0, slip.netPay - paid)
+  const statusText = slip.isPaid ? "Đã nhận" : slip.netPay > 0 ? "Chưa trả" : "Không có khoản trả"
+  const hint = (key: string) => {
+    if (manager) return undefined
+    if (key === "base") return `${slip.paidDays ?? slip.workedDays} ngày công · ${hoursText(slip.regularHours)} giờ`
+    if (key === "replacement") return `${hoursText(slip.replacementHours)} giờ ca thay`
+    return undefined
+  }
+  const label = (key: string, text: string) => (manager && key === "base" ? "Lương tháng" : text)
+  const payer = slip.paidByName ?? (manager ? "Chủ thương hiệu" : "Quản lý chi nhánh")
+
+  return (
+    <div className="space-y-3">
+      <header className="rounded-2xl bg-ink px-5 py-4 text-on-dark">
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div className="min-w-0">
+            <p className="font-serif text-xl leading-tight">{employeeName || "-"}</p>
+            <p className="mt-1 text-sm text-on-dark-muted">{formatDate(slip.from)} - {formatDate(slip.to)} · {manager ? "Quản lý" : "Nhân viên"}</p>
+          </div>
+          <span className={`rounded-full px-3 py-1 text-xs font-medium ${slip.isPaid ? "bg-olive-bg text-state-success" : slip.netPay > 0 ? "bg-pending-bg text-clay" : "bg-bg-warm text-text-secondary"}`}>{statusText}</span>
+        </div>
+        <p className="mt-4 text-xs text-on-dark-soft">Lương thực lĩnh</p>
+        <p className="font-serif text-3xl tabular-nums sm:text-4xl">{formatVND(slip.netPay)}</p>
+      </header>
+
+      <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+        <Sum sign="" label="Thu nhập" amount={totalIncome} />
+        <Sum sign="−" label="Khấu trừ" amount={totalDeductions} tone={totalDeductions ? "danger" : undefined} />
+        <Sum sign="−" label="Tạm ứng" amount={advance} tone={advance ? "danger" : undefined} />
+        <Sum sign="=" label="Thực lĩnh" amount={slip.netPay} tone="success" />
+      </div>
+      {slip.grossPay < 0 && <p className="text-xs text-state-warning">Khoản trừ lớn hơn lương kỳ này nên không có khoản trả.</p>}
+
+      <Panel title="Thanh toán">
+        <Row label="Trạng thái" value={statusText} tone={slip.isPaid ? "success" : undefined} strong />
+        <Row label="Đã trả" value={formatVND(paid)} />
+        <Row label="Còn lại chưa trả" value={formatVND(owed)} tone={owed ? "danger" : undefined} />
+        {slip.isPaid && (
+          <>
+            <Row label="Người trả lương" value={payer} hint={slip.paidByName ? (manager ? "Chủ thương hiệu" : "Quản lý chi nhánh") : undefined} />
+            <Row label="Hình thức" value={METHOD_TEXT[slip.payoutMethod ?? ""] ?? "-"} hint={slip.payoutMethod === "BankTransfer" && slip.bankName ? `${slip.bankName} ${slip.bankAccountHint ?? ""}`.trim() : undefined} />
+            {slip.paidAtUtc && <Row label="Thời điểm nhận" value={formatDateTime(slip.paidAtUtc)} />}
+            {slip.payoutReference && <Row label="Mã giao dịch" value={slip.payoutReference} />}
+          </>
+        )}
+      </Panel>
+
+      <div className={`grid gap-3 ${deductions.length > 0 || advance !== 0 ? "sm:grid-cols-2" : ""}`}>
+        <Panel title="Khoản thu nhập" count={income.length}>
+          {income.map((p) => <Row key={p.key} label={label(p.key, p.label)} hint={hint(p.key)} value={formatVND(p.amount)} />)}
+        </Panel>
+        {(deductions.length > 0 || advance !== 0) && (
+          <Panel title="Khoản khấu trừ" count={deductions.length + (advance ? 1 : 0)}>
+            {deductions.map((p) => <Row key={p.key} label={p.label} value={`−${formatVND(p.amount)}`} tone="danger" />)}
+            {advance !== 0 && <Row label="Tạm ứng" value={`−${formatVND(advance)}`} tone="danger" />}
+          </Panel>
+        )}
+      </div>
+
+      {!manager && (
+        <Panel title="Thông tin lương">
+          <Row label="Kỳ lương" value={PERIOD_STATUS_LABEL[slip.periodStatus]} />
+          <Row label="Ngày công hưởng lương" value={`${slip.paidDays ?? slip.workedDays}`} hint={slip.paidLeaveDays ? `Gồm ${slip.paidLeaveDays} ngày phép có lương` : undefined} />
+          <Row label="Giờ làm · ca thay" value={`${hoursText(slip.regularHours)} · ${hoursText(slip.replacementHours)}`} />
+        </Panel>
+      )}
+    </div>
+  )
+}
 
 /** The signed-in employee's own pay, one row per finalized payroll period, and the account their salary is transferred to. */
 export default function MyPayslips({ navigate }: { navigate: (p: Page) => void }) {
   const qc = useQueryClient()
   const { showToast } = useToast()
+  const { user } = useAuth()
   const slips = useQuery({ queryKey: ["my-payslips"], queryFn: myPayApi.payslips })
   const account = useQuery({ queryKey: ["my-bank-account"], queryFn: myPayApi.bankAccount, retry: false })
   const [editing, setEditing] = useState(false)
@@ -87,29 +207,9 @@ export default function MyPayslips({ navigate }: { navigate: (p: Page) => void }
         </div>
       </Modal>
 
-      <Modal open={!!open} title={open ? `Phiếu lương ${formatDate(open.from)} - ${formatDate(open.to)}` : ""} onClose={() => setOpen(null)}>
-        {open && (
-          <dl className="grid grid-cols-[1fr_auto] gap-x-6 gap-y-2 text-sm">
-            <dt className="text-text-secondary">Kỳ lương</dt><dd className="text-right">{PERIOD_STATUS_LABEL[open.periodStatus]}</dd>
-            {open.kind !== "Managers" && (
-              <>
-                <dt className="text-text-secondary">Ngày công hưởng lương</dt><dd className="text-right">{open.paidDays ?? open.workedDays}{open.paidLeaveDays ? ` (gồm ${open.paidLeaveDays} ngày phép)` : ""}</dd>
-                <dt className="text-text-secondary">Giờ làm · ca thay</dt><dd className="text-right">{open.regularHours.toFixed(1)} · {open.replacementHours.toFixed(1)}</dd>
-              </>
-            )}
-            {payParts(open).map((p) => (
-              <Fragment key={p.key}>
-                <dt className="text-text-secondary">{open.kind === "Managers" && p.key === "base" ? "Lương tháng" : p.label}</dt>
-                <dd className={`text-right tabular-nums ${p.kind === "deduction" ? "text-state-danger" : ""}`}>{p.kind === "deduction" ? "−" : ""}{formatVND(p.amount)}</dd>
-              </Fragment>
-            ))}
-            <dt className="border-t border-border pt-2 font-medium text-text-primary">Thực nhận</dt><dd className="border-t border-border pt-2 text-right font-serif text-xl">{formatVND(open.netPay)}</dd>
-            {open.grossPay < 0 && <dd className="col-span-2 text-xs text-state-warning">Khoản trừ lớn hơn lương kỳ này nên không có khoản trả.</dd>}
-            <dt className="text-text-secondary">Trạng thái</dt>
-            <dd className="text-right">{open.isPaid ? `Đã nhận (${METHOD_TEXT[open.payoutMethod ?? ""] ?? ""}${open.bankAccountHint && open.payoutMethod === "BankTransfer" ? ` vào ${open.bankName} ${open.bankAccountHint}` : ""})` : open.netPay > 0 ? "Chưa trả" : "-"}</dd>
-            {open.payoutReference && <><dt className="text-text-secondary">Mã giao dịch</dt><dd className="text-right">{open.payoutReference}</dd></>}
-          </dl>
-        )}
+      <Modal open={!!open} title={open ? `Phiếu lương ${formatDate(open.from)} - ${formatDate(open.to)}` : ""} onClose={() => setOpen(null)}
+        footer={open ? <><Button variant="secondary" onClick={() => setOpen(null)}>Đóng</Button><Button onClick={() => printPayslip(open, user?.fullName ?? "")}>Xuất phiếu lương (PDF)</Button></> : undefined}>
+        {open && <PayslipDetail slip={open} employeeName={user?.fullName ?? ""} />}
       </Modal>
     </PageFrame>
   )

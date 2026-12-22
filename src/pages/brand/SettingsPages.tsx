@@ -65,8 +65,8 @@ export function BrandPayRules({ navigate }: P) {
       <SettingsForm<PayRules>
         queryKey={["brand", "pay"]} load={brandApi.payRules} save={brandApi.savePayRules}
         fields={[
-          { key: "fullTimeDailyRate", label: "Toàn thời gian chưa có lương cơ bản: lương theo ngày", kind: "number", suffix: "₫/ngày", min: 1, hint: "Chỉ dùng khi hồ sơ nhân viên chưa nhập lương cơ bản." },
-          { key: "partTimeHourlyRate", label: "Bán thời gian: lương theo giờ", kind: "number", suffix: "₫/giờ", min: 1, hint: "Dùng khi hồ sơ nhân viên chưa nhập đơn giá giờ riêng." },
+          { key: "fullTimeDailyRate", label: "Toàn thời gian: lương theo ngày", kind: "number", suffix: "₫/ngày", min: 1, hint: "Áp dụng cho mọi nhân viên toàn thời gian: lương = đơn giá × số ngày công." },
+          { key: "partTimeHourlyRate", label: "Bán thời gian: lương theo giờ", kind: "number", suffix: "₫/giờ", min: 1, hint: "Áp dụng cho mọi nhân viên bán thời gian: lương = đơn giá × số giờ làm." },
           { key: "replacementHourlyRate", label: "Ca thay thế: lương theo giờ", kind: "number", suffix: "₫/giờ", min: 1, hint: "Trả cho mỗi giờ của ca thay đã duyệt, cả toàn thời gian lẫn bán thời gian." },
           { key: "standardWorkingDays", label: "Ngày công chuẩn của tháng", kind: "number", suffix: "ngày", min: 1, max: 31, hint: "Lương cơ bản tháng chia cho số này, nhân số ngày công hưởng lương (mặc định 26)." },
           { key: "fullTimeAllowance", label: "Phụ cấp cố định hằng tháng (toàn thời gian)", kind: "number", suffix: "₫/tháng", min: 0, hint: "Cộng cho nhân viên toàn thời gian có lương cơ bản; 0 là không có phụ cấp." },

@@ -270,6 +270,8 @@ export interface Payslip extends PayBreakdown {
   periodId: string; branchId: string; kind?: PayrollKind; from: string; to: string; periodStatus: PayrollPeriodStatus; workedDays: number; regularHours: number
   replacementHours: number; basePay: number; replacementPay: number; adjustments: number; grossPay: number; netPay: number
   bankName: string | null; bankAccountHint: string | null; isPaid: boolean; paidAtUtc: string | null; payoutMethod: PayoutMethod | null; payoutReference: string | null
+  /** Who recorded the payment; absent on older servers and for accounts without an employee profile. */
+  paidByName?: string | null
 }
 export const myPayApi = {
   payslips: () => emptyIfMissing(async () => itemsOf(await http.get<Payslip[]>("/workforce/payroll/payslips/mine"))),

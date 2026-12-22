@@ -68,8 +68,12 @@ export default function RegisterBrandWizard({ navigate, onConsult, initialPlanId
 
   // The owner's email is verified with a code before anything is saved.
   const sendCode = useMutation({
-    mutationFn: () => publicApi.sendBrandRegistrationCode({ email: form.email.trim(), ownerFullName: form.ownerFullName.trim() }),
+    mutationFn: () => publicApi.sendBrandRegistrationCode({ email: form.email.trim(), ownerFullName: form.ownerFullName.trim(), brandCode: form.code }),
     onSuccess: (r) => { setOtp(""); setOtpError(null); setCooldown(r.resendAfterSeconds || 60); setStep("code") },
+    onError: (e) => {
+      if (e instanceof ApiError && e.code === "tenant.duplicate_code") setErrors((f) => ({ ...f, code: e.message }))
+      else if (e instanceof ApiError && e.code === "user.duplicate_email") setErrors((f) => ({ ...f, email: e.message }))
+    },
   })
 
   // The registration is saved first (a paid plan is marked "pay later"); the plan fee is paid after that and attached to it.
@@ -194,7 +198,7 @@ export default function RegisterBrandWizard({ navigate, onConsult, initialPlanId
                 Gói đã chọn: <b>{plan.name}</b> ({plan.monthlyFee > 0 ? `${formatVND(plan.monthlyFee)}/tháng` : "miễn phí"}).{" "}
                 <button type="button" className="underline underline-offset-2" onClick={() => setStep("plan")}>Đổi gói</button>
               </Banner>
-              {sendCode.isError && <Banner>{errorText(sendCode.error, "Chưa gửi được mã xác thực. Hãy thử lại.")}</Banner>}
+              {sendCode.isError && !(sendCode.error instanceof ApiError && (sendCode.error.code === "tenant.duplicate_code" || sendCode.error.code === "user.duplicate_email")) && <Banner>{errorText(sendCode.error, "Chưa gửi được mã xác thực. Hãy thử lại.")}</Banner>}
               <Field label="Tên thương hiệu / quán" value={form.brandName} error={errors.brandName} onChange={(e) => setBrandName(e.target.value)} />
               <Field
                 label="Mã thương hiệu"

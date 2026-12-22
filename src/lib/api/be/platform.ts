@@ -133,7 +133,7 @@ export const bePublicApi = {
     await http.post<Raw>(`${ID}/public/contact`, { fullName: b.name, email: b.email, phone: b.phone || null, subject: TOPIC_LABEL[b.topic], message: b.message }, { anonymous: true })
     return { received: true }
   },
-  async sendBrandRegistrationCode(b: { email: string; ownerFullName: string }) {
+  async sendBrandRegistrationCode(b: { email: string; ownerFullName: string; brandCode: string }) {
     const r = rec(await http.post<Raw>(`${ID}/auth/register-brand/code`, b, { anonymous: true }))
     return { email: str(r.email), expiresInSeconds: num(r.expiresInSeconds), resendAfterSeconds: num(r.resendAfterSeconds) }
   },

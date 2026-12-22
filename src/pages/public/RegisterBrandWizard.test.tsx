@@ -4,6 +4,7 @@ import { cleanup, render, screen, waitFor } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { MemoryRouter } from "react-router"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
+import { ApiError } from "../../lib/api/http"
 import { publicApi, type Plan } from "../../lib/api/platform"
 import RegisterBrandWizard from "./RegisterBrandWizard"
 
@@ -109,5 +110,19 @@ describe("RegisterBrandWizard", () => {
     await waitFor(() => expect(register).toHaveBeenCalledTimes(1))
     expect(register.mock.calls[0]![0].paymentReference).toBeUndefined()
     expect(create).not.toHaveBeenCalled()
+  })
+
+  it("shows a taken brand code next to the field before any code is mailed", async () => {
+    vi.spyOn(publicApi, "plans").mockResolvedValue([plan({})])
+    vi.spyOn(publicApi, "sendBrandRegistrationCode").mockRejectedValue(new ApiError(409, "Mã thương hiệu 'ca-phe-sai-gon' đã được sử dụng.", "tenant.duplicate_code"))
+    const user = userEvent.setup()
+    open()
+
+    await user.click(await screen.findByRole("button", { name: /Gói Quán/ }))
+    await fillForm(user)
+    await user.click(screen.getByRole("button", { name: "Gửi mã xác thực" }))
+
+    expect(await screen.findByText("Mã thương hiệu 'ca-phe-sai-gon' đã được sử dụng.")).toBeTruthy()
+    expect(screen.queryByLabelText("Mã xác thực")).toBeNull()
   })
 })

@@ -287,7 +287,7 @@ describe("bePublicApi", () => {
     routes["POST /identity/auth/register-brand/code"] = () => ({ email: "a@x", expiresInSeconds: 600, resendAfterSeconds: 60 })
     expect(await bePublicApi.registerBrand({ phone: "", payLater: true } as never)).toEqual({ id: "", code: "ch", message: "ok" })
     expect(calls.at(-1)!.body).toMatchObject({ payLater: true })
-    expect(await bePublicApi.sendBrandRegistrationCode({ email: "a@x", ownerFullName: "A" })).toEqual({ email: "a@x", expiresInSeconds: 600, resendAfterSeconds: 60 })
+    expect(await bePublicApi.sendBrandRegistrationCode({ email: "a@x", ownerFullName: "A", brandCode: "ca-phe" })).toEqual({ email: "a@x", expiresInSeconds: 600, resendAfterSeconds: 60 })
     await bePublicApi.attachBrandPayment({ registrationId: "r1", email: "a@x", paymentReference: "9007" })
     expect(calls.at(-1)!.body).toEqual({ tenantId: "r1", email: "a@x", paymentReference: "9007" })
     expect(await bePublicApi.qrBrand("tok")).toEqual({ token: "tok", tenantSlug: "", brandName: "", branchId: "" })

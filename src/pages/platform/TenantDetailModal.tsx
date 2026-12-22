@@ -98,9 +98,7 @@ export function TenantDetailModal({ tenant, plans, busy, onClose, onApprove, onR
                 ? <StatusPill tone="success">Đã thanh toán</StatusPill>
                 : needsPayment ? <StatusPill tone="pending">Chưa thanh toán</StatusPill> : <StatusPill tone="neutral">Không cần thanh toán</StatusPill>}
             </Row>
-            <Row label="Số tiền">{orderCode && plan ? formatVND(plan.monthlyFee) : ""}</Row>
             <Row label="Mã đơn payOS">{orderCode ?? ""}</Row>
-            <Row label="Ghi nhận khi đăng ký">{orderCode ? formatDateTime(tenant.createdAtUtc) : ""}</Row>
           </Section>
 
           {tenant.status === "Rejected" && tenant.rejectReason && (

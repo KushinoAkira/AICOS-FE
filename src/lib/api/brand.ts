@@ -70,7 +70,7 @@ export interface BranchPickup { inherited: boolean; values: PickupSettings; defa
 export interface LoyaltySettings { earnPer10k: number; redeemPoints: number; voucherValue: number; expiryMonths: number }
 export interface CancelPolicy { freeCancelBeforeMinutes: number; refundPercentAfterLock: number; autoRefund: boolean; exceptionNeedsApproval: boolean }
 export interface PayRules {
-  fullTimeDailyRate: number; partTimeHourlyRate: number; replacementMultiplier: number; lateDeductPerHour: number
+  fullTimeDailyRate: number; partTimeHourlyRate: number; replacementMultiplier: number
   /** The working days of a month a full-time base salary is divided by. */
   standardWorkingDays?: number
   /** A fixed monthly allowance of every full-time employee that has a base salary. */
@@ -79,6 +79,12 @@ export interface PayRules {
   allowanceProrated?: boolean
   /** Pay of one hour of an approved replacement shift (₫/giờ). */
   replacementHourlyRate?: number
+  /** The most a full-time employee earns a month as an attendance bonus (₫); 0 switches it off. */
+  attendanceBonus?: number
+  /** Minutes after the shift start before a check-in counts as late. */
+  attendanceLateGraceMinutes?: number
+  /** What every late check-in takes off the attendance bonus (₫). */
+  attendanceBonusStep?: number
 }
 export interface MerchantSettings { merchantName: string; merchantId: string; bankCode?: string; accountNumber?: string; acceptCash: boolean; acceptQr: boolean }
 

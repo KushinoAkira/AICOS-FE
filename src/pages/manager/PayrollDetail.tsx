@@ -9,13 +9,13 @@ import { attendanceApi, monthRange, payrollApi, payrollErrorMessage, today, type
 import { formatDate, formatSignedVND, formatTime, formatVND } from "../../lib/format"
 import { ADJUSTMENT_LABEL, deductionsOf, incomeOf, payParts, signedAdjustment, workMeta } from "../../lib/payrollPeriod"
 
-const CATEGORIES: AdjustmentCategory[] = ["Bonus", "Penalty", "Advance", "Allowance", "Other"]
+const CATEGORIES: AdjustmentCategory[] = ["Bonus", "Advance", "Allowance", "Other"]
 const CATEGORY_HINT: Record<AdjustmentCategory, string> = {
   Bonus: "Nhập số dương, hệ thống cộng vào lương.",
-  Penalty: "Nhập số dương, hệ thống trừ vào lương.",
+  Penalty: "Loại cũ, không thêm mới.",
   Advance: "Nhập số dương, hệ thống trừ vào lương (đã ứng trước).",
   Allowance: "Nhập số dương, hệ thống cộng vào lương.",
-  Other: "Số dương là cộng, số âm là khoản trừ.",
+  Other: "Nhập số dương, hệ thống cộng vào lương.",
 }
 
 /** One person's month: the pay, the shifts behind it, and the manager's adjustments. */
@@ -127,7 +127,7 @@ export default function ManagerPayrollDetail({ navigate }: { navigate: (p: Page)
       </QueryBoundary>
       <h2 className="mb-3 font-serif text-lg text-text-primary">Các ca trong tháng</h2>
       <QueryBoundary query={attendance}>{(r) => <DataTable rows={r.rows} rowKey={(x) => x.shift.id} columns={shiftColumns} emptyTitle="Tháng này chưa có ca" />}</QueryBoundary>
-      <h2 className="mb-3 mt-8 font-serif text-lg text-text-primary">Thưởng, phạt, tạm ứng, phụ cấp</h2>
+      <h2 className="mb-3 mt-8 font-serif text-lg text-text-primary">Thưởng, tạm ứng, phụ cấp</h2>
       <QueryBoundary query={adjustments}>{(rows) => <DataTable rows={rows} rowKey={(a) => a.id} columns={adjustColumns} emptyTitle="Chưa có khoản nào" />}</QueryBoundary>
       {fullTime && (
         <>
@@ -136,7 +136,7 @@ export default function ManagerPayrollDetail({ navigate }: { navigate: (p: Page)
         </>
       )}
 
-      <Modal open={open} title="Thêm thưởng, phạt, tạm ứng, phụ cấp" onClose={() => setOpen(false)} footer={<><Button variant="secondary" onClick={() => setOpen(false)}>Hủy</Button><Button loading={add.isPending} onClick={submit}>Lưu</Button></>}>
+      <Modal open={open} title="Thêm thưởng, tạm ứng, phụ cấp" onClose={() => setOpen(false)} footer={<><Button variant="secondary" onClick={() => setOpen(false)}>Hủy</Button><Button loading={add.isPending} onClick={submit}>Lưu</Button></>}>
         <div className="space-y-4">
           {error && <Banner>{error}</Banner>}
           <Select label="Loại" value={category} onChange={(v) => setCategory(v as AdjustmentCategory)} options={CATEGORIES.map((c) => ({ value: c, label: ADJUSTMENT_LABEL[c] }))} />

@@ -73,7 +73,7 @@ export const settings: {
   pickup: { slotMinutes: 15, capacityPerSlot: 8, cutoffMinutes: 15, lockMinutes: 30 },
   loyalty: { earnPer10k: 1, redeemPoints: 100, voucherValue: 10000, expiryMonths: 12 },
   cancel: { freeCancelBeforeMinutes: 30, refundPercentAfterLock: 0, autoRefund: true, exceptionNeedsApproval: true },
-  pay: { fullTimeDailyRate: 350000, partTimeHourlyRate: 28000, replacementMultiplier: 1.5, lateDeductPerHour: 28000, standardWorkingDays: 26, fullTimeAllowance: 0, allowanceProrated: false, replacementHourlyRate: 42000 },
+  pay: { fullTimeDailyRate: 350000, partTimeHourlyRate: 28000, replacementMultiplier: 1.5, attendanceBonus: 0, attendanceLateGraceMinutes: 5, attendanceBonusStep: 0, standardWorkingDays: 26, fullTimeAllowance: 0, allowanceProrated: false, replacementHourlyRate: 42000 },
   merchant: { merchantName: "Cà phê Nhà", merchantId: "MERCH-0001", acceptCash: true, acceptQr: true },
 }
 

@@ -321,9 +321,10 @@ export const bePolicyApi = {
     const r = rec(await http.get<Raw>("/workforce/pay-rules"))
     const part = num(r.partTimeHourRate)
     return {
-      fullTimeDailyRate: num(r.fullTimeDayRate), partTimeHourlyRate: part, replacementMultiplier: part ? Math.round((num(r.replacementHourRate) / part) * 100) / 100 : 1, lateDeductPerHour: 0,
+      fullTimeDailyRate: num(r.fullTimeDayRate), partTimeHourlyRate: part, replacementMultiplier: part ? Math.round((num(r.replacementHourRate) / part) * 100) / 100 : 1,
       standardWorkingDays: num(r.standardWorkingDays, 26),
       fullTimeAllowance: num(r.fullTimeAllowance), allowanceProrated: bool(r.allowanceProrated), replacementHourlyRate: num(r.replacementHourRate),
+      attendanceBonus: num(r.attendanceBonus), attendanceLateGraceMinutes: num(r.attendanceLateGraceMinutes, 5), attendanceBonusStep: num(r.attendanceBonusStep),
     }
   },
   async savePayRules(v: PayRules): Promise<PayRules> {
@@ -332,6 +333,8 @@ export const bePolicyApi = {
       fullTimeDayRate: v.fullTimeDailyRate, partTimeHourRate: v.partTimeHourlyRate, replacementHourRate: v.replacementHourlyRate ?? Math.round(v.partTimeHourlyRate * v.replacementMultiplier),
       standardWorkingDays: v.standardWorkingDays ?? num(r.standardWorkingDays, 26),
       fullTimeAllowance: v.fullTimeAllowance ?? num(r.fullTimeAllowance), allowanceProrated: v.allowanceProrated ?? false,
+      attendanceBonus: v.attendanceBonus ?? num(r.attendanceBonus), attendanceLateGraceMinutes: v.attendanceLateGraceMinutes ?? num(r.attendanceLateGraceMinutes, 5),
+      attendanceBonusStep: v.attendanceBonusStep ?? num(r.attendanceBonusStep),
     })
     return v
   },

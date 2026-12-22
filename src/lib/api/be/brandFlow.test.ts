@@ -178,9 +178,9 @@ describe("brand settings", () => {
 
     routes["GET /workforce/pay-rules"] = () => ({ fullTimeDayRate: 300_000, partTimeHourRate: 25_000, replacementHourRate: 37_500 })
     routes["PUT /workforce/pay-rules"] = () => ({})
-    expect(await bePolicyApi.payRules()).toMatchObject({ fullTimeDailyRate: 300_000, partTimeHourlyRate: 25_000, replacementMultiplier: 1.5, lateDeductPerHour: 0 })
-    await bePolicyApi.savePayRules({ fullTimeDailyRate: 1, partTimeHourlyRate: 20_000, replacementMultiplier: 2, lateDeductPerHour: 0 })
-    expect(calls.at(-1)!.body).toMatchObject({ replacementHourRate: 40_000, standardWorkingDays: 26 })
+    expect(await bePolicyApi.payRules()).toMatchObject({ fullTimeDailyRate: 300_000, partTimeHourlyRate: 25_000, replacementMultiplier: 1.5, attendanceBonus: 0, attendanceLateGraceMinutes: 5 })
+    await bePolicyApi.savePayRules({ fullTimeDailyRate: 1, partTimeHourlyRate: 20_000, replacementMultiplier: 2, attendanceBonus: 500_000, attendanceBonusStep: 100_000 })
+    expect(calls.at(-1)!.body).toMatchObject({ replacementHourRate: 40_000, standardWorkingDays: 26, attendanceBonus: 500_000, attendanceLateGraceMinutes: 5, attendanceBonusStep: 100_000 })
 
     routes["GET /payments/merchant-settings"] = () => [{ accountName: "QUAN", merchantCode: "M1", bankCode: "VCB", isEnabled: true }]
     routes["PUT /payments/merchant-settings"] = () => ({})

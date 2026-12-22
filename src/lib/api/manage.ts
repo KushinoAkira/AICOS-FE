@@ -185,7 +185,7 @@ export const cashClosingApi = {
 export interface PayBreakdown {
   /** Working days paid: attendance days plus paid leave days, without double counting. */
   paidDays?: number; paidLeaveDays?: number
-  allowance?: number; bonus?: number; penalty?: number; advance?: number
+  allowance?: number; bonus?: number; attendanceBonus?: number; advance?: number
 }
 export interface PayrollLine extends PayBreakdown {
   employeeId: string; employeeName: string; branchId: string; contractType: ContractType; workedDays: number; regularHours: number; replacementHours: number
@@ -198,9 +198,9 @@ export interface PayrollSummary {
   from: string; to: string
   rules: { isConfigured: boolean; fullTimeDayRate?: number | null; partTimeHourRate?: number | null; replacementHourRate?: number | null; standardWorkingDays?: number | null; fullTimeAllowance?: number | null; allowanceProrated?: boolean | null }
   lines: PayrollLine[]
-  totals: { basePay: number; replacementPay: number; adjustments: number; totalPay: number; unreviewedRecords: number; allowance?: number; bonus?: number; penalty?: number; advance?: number; totalIncome?: number; totalDeductions?: number }
+  totals: { basePay: number; replacementPay: number; adjustments: number; totalPay: number; unreviewedRecords: number; allowance?: number; bonus?: number; attendanceBonus?: number; advance?: number; totalIncome?: number; totalDeductions?: number }
 }
-/** Bonus and Allowance are positive amounts, Penalty and Advance negative; Other keeps either sign. */
+/** Bonus, Allowance and Other are positive amounts, Advance negative. Penalty only comes from old rows. */
 export type AdjustmentCategory = "Bonus" | "Penalty" | "Advance" | "Allowance" | "Other"
 export interface PayrollAdjustment { id: string; employeeId: string; employeeName: string; workDate: string; amount: number; reason: string; createdAtUtc: string; category?: AdjustmentCategory }
 export interface PaidLeaveDay { id: string; employeeId: string; employeeName: string; date: string; reason: string; createdAtUtc: string }

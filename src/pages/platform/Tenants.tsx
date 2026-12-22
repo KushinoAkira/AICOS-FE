@@ -2,12 +2,14 @@ import { useState } from "react"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { z } from "zod"
 import type { Page } from "../../App"
-import { Banner, Button, ConfirmDialog, DataTable, Field, Modal, QueryBoundary, StatusPill, selectClass, type Column, type Tone } from "../../components/ui"
+import { Banner, Button, ConfirmDialog, DataTable, Field, Modal, PasswordField, QueryBoundary, StatusPill, selectClass, type Column, type Tone } from "../../components/ui"
+import { PasswordMeter } from "../../components/PasswordStrength"
 import { env } from "../../config/env"
 import { useToast } from "../../context/ToastContext"
 import { formatDate, formatVND } from "../../lib/format"
 import { ApiError } from "../../lib/api/http"
 import { platformApi, type Plan, type Tenant, type TenantInput, type TenantStatus } from "../../lib/api/platform"
+import { isAcceptable } from "../../lib/password"
 import { validateTenantSlug } from "../../lib/tenantSlug"
 import { PLAN_NAME, PlatformPage } from "./PlatformPage"
 
@@ -29,12 +31,13 @@ const infoSchema = z.object({
   }),
 })
 const adminSchema = z.object({ adminName: z.string().trim().min(2, "Nhập họ tên"), adminEmail: z.string().email("Email không hợp lệ") })
-/** Real backend: the first Brand Admin needs a phone; the password is generated and emailed by the server. */
+/** Real backend: the first Brand Admin is created with a phone and an initial password (no invite email yet). */
 const realAdminSchema = adminSchema.extend({
   adminPhone: z.string().regex(/^0\d{9}$/, "SĐT 10 số, bắt đầu bằng 0"),
+  adminPassword: z.string().refine(isAcceptable, "Mật khẩu cần ít nhất 8 ký tự, có chữ hoa và chữ số"),
 })
 
-const EMPTY: TenantInput = { name: "", slug: "", planId: "", adminName: "", adminEmail: "", adminPhone: "" }
+const EMPTY: TenantInput = { name: "", slug: "", planId: "", adminName: "", adminEmail: "", adminPhone: "", adminPassword: "" }
 const STEPS = ["Thương hiệu", "Gói dịch vụ", "Brand Admin", "Xác nhận"]
 
 export default function PlatformTenants({ navigate }: { navigate: (p: Page) => void }) {
@@ -130,7 +133,7 @@ export default function PlatformTenants({ navigate }: { navigate: (p: Page) => v
         onConfirm={() => deleting && !remove.isPending && remove.mutate(deleting)}
       />
 
-      <TenantWizard open={wizard} plans={planList} onClose={() => setWizard(false)} onCreated={(t) => { setWizard(false); void qc.invalidateQueries({ queryKey: ["platform"] }); if (t.ownerCredentialsEmailed === false) showToast("Đã tạo thương hiệu nhưng chưa gửi được email tài khoản cho chủ quán. Chủ quán có thể dùng Quên mật khẩu để đặt mật khẩu.", "error"); else showToast("Đã tạo thương hiệu. Email tài khoản đã gửi cho chủ quán.", "success") }} />
+      <TenantWizard open={wizard} plans={planList} onClose={() => setWizard(false)} onCreated={() => { setWizard(false); void qc.invalidateQueries({ queryKey: ["platform"] }); showToast("Đã tạo thương hiệu", "success") }} />
 
       <ConfirmDialog
         open={!!action}
@@ -148,14 +151,14 @@ export default function PlatformTenants({ navigate }: { navigate: (p: Page) => v
   )
 }
 
-function TenantWizard({ open, plans, onClose, onCreated }: { open: boolean; plans: Plan[]; onClose: () => void; onCreated: (t: Tenant) => void }) {
+function TenantWizard({ open, plans, onClose, onCreated }: { open: boolean; plans: Plan[]; onClose: () => void; onCreated: () => void }) {
   const [step, setStep] = useState(0)
   const [form, setForm] = useState<TenantInput>(EMPTY)
   const [errors, setErrors] = useState<Record<string, string>>({})
   const [serverError, setServerError] = useState<string | null>(null)
   const create = useMutation({
     mutationFn: platformApi.createTenant,
-    onSuccess: (t) => { setStep(0); setForm(EMPTY); onCreated(t) },
+    onSuccess: () => { setStep(0); setForm(EMPTY); onCreated() },
     onError: (e) => { setServerError(e.message); if (e instanceof ApiError && e.code === "slug_taken") setStep(0) },
   })
   const set = (k: keyof TenantInput, v: string) => setForm((f) => ({ ...f, [k]: v }))
@@ -218,7 +221,13 @@ function TenantWizard({ open, plans, onClose, onCreated }: { open: boolean; plan
         <div className="space-y-4">
           <Field label="Họ tên" value={form.adminName} onChange={(e) => set("adminName", e.target.value)} error={errors.adminName} />
           <Field label="Email" type="email" value={form.adminEmail} onChange={(e) => set("adminEmail", e.target.value)} error={errors.adminEmail} />
-          {!env.useMock && <Field label="Số điện thoại" type="tel" value={form.adminPhone ?? ""} onChange={(e) => set("adminPhone", e.target.value)} error={errors.adminPhone} />}
+          {!env.useMock && <>
+            <Field label="Số điện thoại" type="tel" value={form.adminPhone ?? ""} onChange={(e) => set("adminPhone", e.target.value)} error={errors.adminPhone} />
+            <div>
+              <PasswordField label="Mật khẩu" autoComplete="new-password" value={form.adminPassword ?? ""} error={errors.adminPassword} onChange={(e) => set("adminPassword", e.target.value)} />
+              <PasswordMeter password={form.adminPassword ?? ""} />
+            </div>
+          </>}
         </div>
       )}
       {step === 3 && (

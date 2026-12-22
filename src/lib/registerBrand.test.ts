@@ -16,15 +16,15 @@ describe("slugify", () => {
 })
 
 describe("validateInfo", () => {
-  const ok = { ...EMPTY_FORM, brandName: "Cafe", code: "cafe-1", ownerFullName: "Chủ Quán", phone: "0901234567", email: "a@b.vn" }
+  const ok = { ...EMPTY_FORM, brandName: "Cafe", code: "cafe-1", ownerFullName: "Chủ Quán", phone: "0901234567", email: "a@b.vn", password: "Secret123", confirmPassword: "Secret123" }
 
   it("accepts a complete form", () => {
     expect(validateInfo(ok)).toEqual({})
   })
 
   it("names every field that is wrong", () => {
-    const e = validateInfo({ ...EMPTY_FORM, code: "1x", phone: "123", email: "nope" })
-    expect(Object.keys(e).sort()).toEqual(["brandName", "code", "email", "ownerFullName", "phone"])
+    const e = validateInfo({ ...EMPTY_FORM, code: "1x", phone: "123", email: "nope", password: "short", confirmPassword: "other" })
+    expect(Object.keys(e).sort()).toEqual(["brandName", "code", "confirmPassword", "email", "ownerFullName", "password", "phone"])
   })
 
   it("wants a code that starts with a letter", () => {

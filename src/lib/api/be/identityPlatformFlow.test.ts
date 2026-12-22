@@ -39,9 +39,10 @@ describe("beAuthApi", () => {
     expect(calls[0]!.opts).toEqual({ anonymous: true })
   })
 
-  it("keeps an existing tenantSlug untouched", async () => {
-    routes["POST /identity/auth/register"] = () => session({ tenantSlug: "a", activeBrandCode: "b" })
-    expect((await beAuthApi.register({} as never)).tenantSlug).toBe("a")
+  it("registering mails a code and starts no session", async () => {
+    routes["POST /identity/auth/register"] = () => ({ email: "e", expiresInSeconds: 600, resendAfterSeconds: 60 })
+    expect(await beAuthApi.register({} as never)).toEqual({ email: "e", expiresInSeconds: 600, resendAfterSeconds: 60 })
+    expect(tokenStore.get()).toBeNull()
   })
 
   it("verifies, resends, picks a brand, signs in with google and activates a branch", async () => {
@@ -167,7 +168,7 @@ describe("bePlatformApi", () => {
 
   it("maps tenants and their lifecycle actions", async () => {
     routes["GET /identity/tenants"] = () => ({ items: [tenant] })
-    routes["POST /identity/tenants"] = (c) => ({ ...tenant, code: c.body.code, ownerEmail: c.body.firstAdmin.email, ownerCredentialsEmailed: false })
+    routes["POST /identity/tenants"] = (c) => ({ ...tenant, code: c.body.code, ownerEmail: c.body.firstAdmin.email, pw: c.body.firstAdmin.password })
     routes["PATCH /identity/tenants/t1/status"] = (c) => ({ ...tenant, status: c.body.status })
     routes["POST /identity/tenants/t1/approve"] = () => ({ ...tenant, status: "Active" })
     routes["POST /identity/tenants/t1/reject"] = (c) => ({ ...tenant, status: "Rejected", reviewNote: c.body.reason })
@@ -175,8 +176,8 @@ describe("bePlatformApi", () => {
     const [t] = await bePlatformApi.tenants()
     expect(t).toMatchObject({ slug: "nha", branchCount: 3, applicantName: "O", rejectReason: "r", logoUrl: undefined })
     const created = await bePlatformApi.createTenant({ name: "N", slug: "moi", planId: "p1", adminName: "A", adminEmail: "a@x" } as never)
-    expect(created).toMatchObject({ slug: "moi", applicantEmail: "a@x", ownerCredentialsEmailed: false })
-    expect((calls.at(-1)!.body as any).firstAdmin).toEqual({ fullName: "A", email: "a@x", phone: "" })
+    expect(created).toMatchObject({ slug: "moi", applicantEmail: "a@x" })
+    expect(String((calls.at(-1)!.body as any).firstAdmin.password).length).toBeGreaterThan(5)
     expect((await bePlatformApi.setTenantStatus("t1", "Suspended" as never)).status).toBe("Suspended")
     expect((await bePlatformApi.approveTenant("t1")).status).toBe("Active")
     expect((await bePlatformApi.rejectTenant("t1", "thiếu")).rejectReason).toBe("thiếu")
@@ -283,8 +284,10 @@ describe("bePublicApi", () => {
     expect(await bePublicApi.contact({ name: "A", email: "a@x", phone: "", topic: "demo", message: "m" })).toEqual({ received: true })
     expect(calls.at(-1)!.body).toMatchObject({ subject: "Xem demo", phone: null })
     routes["POST /identity/auth/register-brand/payment"] = () => ({ message: "ok" })
+    routes["POST /identity/auth/register-brand/code"] = () => ({ email: "a@x", expiresInSeconds: 600, resendAfterSeconds: 60 })
     expect(await bePublicApi.registerBrand({ phone: "", payLater: true } as never)).toEqual({ id: "", code: "ch", message: "ok" })
     expect(calls.at(-1)!.body).toMatchObject({ payLater: true })
+    expect(await bePublicApi.sendBrandRegistrationCode({ email: "a@x", ownerFullName: "A" })).toEqual({ email: "a@x", expiresInSeconds: 600, resendAfterSeconds: 60 })
     await bePublicApi.attachBrandPayment({ registrationId: "r1", email: "a@x", paymentReference: "9007" })
     expect(calls.at(-1)!.body).toEqual({ tenantId: "r1", email: "a@x", paymentReference: "9007" })
     expect(await bePublicApi.qrBrand("tok")).toEqual({ token: "tok", tenantSlug: "", brandName: "", branchId: "" })

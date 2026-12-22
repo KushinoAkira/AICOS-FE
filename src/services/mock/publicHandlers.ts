@@ -55,6 +55,11 @@ export const publicHandlers = [
     const plan = db.plans.find((p) => p.id === new URL(request.url).searchParams.get("planId"))
     return ok({ reference, status: polls > 2 ? "paid" : "pending", amount: plan?.monthlyFee ?? 0 })
   }),
+  http.post("*/api/v1/public/register-brand/code", async ({ request }) => {
+    const b = (await request.json()) as { email: string }
+    await delay(200)
+    return HttpResponse.json({ email: b.email, expiresInSeconds: 600, resendAfterSeconds: 60 }, { status: 202 })
+  }),
   http.post("*/api/v1/public/register-brand", async ({ request }) => {
     const b = (await request.json()) as { code: string; brandName?: string }
     await delay(300)

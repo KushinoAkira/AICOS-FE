@@ -29,9 +29,21 @@ async function fillForm(user: ReturnType<typeof userEvent.setup>) {
   await user.type(screen.getByLabelText("Họ tên chủ quán"), "Nguyễn Văn Chủ")
   await user.type(screen.getByLabelText("Số điện thoại"), "0901234567")
   await user.type(screen.getByLabelText("Email đăng nhập"), "chu@cafe.vn")
+  await user.type(screen.getByLabelText("Mật khẩu"), "Matkhau123")
+  await user.type(screen.getByLabelText("Nhập lại mật khẩu"), "Matkhau123")
 }
 
-beforeEach(() => { sessionStorage.clear(); window.scrollTo = vi.fn() })
+async function verifyEmail(user: ReturnType<typeof userEvent.setup>, label: string) {
+  await user.click(screen.getByRole("button", { name: "Gửi mã xác thực" }))
+  await user.type(await screen.findByLabelText("Mã xác thực"), "123456")
+  await user.click(screen.getByRole("button", { name: label }))
+}
+
+beforeEach(() => {
+  sessionStorage.clear()
+  window.scrollTo = vi.fn()
+  vi.spyOn(publicApi, "sendBrandRegistrationCode").mockResolvedValue({ email: "chu@cafe.vn", expiresInSeconds: 600, resendAfterSeconds: 60 })
+})
 afterEach(() => { cleanup(); vi.restoreAllMocks() })
 
 describe("RegisterBrandWizard", () => {
@@ -50,11 +62,10 @@ describe("RegisterBrandWizard", () => {
     expect(screen.getByLabelText<HTMLInputElement>("Mã thương hiệu").value).toBe("")
     await fillForm(user)
     expect(screen.getByLabelText<HTMLInputElement>("Mã thương hiệu").value).toBe("ca-phe-sai-gon")
-    await user.click(screen.getByRole("button", { name: "Tiếp tục thanh toán" }))
+    await verifyEmail(user, "Xác nhận và thanh toán")
 
     await waitFor(() => expect(register).toHaveBeenCalledTimes(1))
-    expect(register.mock.calls[0]![0]).toMatchObject({ planId: "p1", payLater: true, code: "ca-phe-sai-gon", email: "chu@cafe.vn" })
-    expect(register.mock.calls[0]![0]).not.toHaveProperty("password")
+    expect(register.mock.calls[0]![0]).toMatchObject({ planId: "p1", payLater: true, code: "ca-phe-sai-gon", email: "chu@cafe.vn", password: "Matkhau123", confirmPassword: "Matkhau123", verificationCode: "123456" })
     expect(register.mock.invocationCallOrder[0]).toBeLessThan(create.mock.invocationCallOrder[0]!)   // saved before the payment link exists
     await waitFor(() => expect(create).toHaveBeenCalledWith("p1"))
     expect(openTab).toHaveBeenCalledTimes(1)
@@ -76,7 +87,7 @@ describe("RegisterBrandWizard", () => {
 
     await user.click(await screen.findByRole("button", { name: /Gói Quán/ }))
     await fillForm(user)
-    await user.click(screen.getByRole("button", { name: "Tiếp tục thanh toán" }))
+    await verifyEmail(user, "Xác nhận và thanh toán")
 
     expect(await screen.findByText(/Đang chờ tiền về/)).toBeTruthy()
     expect(screen.getByRole("link", { name: "Mở trang thanh toán payOS" }).getAttribute("href")).toBe("https://pay.payos.vn/web/x")
@@ -93,7 +104,7 @@ describe("RegisterBrandWizard", () => {
 
     await user.click(await screen.findByRole("button", { name: /Gói Thử/ }))
     await fillForm(user)
-    await user.click(screen.getByRole("button", { name: "Gửi đăng ký" }))
+    await verifyEmail(user, "Xác nhận và gửi đăng ký")
 
     await waitFor(() => expect(register).toHaveBeenCalledTimes(1))
     expect(register.mock.calls[0]![0].paymentReference).toBeUndefined()

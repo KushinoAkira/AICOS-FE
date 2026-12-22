@@ -3,13 +3,14 @@ import { useMutation, useQuery } from "@tanstack/react-query"
 import type { Page } from "../../App"
 import { PublicPage } from "../../components/PublicChrome"
 import PlanCards from "../../components/PlanCards"
-import { Banner, Button, Field } from "../../components/ui"
+import { PasswordMeter } from "../../components/PasswordStrength"
+import { Banner, Button, Field, PasswordField } from "../../components/ui"
 import { ApiError } from "../../lib/api/http"
 import { publicApi, type Plan, type PlanPayment } from "../../lib/api/platform"
 import { formatVND } from "../../lib/format"
 import { EMPTY_FORM, forgetPayment, readSavedPayment, savePayment, slugify, validateInfo, type Errors, type Form } from "../../lib/registerBrand"
 
-type Step = "plan" | "info" | "pay" | "done"
+type Step = "plan" | "info" | "code" | "pay" | "done"
 
 const errorText = (e: unknown, fallback: string) => (e instanceof ApiError ? e.message : fallback)
 
@@ -17,6 +18,7 @@ function StepBar({ step, paid }: { step: Step; paid: boolean }) {
   const steps: { id: Step; label: string }[] = [
     { id: "plan", label: "Chọn gói" },
     { id: "info", label: "Thông tin quán" },
+    { id: "code", label: "Xác thực email" },
     ...(paid ? [{ id: "pay" as const, label: "Thanh toán" }] : []),
   ]
   const at = steps.findIndex((s) => s.id === step)
@@ -44,6 +46,9 @@ export default function RegisterBrandWizard({ navigate, onConsult, initialPlanId
   const [errors, setErrors] = useState<Errors>({})
   const [payment, setPayment] = useState<PlanPayment | null>(null)
   const [registrationId, setRegistrationId] = useState<string | null>(null)
+  const [otp, setOtp] = useState("")
+  const [otpError, setOtpError] = useState<string | null>(null)
+  const [cooldown, setCooldown] = useState(0)
   const sent = useRef(false)
   const plans = useQuery({ queryKey: ["public", "plans"], queryFn: publicApi.plans, retry: 1 })
   const plan: Plan | undefined = plans.data?.find((p) => p.id === planId)
@@ -52,15 +57,27 @@ export default function RegisterBrandWizard({ navigate, onConsult, initialPlanId
   const returnedFromPayOs = typeof window !== "undefined" && new URLSearchParams(window.location.search).has("planPayment")
 
   useEffect(() => { window.scrollTo(0, 0) }, [step])
+  useEffect(() => {
+    if (cooldown <= 0) return
+    const t = window.setTimeout(() => setCooldown((c) => c - 1), 1000)
+    return () => window.clearTimeout(t)
+  }, [cooldown])
 
   const set = <K extends keyof Form>(k: K, v: Form[K]) => setForm((f) => ({ ...f, [k]: v }))
   const setBrandName = (name: string) => setForm((f) => ({ ...f, brandName: name, code: codeTouched ? f.code : slugify(name) }))
+
+  // The owner's email is verified with a code before anything is saved.
+  const sendCode = useMutation({
+    mutationFn: () => publicApi.sendBrandRegistrationCode({ email: form.email.trim(), ownerFullName: form.ownerFullName.trim() }),
+    onSuccess: (r) => { setOtp(""); setOtpError(null); setCooldown(r.resendAfterSeconds || 60); setStep("code") },
+  })
 
   // The registration is saved first (a paid plan is marked "pay later"); the plan fee is paid after that and attached to it.
   const register = useMutation({
     mutationFn: () =>
       publicApi.registerBrand({
         brandName: form.brandName.trim(), code: form.code, ownerFullName: form.ownerFullName.trim(), email: form.email.trim(), phone: form.phone,
+        password: form.password, confirmPassword: form.confirmPassword, verificationCode: otp,
         description: form.description.trim(), planId, payLater: needsPayment,
       }),
     onSuccess: (r) => {
@@ -73,7 +90,10 @@ export default function RegisterBrandWizard({ navigate, onConsult, initialPlanId
       else { setPayment(null); createPayment.mutate(planId) }
       setStep("pay")
     },
-    onError: () => sendPayTab(null),
+    onError: (e) => {
+      sendPayTab(null)
+      if (e instanceof ApiError && e.status === 400) setOtpError(e.message)
+    },
   })
 
   const attach = useMutation({
@@ -125,6 +145,12 @@ export default function RegisterBrandWizard({ navigate, onConsult, initialPlanId
     const found = validateInfo(form)
     setErrors(found)
     if (Object.keys(found).length > 0 || !planId) return
+    sendCode.mutate()
+  }
+
+  const submitCode = () => {
+    if (!/^\d{6}$/.test(otp)) { setOtpError("Nhập mã gồm 6 chữ số"); return }
+    setOtpError(null)
     if (needsPayment) openPayTab()
     register.mutate()
   }
@@ -168,7 +194,7 @@ export default function RegisterBrandWizard({ navigate, onConsult, initialPlanId
                 Gói đã chọn: <b>{plan.name}</b> ({plan.monthlyFee > 0 ? `${formatVND(plan.monthlyFee)}/tháng` : "miễn phí"}).{" "}
                 <button type="button" className="underline underline-offset-2" onClick={() => setStep("plan")}>Đổi gói</button>
               </Banner>
-              {register.isError && <Banner>{errorText(register.error, "Chưa gửi được đăng ký. Hãy thử lại.")}</Banner>}
+              {sendCode.isError && <Banner>{errorText(sendCode.error, "Chưa gửi được mã xác thực. Hãy thử lại.")}</Banner>}
               <Field label="Tên thương hiệu / quán" value={form.brandName} error={errors.brandName} onChange={(e) => setBrandName(e.target.value)} />
               <Field
                 label="Mã thương hiệu"
@@ -191,6 +217,11 @@ export default function RegisterBrandWizard({ navigate, onConsult, initialPlanId
               </div>
               <Field label="Email đăng nhập" type="email" autoComplete="email" value={form.email} error={errors.email} onChange={(e) => set("email", e.target.value)} />
               <div>
+                <PasswordField label="Mật khẩu" autoComplete="new-password" value={form.password} error={errors.password} onChange={(e) => set("password", e.target.value)} />
+                <PasswordMeter password={form.password} />
+              </div>
+              <PasswordField label="Nhập lại mật khẩu" autoComplete="new-password" value={form.confirmPassword} error={errors.confirmPassword} onChange={(e) => set("confirmPassword", e.target.value)} />
+              <div>
                 <label htmlFor="brand-description" className="mb-1.5 block text-sm font-medium">
                   Giới thiệu quán <span className="font-normal text-text-secondary">(không bắt buộc)</span>
                 </label>
@@ -205,10 +236,33 @@ export default function RegisterBrandWizard({ navigate, onConsult, initialPlanId
               </div>
               <div className="flex flex-wrap items-center gap-3">
                 <Button type="button" variant="secondary" onClick={() => setStep("plan")} className="min-h-11">Quay lại</Button>
-                <Button type="submit" loading={register.isPending} className="min-h-11">
-                  {needsPayment ? "Tiếp tục thanh toán" : "Gửi đăng ký"}
+                <Button type="submit" loading={sendCode.isPending} className="min-h-11">Gửi mã xác thực</Button>
+              </div>
+            </form>
+          )}
+
+          {step === "code" && plan && (
+            <form noValidate onSubmit={(e) => { e.preventDefault(); submitCode() }} className="space-y-4">
+              <h2 className="font-serif text-xl">Xác thực email</h2>
+              <p className="text-sm text-text-secondary">Mã gồm 6 chữ số đã được gửi tới <b>{form.email.trim()}</b>. Mã có hiệu lực trong 10 phút.</p>
+              {register.isError && !otpError && <Banner>{errorText(register.error, "Chưa gửi được đăng ký. Hãy thử lại.")}</Banner>}
+              <Field
+                label="Mã xác thực"
+                inputMode="numeric"
+                autoComplete="one-time-code"
+                maxLength={6}
+                value={otp}
+                error={otpError ?? undefined}
+                onChange={(e) => { setOtp(e.target.value.replace(/\D/g, "").slice(0, 6)); setOtpError(null) }}
+              />
+              <div className="flex flex-wrap items-center gap-3">
+                <Button type="button" variant="secondary" onClick={() => setStep("info")} className="min-h-11">Quay lại</Button>
+                <Button type="submit" loading={register.isPending} className="min-h-11">{needsPayment ? "Xác nhận và thanh toán" : "Xác nhận và gửi đăng ký"}</Button>
+                <Button type="button" variant="secondary" disabled={cooldown > 0 || sendCode.isPending} onClick={() => sendCode.mutate()} className="min-h-11">
+                  {cooldown > 0 ? `Gửi lại mã (${cooldown}s)` : "Gửi lại mã"}
                 </Button>
               </div>
+              {sendCode.isError && <Banner>{errorText(sendCode.error, "Chưa gửi lại được mã. Hãy thử lại.")}</Banner>}
             </form>
           )}
 
@@ -288,7 +342,7 @@ export default function RegisterBrandWizard({ navigate, onConsult, initialPlanId
               <h2 className="type-title text-2xl text-text-primary">Đã nhận đăng ký</h2>
               <p className="type-body mt-3 text-text-secondary">
                 {needsPayment ? "Phí gói đã được thu qua payOS. " : ""}Chúng tôi sẽ duyệt đăng ký của <strong>{form.brandName.trim()}</strong> và gửi email tới <strong>{form.email.trim()}</strong>.
-                {needsPayment ? "Sau khi AICOS duyệt, tài khoản và mật khẩu đăng nhập sẽ được gửi qua email." : "Sau khi được duyệt, tài khoản và mật khẩu đăng nhập sẽ được gửi qua email."}
+                {needsPayment ? "Sau khi AICOS duyệt và ghi nhận khoản thanh toán, bạn đăng nhập được bằng email và mật khẩu vừa tạo." : "Sau khi được duyệt, bạn đăng nhập bằng email và mật khẩu vừa tạo."}
               </p>
               <div className="mt-6 flex flex-wrap justify-center gap-3">
                 <Button variant="secondary" onClick={() => navigate("landing")}>Về trang chủ</Button>

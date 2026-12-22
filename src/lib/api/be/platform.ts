@@ -1,6 +1,6 @@
 import { http } from "../http"
 import type { BrandCard, BrandPublic, ContactInput, Lead, PlanPayment, PlanPaymentState, PlanPaymentStatus, RegisterBrandInput, AttachBrandPaymentInput, HealthItem, PaymentProvider, Plan, PlatformAuditEntry, ProviderInput, RevenuePoint, RevenueReport, Subscription, SubscriptionPaymentInput, Tenant, TenantInput, TenantStatus } from "../platform"
-import { bool, itemsOf, num, rec, recs, str, unsupported, type Raw } from "./util"
+import { bool, itemsOf, num, randomPassword, rec, recs, str, unsupported, type Raw } from "./util"
 
 /** Real backend, SuperAdmin side (reference section 1 "Nền tảng", section 6 providers). Ids of subscriptions are tenant ids. */
 const ID = "/identity"
@@ -10,7 +10,6 @@ const toTenant = (t: Raw): Tenant => ({
   branchCount: num(t.branchCount ?? t.activeBranches), createdAtUtc: str(t.createdAtUtc), logoUrl: str(t.logoUrl) || undefined,
   applicantName: str(t.ownerName) || undefined, applicantEmail: str(t.ownerEmail) || undefined, applicantPhone: str(t.ownerPhone) || undefined, rejectReason: str(t.reviewNote) || undefined,
   requestedPlanId: str(t.requestedPlanId) || undefined, paymentClaimReference: str(t.paymentClaimReference) || undefined,
-  ownerCredentialsEmailed: typeof t.ownerCredentialsEmailed === "boolean" ? t.ownerCredentialsEmailed : undefined,
 })
 
 const toLead = (m: Raw): Lead => ({
@@ -58,7 +57,7 @@ export const bePlatformApi = {
   createTenant: async (b: TenantInput) =>
     toTenant(rec(await http.post<Raw>(`${ID}/tenants`, {
       name: b.name, code: b.slug, planId: b.planId,
-      firstAdmin: { fullName: b.adminName, email: b.adminEmail, phone: b.adminPhone ?? "" },
+      firstAdmin: { fullName: b.adminName, email: b.adminEmail, phone: b.adminPhone ?? "", password: b.adminPassword || randomPassword() },
     }))),
   setTenantStatus: async (id: string, status: TenantStatus) => toTenant(rec(await http.patch<Raw>(`${ID}/tenants/${id}/status`, { status }))),
   approveTenant: async (id: string) => toTenant(rec(await http.post<Raw>(`${ID}/tenants/${id}/approve`, {}))),
@@ -133,6 +132,10 @@ export const bePublicApi = {
   async contact(b: ContactInput): Promise<{ received: true }> {
     await http.post<Raw>(`${ID}/public/contact`, { fullName: b.name, email: b.email, phone: b.phone || null, subject: TOPIC_LABEL[b.topic], message: b.message }, { anonymous: true })
     return { received: true }
+  },
+  async sendBrandRegistrationCode(b: { email: string; ownerFullName: string }) {
+    const r = rec(await http.post<Raw>(`${ID}/auth/register-brand/code`, b, { anonymous: true }))
+    return { email: str(r.email), expiresInSeconds: num(r.expiresInSeconds), resendAfterSeconds: num(r.resendAfterSeconds) }
   },
   async registerBrand(b: RegisterBrandInput): Promise<{ id: string; code: string; message: string }> {
     const r = rec(await http.post<Raw>(`${ID}/auth/register-brand`, { ...b, phone: b.phone || null, description: b.description || null, planId: b.planId || null, paymentReference: b.paymentReference || null, payLater: b.payLater === true }, { anonymous: true }))

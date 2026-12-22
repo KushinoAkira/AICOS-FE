@@ -19,8 +19,6 @@ export interface Tenant {
   applicantEmail?: string
   applicantPhone?: string
   rejectReason?: string
-  /** Set on the answer to a new brand: false when the sign-in email to the Brand Admin could not be delivered. */
-  ownerCredentialsEmailed?: boolean
   planName?: string
   /** Brand identity shown on the brand's own login page. */
   logoUrl?: string
@@ -61,7 +59,11 @@ export interface RegisterBrandInput {
   ownerFullName: string
   email: string
   phone: string
+  password: string
+  confirmPassword: string
   description: string
+  /** The 6-digit code mailed to the owner's address. */
+  verificationCode: string
   /** From the pricing page checkout. */
   planId?: string
   paymentReference?: string
@@ -81,8 +83,9 @@ export interface TenantInput {
   planId: string
   adminName: string
   adminEmail: string
-  /** Real backend only: the first Brand Admin needs a phone; the server generates the password and emails it. */
+  /** Real backend only: the first Brand Admin needs a phone and an initial password. */
   adminPhone?: string
+  adminPassword?: string
 }
 
 export interface Plan {
@@ -212,6 +215,7 @@ const mockPublicApi = {
   brand: (slug: string) => http.get<BrandPublic>(`${PUB}/brands/${slug}`, { anonymous: true }),
   qrBrand: (token: string) => http.get<{ token: string; tenantSlug: string; brandName: string; branchId: string }>(`${PUB}/qr/${token}`, { anonymous: true }),
   contact: (body: ContactInput) => http.post<{ received: true }>(`${PUB}/contact`, body, { anonymous: true }),
+  sendBrandRegistrationCode: (body: { email: string; ownerFullName: string }) => http.post<{ email: string; expiresInSeconds: number; resendAfterSeconds: number }>(`${PUB}/register-brand/code`, body, { anonymous: true }),
   registerBrand: (body: RegisterBrandInput) => http.post<{ id: string; code: string; message: string }>(`${PUB}/register-brand`, body, { anonymous: true }),
   attachBrandPayment: (body: AttachBrandPaymentInput) => http.post<unknown>(`${PUB}/register-brand/payment`, body, { anonymous: true }),
   createPlanPayment: (planId: string) => http.post<PlanPayment>("/payments/plan-payments", { planId }, { anonymous: true }),

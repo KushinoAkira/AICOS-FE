@@ -35,11 +35,11 @@ const onRoster = (s: ShiftRow) => s.status !== "requested" && s.status !== "reje
 const shiftDto = (s: ShiftRow): Shift => ({ ...s, userName: nameOf(s.userId), branchId: odb.BRANCH_ID })
 
 // ---- replacement requests (BR-51: any branch's staff may apply) ----
-interface ReplacementRow { id: string; shiftId: string; reason: string; status: "open" | "filled"; applicants: Applicant[]; filledBy?: string }
+interface ReplacementRow { id: string; shiftId: string; reason: string; status: "open" | "filled" | "rejected"; applicants: Applicant[]; filledBy?: string; rejectReason?: string }
 const replacements: ReplacementRow[] = []
 const replacementDto = (r: ReplacementRow, me: string): Replacement => ({
   id: r.id, shift: shiftDto(shifts.find((s) => s.id === r.shiftId) as ShiftRow), reason: r.reason, status: r.status,
-  applicants: r.applicants, filledBy: r.filledBy, applied: r.applicants.some((a) => a.userId === me),
+  applicants: r.applicants, filledBy: r.filledBy, rejectReason: r.rejectReason, applied: r.applicants.some((a) => a.userId === me),
 })
 
 // ---- cash closing ----
@@ -236,6 +236,17 @@ export const staffHandlers = [
     shift.userId = userId
     r.status = "filled"
     r.filledBy = nameOf(userId)
+    return ok(replacementDto(r, meOf(request)))
+  }),
+  http.post("*/api/v1/staff/replacements/:id/reject", async ({ params, request }) => {
+    const denied = denyUnless(request, BRAND_STAFF)
+    if (denied) return denied
+    const r = replacements.find((x) => x.id === params.id)
+    if (!r || r.status !== "open") return problem(409, "Yêu cầu đã được xử lý")
+    const { reason } = (await request.json()) as { reason: string }
+    if (!reason?.trim()) return problem(422, "Nhập lý do từ chối")
+    r.status = "rejected"
+    r.rejectReason = reason.trim()
     return ok(replacementDto(r, meOf(request)))
   }),
   http.get("*/api/v1/staff/cash/expected", ({ request }) => {

@@ -17,7 +17,9 @@ export const shiftLabel = (s: Pick<Shift, "period" | "shiftName" | "startTime" |
   (s.shiftName ? `${s.shiftName} (${s.startTime}-${s.endTime})` : PERIOD_LABEL[s.period])
 
 export interface Applicant { userId: string; name: string; branchName: string }
-export interface Replacement { id: string; shift: Shift; reason: string; status: "open" | "filled"; applicants: Applicant[]; filledBy?: string; applied: boolean
+export interface Replacement { id: string; shift: Shift; reason: string; status: "open" | "filled" | "rejected"; applicants: Applicant[]; filledBy?: string; applied: boolean
+  /** Why the manager turned the request down (status "rejected"). */
+  rejectReason?: string
   /** How many colleagues signed up, waiting for the manager. */
   applications?: number }
 
@@ -72,6 +74,8 @@ const mockStaffApi = {
   apply: (id: string) => http.post<Replacement>(`${S}/replacements/${id}/apply`, {}),
   /** The requester takes back their own request while nobody is approved. */
   retract: (id: string) => http.post<Replacement>(`${S}/replacements/${id}/retract`, {}),
+  /** The manager turns the request down and says why. */
+  reject: (id: string, reason: string) => http.post<Replacement>(`${S}/replacements/${id}/reject`, { reason }),
   /** The manager puts somebody of the branch on the shift (whether or not they registered for it). */
   approve: (id: string, userId: string) => http.post<Replacement>(`${S}/replacements/${id}/approve`, { userId }),
   /** The employee registers for a shift template on a date; it waits for the manager to approve. */

@@ -73,6 +73,8 @@ export default function MyShifts({ navigate }: { navigate: (p: Page) => void }) 
     onError: (e) => showToast(e.message, "error"),
   })
   /** My open request for somebody to take this shift, if any. */
+  /** My latest request for this shift that the manager turned down, with the reason. */
+  const rejectedOf = (s: Shift) => (reps.data ?? []).find((r) => r.shift.id === s.id && r.status === "rejected")
   const requestOf = (s: Shift) => (reps.data ?? []).find((r) => r.shift.id === s.id && r.status === "open")
 
   return (
@@ -102,6 +104,11 @@ export default function MyShifts({ navigate }: { navigate: (p: Page) => void }) 
                               <Button loading={att.isPending} disabled={s.date !== todayKey() || !checkInOpen(s)} disabledReason={s.date !== todayKey() ? "Chỉ vào ca đúng ngày" : "Vào ca được từ 15 phút trước giờ bắt đầu đến hết ca"} onClick={() => att.mutate({ s, out: false })}>Vào ca</Button>
                             </span>}
                       </div>
+                      {!request && !s.replaced && !s.checkInAtUtc && rejectedOf(s) && (
+                        <div className="mt-3 rounded-[12px] bg-danger-bg px-3 py-2 text-sm text-state-danger">
+                          Quản lý không đồng ý cho bạn nghỉ ca này{rejectedOf(s)?.rejectReason ? <>: <b>{rejectedOf(s)?.rejectReason}</b></> : ""}. Bạn vẫn làm ca này.
+                        </div>
+                      )}
                       {request && !s.replaced && !s.checkInAtUtc && (
                         <div className={`mt-3 rounded-[12px] px-3 py-2 text-sm ${over ? "bg-danger-bg text-state-danger" : "bg-pending-bg text-[#8A5A2B]"}`}>
                           {over

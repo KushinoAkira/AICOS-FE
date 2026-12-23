@@ -10,6 +10,7 @@ const toTenant = (t: Raw): Tenant => ({
   branchCount: num(t.branchCount ?? t.activeBranches), createdAtUtc: str(t.createdAtUtc), logoUrl: str(t.logoUrl) || undefined,
   applicantName: str(t.ownerName) || undefined, applicantEmail: str(t.ownerEmail) || undefined, applicantPhone: str(t.ownerPhone) || undefined, rejectReason: str(t.reviewNote) || undefined,
   requestedPlanId: str(t.requestedPlanId) || undefined, paymentClaimReference: str(t.paymentClaimReference) || undefined,
+  paymentPaidAtUtc: str(t.paymentPaidAtUtc) || undefined, paymentReceivedAmount: t.paymentReceivedAmount == null ? undefined : num(t.paymentReceivedAmount), paymentTransactionRef: str(t.paymentTransactionRef) || undefined,
 })
 
 const toLead = (m: Raw): Lead => ({
@@ -62,6 +63,7 @@ export const bePlatformApi = {
   setTenantStatus: async (id: string, status: TenantStatus) => toTenant(rec(await http.patch<Raw>(`${ID}/tenants/${id}/status`, { status }))),
   approveTenant: async (id: string) => toTenant(rec(await http.post<Raw>(`${ID}/tenants/${id}/approve`, {}))),
   rejectTenant: async (id: string, reason: string) => toTenant(rec(await http.post<Raw>(`${ID}/tenants/${id}/reject`, { reason }))),
+  reconcileTenantPayment: async (id: string, paymentReference: string) => toTenant(rec(await http.post<Raw>(`${ID}/tenants/${id}/payment/reconcile`, { paymentReference: paymentReference.trim() }))),
   plans: async () => recs(itemsOf(await http.get<Raw[]>(`${ID}/subscription-plans`))).map(toPlan),
   createPlan: async (b: Omit<Plan, "id">) => toPlan(rec(await http.post<Raw>(`${ID}/subscription-plans`, planBody(b)))),
   updatePlan: async (id: string, b: Omit<Plan, "id">) => toPlan(rec(await http.put<Raw>(`${ID}/subscription-plans/${id}`, planBody(b)))),

@@ -63,7 +63,7 @@ export const bePlatformApi = {
   setTenantStatus: async (id: string, status: TenantStatus) => toTenant(rec(await http.patch<Raw>(`${ID}/tenants/${id}/status`, { status }))),
   approveTenant: async (id: string) => toTenant(rec(await http.post<Raw>(`${ID}/tenants/${id}/approve`, {}))),
   rejectTenant: async (id: string, reason: string) => toTenant(rec(await http.post<Raw>(`${ID}/tenants/${id}/reject`, { reason }))),
-  reconcileTenantPayment: async (id: string, paymentReference: string) => toTenant(rec(await http.post<Raw>(`${ID}/tenants/${id}/payment/reconcile`, { paymentReference: paymentReference.trim() }))),
+  reconcileTenantPayment: async (id: string, paymentReference: string) => toTenant(rec(await http.post<Raw>(`${ID}/tenants/${id}/payment/reconcile`, { paymentReference: paymentReference.trim() || null }))),
   plans: async () => recs(itemsOf(await http.get<Raw[]>(`${ID}/subscription-plans`))).map(toPlan),
   createPlan: async (b: Omit<Plan, "id">) => toPlan(rec(await http.post<Raw>(`${ID}/subscription-plans`, planBody(b)))),
   updatePlan: async (id: string, b: Omit<Plan, "id">) => toPlan(rec(await http.put<Raw>(`${ID}/subscription-plans/${id}`, planBody(b)))),
@@ -145,6 +145,10 @@ export const bePublicApi = {
   },
   async attachBrandPayment(b: AttachBrandPaymentInput): Promise<void> {
     await http.post<Raw>(`${ID}/auth/register-brand/payment`, { tenantId: b.registrationId, email: b.email, paymentReference: b.paymentReference }, { anonymous: true })
+  },
+  /** Tells the server which payOS order was opened for the saved registration, so it can link the payment itself even if this tab is closed. */
+  async notePaymentLink(b: AttachBrandPaymentInput): Promise<void> {
+    await http.post<Raw>(`${ID}/auth/register-brand/payment-link`, { tenantId: b.registrationId, email: b.email, paymentReference: b.paymentReference }, { anonymous: true })
   },
   /** Creates the payOS link for the fee of a plan; the amount is decided by the server from the plan, never by the caller. */
   async createPlanPayment(planId: string): Promise<PlanPayment> {

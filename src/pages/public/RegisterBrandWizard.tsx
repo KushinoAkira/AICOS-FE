@@ -146,6 +146,16 @@ export default function RegisterBrandWizard({ navigate, onConsult, initialPlanId
     }
   }, [step, state, payment, registrationId, sendPayment])
 
+  // The server is told which payOS order belongs to the saved registration, so it links the payment even if this tab is closed or in the background.
+  const noted = useRef("")
+  useEffect(() => {
+    if (step !== "pay" || !payment || !registrationId) return
+    const key = `${registrationId}:${payment.reference}`
+    if (noted.current === key) return
+    noted.current = key
+    publicApi.notePaymentLink({ registrationId, email: form.email.trim(), paymentReference: payment.reference }).catch(() => { noted.current = "" })
+  }, [step, payment, registrationId, form.email])
+
   const submitInfo = () => {
     const found = validateInfo(form)
     setErrors(found)

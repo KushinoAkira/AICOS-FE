@@ -113,11 +113,11 @@ export const beStaffApi = {
   checkIn: async (id: string) => toShift(rec(await http.post<Raw>(`${W}/attendance/check-in`, { assignmentId: id })), new Map()),
   checkOut: async (id: string) => toShift(rec(await http.post<Raw>(`${W}/attendance/check-out`, { assignmentId: id })), new Map()),
 
-  /** Staff see the open shifts of their branch and their own requests the manager turned down; managers see every status, so cancelled ones are dropped here. */
+  /** Staff see the open shifts of their branch and their own requests the manager turned down; managers see every status, so the ones the employee took back are dropped here (a request the manager turned down stays, with its reason). */
   async replacements(): Promise<Replacement[]> {
     const manager = tokenStore.get()?.user.role !== "Cashier" && tokenStore.get()?.user.role !== "Barista"
     const [list, users] = await Promise.all([http.get<Raw[]>(`${W}/replacement-shifts`), userIdByEmployee().catch(() => new Map<string, string>())])
-    const rows = recs(itemsOf(list)).filter((r) => str(r.status) !== "Cancelled" || !manager)
+    const rows = recs(itemsOf(list)).filter((r) => str(r.status) !== "Cancelled" || !manager || (!!str(r.managerNote) && str(r.managerNote) !== RETRACTED_NOTE))
     return Promise.all(rows.map(async (r) => {
       const applicants = manager && str(r.status) === "Open" && num(r.applications) > 0 ? recs(itemsOf(await http.get<Raw[]>(`${W}/replacement-shifts/${str(r.id)}/applications`))) : []
       return toReplacement(r, users, applicants)

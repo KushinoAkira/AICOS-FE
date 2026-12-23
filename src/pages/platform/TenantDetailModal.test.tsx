@@ -13,7 +13,7 @@ const tenant = (over: Partial<Tenant> = {}): Tenant => ({
   applicantName: "Nguyễn Văn Chủ", applicantEmail: "chu@example.com", applicantPhone: "0912345678", requestedPlanId: "p1", paymentClaimReference: "payos:9007199254000001", ...over,
 })
 
-function open(t: Tenant | null, handlers: Partial<{ onClose: () => void; onApprove: (t: Tenant) => void; onReject: (t: Tenant) => void }> = {}) {
+function open(t: Tenant | null, handlers: Partial<{ onClose: () => void; onApprove: (t: Tenant) => void; onReject: (t: Tenant) => void; onReconcile: (t: Tenant, code: string) => Promise<unknown> }> = {}) {
   const props = { onClose: vi.fn(), onApprove: vi.fn(), onReject: vi.fn(), ...handlers }
   render(<TenantDetailModal tenant={t} plans={[plan]} {...props} />)
   return props
@@ -34,6 +34,37 @@ describe("TenantDetailModal", () => {
     expect(screen.getByText(/490\.000 ₫ \/ tháng/)).toBeTruthy()
     expect(screen.getByText("Đã thanh toán")).toBeTruthy()
     expect(screen.getByText("9007199254000001")).toBeTruthy()
+  })
+
+  it("shows what payOS reported: the transaction time, the money received and the transaction code, or a dash when unknown", () => {
+    const { unmount } = render(<TenantDetailModal tenant={tenant({ paymentPaidAtUtc: "2026-12-23T15:05:40Z", paymentReceivedAmount: 490_000, paymentTransactionRef: "FT2612" })} plans={[plan]} onClose={vi.fn()} onApprove={vi.fn()} onReject={vi.fn()} />)
+    expect(screen.getByText("Thời điểm thanh toán")).toBeTruthy()
+    expect(screen.getByText(/^490\.000 ₫$/)).toBeTruthy()
+    expect(screen.getByText("FT2612")).toBeTruthy()
+    unmount()
+    open(tenant())
+    expect(screen.getAllByText("—")).toHaveLength(3)
+  })
+
+  it("lets the platform owner reconcile a missing payment by order code and shows the reason when payOS does not confirm it", async () => {
+    const reconcile = vi.fn().mockRejectedValueOnce(new Error("Phí gói chưa về.")).mockResolvedValue({})
+    render(<TenantDetailModal tenant={tenant({ paymentClaimReference: undefined })} plans={[plan]} onClose={vi.fn()} onApprove={vi.fn()} onReject={vi.fn()} onReconcile={reconcile} />)
+    const user = userEvent.setup()
+    const button = screen.getByRole("button", { name: "Đối soát payOS" }) as HTMLButtonElement
+    expect(button.disabled).toBe(true)
+
+    await user.type(screen.getByLabelText("Mã đơn payOS cần đối soát"), " 9007199069111584 ")
+    await user.click(button)
+    expect((await screen.findByRole("alert")).textContent).toBe("Phí gói chưa về.")
+    expect(reconcile).toHaveBeenCalledWith(expect.objectContaining({ id: "t1" }), "9007199069111584")
+
+    await user.click(button)
+    expect(reconcile).toHaveBeenCalledTimes(2)
+  })
+
+  it("offers no reconcile form once the payment is linked", () => {
+    render(<TenantDetailModal tenant={tenant()} plans={[plan]} onClose={vi.fn()} onApprove={vi.fn()} onReject={vi.fn()} onReconcile={vi.fn()} />)
+    expect(screen.queryByRole("button", { name: "Đối soát payOS" })).toBeNull()
   })
 
   it("marks the payment as missing when there is no payOS reference", () => {

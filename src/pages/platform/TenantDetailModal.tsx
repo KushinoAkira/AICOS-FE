@@ -1,4 +1,4 @@
-import type { ReactNode } from "react"
+import { useState, type ReactNode } from "react"
 import { Button, Modal, StatusPill, type Tone } from "../../components/ui"
 import { formatDateTime, formatVND } from "../../lib/format"
 import type { Plan, Tenant, TenantStatus } from "../../lib/api/platform"
@@ -31,14 +31,19 @@ function Row({ label, children, wide }: { label: string; children: ReactNode; wi
   )
 }
 
-export function TenantDetailModal({ tenant, plans, busy, onClose, onApprove, onReject }: {
+export function TenantDetailModal({ tenant, plans, busy, onClose, onApprove, onReject, onReconcile }: {
   tenant: Tenant | null
   plans: Plan[]
   busy?: boolean
   onClose: () => void
   onApprove: (t: Tenant) => void
   onReject: (t: Tenant) => void
+  /** Links a payOS order code to a registration that never got its payment. Resolves when payOS confirmed it; rejects with the reason. */
+  onReconcile?: (t: Tenant, orderCode: string) => Promise<unknown>
 }) {
+  const [code, setCode] = useState("")
+  const [checking, setChecking] = useState(false)
+  const [failure, setFailure] = useState<string | null>(null)
   const plan = tenant ? plans.find((p) => p.id === (tenant.requestedPlanId || tenant.planId)) : undefined
   const orderCode = payosOrderCode(tenant?.paymentClaimReference)
   const reviewable = tenant?.status === "Pending"
@@ -99,6 +104,34 @@ export function TenantDetailModal({ tenant, plans, busy, onClose, onApprove, onR
                 : needsPayment ? <StatusPill tone="pending">Chưa thanh toán</StatusPill> : <StatusPill tone="neutral">Không cần thanh toán</StatusPill>}
             </Row>
             <Row label="Mã đơn payOS">{orderCode ?? ""}</Row>
+            {orderCode && <Row label="Thời điểm thanh toán">{tenant.paymentPaidAtUtc ? formatDateTime(tenant.paymentPaidAtUtc) : "—"}</Row>}
+            {orderCode && <Row label="Số tiền thực nhận">{tenant.paymentReceivedAmount != null ? formatVND(tenant.paymentReceivedAmount) : "—"}</Row>}
+            {orderCode && <Row label="Mã giao dịch">{tenant.paymentTransactionRef ?? "—"}</Row>}
+            {!orderCode && reviewable && needsPayment && onReconcile && (
+              <div className="sm:col-span-2">
+                <p className="text-xs text-text-secondary">Đã chuyển khoản mà chưa thấy ghi nhận? Nhập mã đơn payOS để hệ thống hỏi payOS và gắn khoản thanh toán vào đăng ký này.</p>
+                <form
+                  className="mt-2 flex flex-wrap items-center gap-2"
+                  onSubmit={(e) => {
+                    e.preventDefault()
+                    setChecking(true)
+                    setFailure(null)
+                    onReconcile(tenant, code.trim()).then(() => setCode(""), (err: unknown) => setFailure(err instanceof Error ? err.message : "Chưa đối soát được.")).finally(() => setChecking(false))
+                  }}
+                >
+                  <input
+                    aria-label="Mã đơn payOS cần đối soát"
+                    value={code}
+                    onChange={(e) => setCode(e.target.value)}
+                    inputMode="numeric"
+                    placeholder="Ví dụ 9007199069111584"
+                    className="min-h-10 w-64 rounded-[10px] border border-border bg-white px-3 text-sm"
+                  />
+                  <Button type="submit" variant="secondary" disabled={checking || !code.trim()}>Đối soát payOS</Button>
+                </form>
+                {failure && <p role="alert" className="mt-2 text-sm text-state-danger">{failure}</p>}
+              </div>
+            )}
           </Section>
 
           {tenant.status === "Rejected" && tenant.rejectReason && (

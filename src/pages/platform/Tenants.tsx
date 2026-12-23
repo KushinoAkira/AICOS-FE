@@ -62,6 +62,11 @@ export default function PlatformTenants({ navigate }: { navigate: (p: Page) => v
     onError: (e) => showToast(e.message, "error"),
   })
 
+  const reconcile = useMutation({
+    mutationFn: (v: { t: Tenant; code: string }) => platformApi.reconcileTenantPayment(v.t.id, v.code),
+    onSuccess: (updated) => { void qc.invalidateQueries({ queryKey: ["platform"] }); setViewing(updated); showToast("Đã đối soát và gắn thanh toán payOS vào đăng ký", "success") },
+  })
+
   const assign = useMutation({
     mutationFn: (v: { id: string; planId: string }) => platformApi.changeSubscription(v.id, { planId: v.planId }),
     onSuccess: () => { void qc.invalidateQueries({ queryKey: ["platform"] }); showToast("Đã gán gói", "success") },
@@ -140,6 +145,7 @@ export default function PlatformTenants({ navigate }: { navigate: (p: Page) => v
         onClose={() => setViewing(null)}
         onApprove={(t) => { setViewing(null); setAction({ tenant: t, status: "Active" }) }}
         onReject={(t) => { setViewing(null); setAction({ tenant: t, status: "Rejected" }) }}
+        onReconcile={(t, code) => reconcile.mutateAsync({ t, code })}
       />
 
       <TenantWizard open={wizard} plans={planList} onClose={() => setWizard(false)} onCreated={() => { setWizard(false); void qc.invalidateQueries({ queryKey: ["platform"] }); showToast("Đã tạo thương hiệu", "success") }} />

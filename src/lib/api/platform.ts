@@ -28,6 +28,10 @@ export interface Tenant {
   /** Registered from the pricing page: the plan picked and the reference of its (simulated) payment. */
   requestedPlanId?: string
   paymentClaimReference?: string
+  /** What payOS reported for the plan fee: the bank transaction time, the money received and its reference. */
+  paymentPaidAtUtc?: string
+  paymentReceivedAmount?: number
+  paymentTransactionRef?: string
 }
 
 /** What the brand's public pages (login, sign-up) may know about a brand. */
@@ -230,6 +234,7 @@ const mockPlatformApi = {
   setTenantStatus: (id: string, status: TenantStatus, reason?: string) => http.patch<Tenant>(`${BASE}/tenants/${id}/status`, { status, reason }),
   approveTenant: (id: string) => http.patch<Tenant>(`${BASE}/tenants/${id}/status`, { status: "Active" }),
   rejectTenant: (id: string, reason: string) => http.patch<Tenant>(`${BASE}/tenants/${id}/status`, { status: "Rejected", reason }),
+  reconcileTenantPayment: (id: string, paymentReference: string) => http.post<Tenant>(`${BASE}/tenants/${id}/payment/reconcile`, { paymentReference }),
   plans: () => http.get<Plan[]>(`${BASE}/plans`),
   createPlan: (body: Omit<Plan, "id">) => http.post<Plan>(`${BASE}/plans`, body),
   updatePlan: (id: string, body: Omit<Plan, "id">) => http.put<Plan>(`${BASE}/plans/${id}`, body),

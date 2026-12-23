@@ -96,6 +96,34 @@ describe("RegisterBrandWizard", () => {
     expect(attach).not.toHaveBeenCalled()
   })
 
+  it("keeps checking the payment while this tab is in the background, so the money is attached even if the payer stays on the payOS tab", async () => {
+    vi.spyOn(publicApi, "plans").mockResolvedValue([plan({})])
+    vi.spyOn(publicApi, "createPlanPayment").mockResolvedValue(paymentLink)
+    const status = vi.spyOn(publicApi, "planPaymentStatus")
+      .mockResolvedValueOnce({ reference: paymentLink.reference, status: "pending", amount: 490_000 })
+      .mockResolvedValue({ reference: paymentLink.reference, status: "paid", amount: 490_000 })
+    vi.spyOn(publicApi, "registerBrand").mockResolvedValue({ id: "reg-3", code: "x", message: "ok" })
+    const attach = vi.spyOn(publicApi, "attachBrandPayment").mockResolvedValue(undefined)
+    vi.spyOn(window, "open").mockReturnValue({ closed: false, location: { href: "" }, close: vi.fn() } as unknown as Window)
+    const user = userEvent.setup()
+    open()
+
+    await user.click(await screen.findByRole("button", { name: /Gói Quán/ }))
+    await fillForm(user)
+    await verifyEmail(user, "Xác nhận và thanh toán")
+    expect(await screen.findByText(/Đang chờ tiền về/)).toBeTruthy()
+    Object.defineProperty(document, "visibilityState", { configurable: true, get: () => "hidden" })
+    document.dispatchEvent(new Event("visibilitychange"))
+
+    try {
+      await waitFor(() => expect(attach).toHaveBeenCalledWith({ registrationId: "reg-3", email: "chu@cafe.vn", paymentReference: paymentLink.reference }), { timeout: 8000 })
+      expect(status.mock.calls.length).toBeGreaterThan(1)
+    } finally {
+      Reflect.deleteProperty(document, "visibilityState")
+      document.dispatchEvent(new Event("visibilitychange"))
+    }
+  }, 15000)
+
   it("registers a free plan straight away, without a payment link", async () => {
     vi.spyOn(publicApi, "plans").mockResolvedValue([plan({ id: "free", name: "Gói Thử", monthlyFee: 0 })])
     const create = vi.spyOn(publicApi, "createPlanPayment")

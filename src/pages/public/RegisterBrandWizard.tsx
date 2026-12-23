@@ -132,6 +132,7 @@ export default function RegisterBrandWizard({ navigate, onConsult, initialPlanId
     queryFn: () => publicApi.planPaymentStatus(payment!.reference, planId!),
     enabled: step === "pay" && !!payment && !!planId,
     refetchInterval: (q) => (q.state.data === undefined || q.state.data.status === "pending" ? 3000 : false),
+    refetchIntervalInBackground: true,
     retry: 2,
   })
   const state = status.data?.status

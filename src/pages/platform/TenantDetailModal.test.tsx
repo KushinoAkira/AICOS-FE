@@ -62,6 +62,23 @@ describe("TenantDetailModal", () => {
     expect(reconcile).toHaveBeenCalledTimes(2)
   })
 
+  it("finds the payment by itself with one click, without typing a code", async () => {
+    const reconcile = vi.fn().mockResolvedValue({})
+    render(<TenantDetailModal tenant={tenant({ paymentClaimReference: undefined })} plans={[plan]} onClose={vi.fn()} onApprove={vi.fn()} onReject={vi.fn()} onReconcile={reconcile} />)
+
+    await userEvent.setup().click(screen.getByRole("button", { name: "Tự tìm thanh toán" }))
+
+    expect(reconcile).toHaveBeenCalledWith(expect.objectContaining({ id: "t1" }), "")
+  })
+
+  it("never fails silently: an error without a message still shows a Vietnamese reason", async () => {
+    render(<TenantDetailModal tenant={tenant({ paymentClaimReference: undefined })} plans={[plan]} onClose={vi.fn()} onApprove={vi.fn()} onReject={vi.fn()} onReconcile={vi.fn().mockRejectedValue(new Error(""))} />)
+
+    await userEvent.setup().click(screen.getByRole("button", { name: "Tự tìm thanh toán" }))
+
+    expect((await screen.findByRole("alert")).textContent).toBe("Chưa đối soát được, hãy thử lại.")
+  })
+
   it("offers no reconcile form once the payment is linked", () => {
     render(<TenantDetailModal tenant={tenant()} plans={[plan]} onClose={vi.fn()} onApprove={vi.fn()} onReject={vi.fn()} onReconcile={vi.fn()} />)
     expect(screen.queryByRole("button", { name: "Đối soát payOS" })).toBeNull()

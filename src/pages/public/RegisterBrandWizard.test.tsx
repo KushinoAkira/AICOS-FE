@@ -124,6 +124,24 @@ describe("RegisterBrandWizard", () => {
     }
   }, 15000)
 
+  it("tells the server which payOS order belongs to the saved registration as soon as the link exists", async () => {
+    vi.spyOn(publicApi, "plans").mockResolvedValue([plan({})])
+    vi.spyOn(publicApi, "createPlanPayment").mockResolvedValue(paymentLink)
+    vi.spyOn(publicApi, "planPaymentStatus").mockResolvedValue({ reference: paymentLink.reference, status: "pending", amount: 490_000 })
+    vi.spyOn(publicApi, "registerBrand").mockResolvedValue({ id: "reg-4", code: "x", message: "ok" })
+    const note = vi.spyOn(publicApi, "notePaymentLink").mockResolvedValue(undefined)
+    vi.spyOn(window, "open").mockReturnValue({ closed: false, location: { href: "" }, close: vi.fn() } as unknown as Window)
+    const user = userEvent.setup()
+    open()
+
+    await user.click(await screen.findByRole("button", { name: /Gói Quán/ }))
+    await fillForm(user)
+    await verifyEmail(user, "Xác nhận và thanh toán")
+
+    await waitFor(() => expect(note).toHaveBeenCalledWith({ registrationId: "reg-4", email: "chu@cafe.vn", paymentReference: paymentLink.reference }))
+    expect(note).toHaveBeenCalledTimes(1)
+  })
+
   it("registers a free plan straight away, without a payment link", async () => {
     vi.spyOn(publicApi, "plans").mockResolvedValue([plan({ id: "free", name: "Gói Thử", monthlyFee: 0 })])
     const create = vi.spyOn(publicApi, "createPlanPayment")

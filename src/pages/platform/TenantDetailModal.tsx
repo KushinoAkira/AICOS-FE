@@ -44,6 +44,12 @@ export function TenantDetailModal({ tenant, plans, busy, onClose, onApprove, onR
   const [code, setCode] = useState("")
   const [checking, setChecking] = useState(false)
   const [failure, setFailure] = useState<string | null>(null)
+  const run = (orderCode: string) => {
+    if (!tenant || !onReconcile) return
+    setChecking(true)
+    setFailure(null)
+    onReconcile(tenant, orderCode).then(() => setCode(""), (err: unknown) => setFailure(err instanceof Error && err.message ? err.message : "Chưa đối soát được, hãy thử lại.")).finally(() => setChecking(false))
+  }
   const plan = tenant ? plans.find((p) => p.id === (tenant.requestedPlanId || tenant.planId)) : undefined
   const orderCode = payosOrderCode(tenant?.paymentClaimReference)
   const reviewable = tenant?.status === "Pending"
@@ -109,15 +115,10 @@ export function TenantDetailModal({ tenant, plans, busy, onClose, onApprove, onR
             {orderCode && <Row label="Mã giao dịch">{tenant.paymentTransactionRef ?? "—"}</Row>}
             {!orderCode && reviewable && needsPayment && onReconcile && (
               <div className="sm:col-span-2">
-                <p className="text-xs text-text-secondary">Đã chuyển khoản mà chưa thấy ghi nhận? Nhập mã đơn payOS để hệ thống hỏi payOS và gắn khoản thanh toán vào đăng ký này.</p>
+                <p className="text-xs text-text-secondary">Đã chuyển khoản mà chưa thấy ghi nhận? Bấm Tự tìm thanh toán, hoặc nhập mã đơn payOS (gồm 10-16 chữ số, không phải mã giao dịch ngân hàng FT…). Hệ thống luôn hỏi payOS trước khi gắn.</p>
                 <form
                   className="mt-2 flex flex-wrap items-center gap-2"
-                  onSubmit={(e) => {
-                    e.preventDefault()
-                    setChecking(true)
-                    setFailure(null)
-                    onReconcile(tenant, code.trim()).then(() => setCode(""), (err: unknown) => setFailure(err instanceof Error ? err.message : "Chưa đối soát được.")).finally(() => setChecking(false))
-                  }}
+                  onSubmit={(e) => { e.preventDefault(); run(code.trim()) }}
                 >
                   <input
                     aria-label="Mã đơn payOS cần đối soát"
@@ -128,6 +129,7 @@ export function TenantDetailModal({ tenant, plans, busy, onClose, onApprove, onR
                     className="min-h-10 w-64 rounded-[10px] border border-border bg-white px-3 text-sm"
                   />
                   <Button type="submit" variant="secondary" disabled={checking || !code.trim()}>Đối soát payOS</Button>
+                  <Button type="button" variant="ghost" disabled={checking} onClick={() => run("")}>Tự tìm thanh toán</Button>
                 </form>
                 {failure && <p role="alert" className="mt-2 text-sm text-state-danger">{failure}</p>}
               </div>

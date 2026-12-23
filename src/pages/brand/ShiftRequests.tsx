@@ -66,9 +66,10 @@ export default function ShiftRequests({ navigate }: { navigate: (p: Page) => voi
                     <li key={r.id} className={`rounded-[16px] border bg-surface p-5 ${r.status === "open" && !over ? "border-clay" : "border-border"}`}>
                       <div className="flex flex-wrap items-center justify-between gap-2">
                         <p className="font-medium text-text-primary">{dayLabel(r.shift.date)} · {shiftLabel(r.shift)}</p>
-                        <StatusPill tone={r.status === "filled" ? "success" : over ? "danger" : "pending"}>{r.status === "filled" ? `Đã xếp: ${r.filledBy}` : over ? "Đã qua giờ, không có người thay" : "Chờ xếp người thay"}</StatusPill>
+                        <StatusPill tone={r.status === "filled" ? "success" : r.status === "rejected" || over ? "danger" : "pending"}>{r.status === "filled" ? `Đã xếp: ${r.filledBy}` : r.status === "rejected" ? "Đã từ chối" : over ? "Đã qua giờ, không có người thay" : "Chờ xếp người thay"}</StatusPill>
                       </div>
                       <p className="mt-1 text-sm text-text-secondary">{r.shift.userName ? <>Người báo bận: <b className="text-text-primary">{r.shift.userName}</b></> : "Ca thêm người"} · Lý do: {r.reason}</p>
+                      {r.status === "rejected" && r.rejectReason && <p className="mt-1 text-sm text-text-secondary">Lý do từ chối: {r.rejectReason}</p>}
                       {r.status === "open" && !over && (
                         <div className="mt-3 flex flex-wrap items-end gap-2">
                           <div className="min-w-56 flex-1">

@@ -102,6 +102,14 @@ describe("beStaffApi replacements", () => {
     expect(list[1]).toMatchObject({ status: "filled", filledBy: "Bình", applicants: [] })
   })
 
+  it("keeps the requests a manager turned down but drops the ones the employee took back", async () => {
+    routes["GET /workforce/employees"] = () => employees
+    routes["GET /workforce/replacement-shifts"] = () => [rep({ id: "r2", status: "Cancelled", managerNote: "ca này thiếu người" }), rep({ id: "r4", status: "Cancelled", managerNote: "Taken back by the employee." }), rep({ id: "r5", status: "Cancelled" })]
+    const list = await beStaffApi.replacements()
+    expect(list.map((r) => r.id)).toEqual(["r2"])
+    expect(list[0]).toMatchObject({ status: "rejected", rejectReason: "ca này thiếu người" })
+  })
+
   it("does not ask for applicants as counter staff and marks my application", async () => {
     as("Barista")
     routes["GET /workforce/replacement-shifts"] = () => [rep({ myApplication: "Pending" }), rep({ id: "r4", myApplication: "Rejected" })]

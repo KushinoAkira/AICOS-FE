@@ -2,7 +2,6 @@ import { useEffect, useState, type ReactNode } from "react"
 import type { Page } from "../../router/pages"
 import { PlatformLogo } from "../../components/AuthShell"
 import { Banner, Button, Field } from "../../components/ui"
-import { env } from "../../config/env"
 import { homePageOf, useAuth } from "../../context/AuthContext"
 import { useCountdown, mmss } from "../../hooks/useCountdown"
 import { ApiError } from "../../lib/api/http"
@@ -24,24 +23,6 @@ type Failure =
   | { kind: "locked"; seconds: number }
   | { kind: "disabled" }
   | { kind: "unknown"; message: string }
-
-/** CapheNha seed accounts — passwords from `.env.local` (`VITE_DEMO_PASSWORD`). */
-const DEMO_STAFF = () => {
-  const password = env.demoPassword
-  if (!password) return []
-  return [
-    { label: protectOrphans("Quản trị thương hiệu"), email: "owner@caphenha.local", password },
-    { label: protectOrphans("Quản lý Quận 1"), email: "manager@caphenha.local", password },
-    { label: protectOrphans("Pha chế Quận 1"), email: "barista@caphenha.local", password },
-    { label: protectOrphans("Thu ngân Quận 1"), email: "cashier@caphenha.local", password },
-    { label: protectOrphans("Quản lý Thủ Đức"), email: "manager.td@caphenha.local", password },
-    { label: protectOrphans("Pha chế Thủ Đức"), email: "barista.td@caphenha.local", password },
-    { label: protectOrphans("Thu ngân Thủ Đức"), email: "cashier.td@caphenha.local", password },
-    { label: protectOrphans("Quản lý Quận 3"), email: "manager.q3@caphenha.local", password },
-    { label: protectOrphans("Pha chế Quận 3"), email: "barista.q3@caphenha.local", password },
-    { label: protectOrphans("Thu ngân Quận 3"), email: "cashier.q3@caphenha.local", password },
-  ]
-}
 
 function classify(err: unknown): Failure {
   if (!(err instanceof ApiError)) return { kind: "unknown", message: "Đã có lỗi xảy ra" }
@@ -387,32 +368,6 @@ export default function StaffEntry({ navigate }: Props) {
           </button>
         </p>
       </div>
-
-      {env.demo && DEMO_STAFF().length > 0 && (
-        <div className="mt-8 border-t border-border pt-5">
-          <p className="mb-3 text-xs font-medium uppercase tracking-wide text-text-secondary">Đăng nhập nhanh</p>
-          <p className="mb-3 text-xs text-text-secondary">
-            Mật khẩu {env.demoPassword || "Brand@12345"}. Hoặc đăng nhập bằng mã:{" "}
-            <span className="font-medium text-text-primary">NV1024</span> thu ngân ·{" "}
-            <span className="font-medium text-text-primary">PC3001</span> pha chế ·{" "}
-            <span className="font-medium text-text-primary">QL0001</span> quản lý.
-          </p>
-          <div className="flex flex-wrap gap-2">
-            {DEMO_STAFF().map((a) => (
-              <Button
-                key={a.email}
-                type="button"
-                variant="secondary"
-                className="px-3 py-1.5 text-xs"
-                disabled={submitting}
-                onClick={() => void submit(a.email, a.password)}
-              >
-                {a.label}
-              </Button>
-            ))}
-          </div>
-        </div>
-      )}
     </PosCounterShell>
   )
 }

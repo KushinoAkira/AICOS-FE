@@ -9,8 +9,7 @@
     "forgot": "Forgot password?",
     "wrongCredentials": "Wrong email or password.",
     "locked": "Account temporarily locked after too many attempts. Try again in {{time}}.",
-    "network": "Cannot reach the server. Check your connection and retry.",
-    "demo": "Quick sign-in (demo accounts)"
+    "network": "Cannot reach the server. Check your connection and retry."
   },
   "errors": { "forbiddenTitle": "You do not have access", "forbiddenBody": "This page is for another role.", "notFoundTitle": "Page not found", "notFoundBody": "The link does not exist or was moved.", "home": "Back to home" }
 }
